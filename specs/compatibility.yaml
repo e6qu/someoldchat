@@ -68,21 +68,22 @@ sources:
       printed by tests/official-sdk-qualification/java-slack-api RateLimitTable,
       which make sdk-qualification re-runs and compares with this file.
   - id: slack-current-method-reference
-    kind: markdown-index
-    upstream: https://docs.slack.dev/llms-sitemap.md
-    revision: sha256:37b5acb3c9e046ec3c81eba286ce906051ad29df63700444259042a5128f2eaf
+    kind: sitemap-index
+    upstream: https://docs.slack.dev/sitemap.xml
+    revision: sha256:b73ab8913b62c54f6e49c8f119a10bd5ed3d1d9caab4dd2d36b9c59ab0933847
     path: specs/upstream/slack-reference/current-methods.txt
-    sha256: 4dde26848eec60d5d30911fa7b077e96647e2ae4a51e2718c2c0dabaddac177d
+    sha256: abf9c967fa24a946bf62750de2e6bb70dd62f96e66954ed6519ef6fdabc5fb0c
     license: Slack API Terms of Service
-    retrieved_at: 2026-10-09T00:00:00Z
+    retrieved_at: 2026-11-27T00:00:00Z
+
   - id: slack-current-event-reference
-    kind: markdown-index
-    upstream: https://docs.slack.dev/llms-sitemap.md
-    revision: sha256:843a0a6667c9336deb541d437d8916de7087bc8f2305576b4371ff47caf61f4d
+    kind: sitemap-index
+    upstream: https://docs.slack.dev/sitemap.xml
+    revision: sha256:b73ab8913b62c54f6e49c8f119a10bd5ed3d1d9caab4dd2d36b9c59ab0933847
     path: specs/upstream/slack-reference/current-events.txt
-    sha256: fcf14b31acd19e3666002f99af845cef1d4f5b1c56ad1984df83ac1c6880596b
+    sha256: 86e274f1b06e9803b8469b40a84cc6be42b771b45b22801435c42ff02d825485
     license: Slack API Terms of Service
-    retrieved_at: 2026-07-28T00:00:00Z
+    retrieved_at: 2026-11-27T00:00:00Z
 
 operations:
   - method: api.test
@@ -3461,6 +3462,83 @@ operations:
     deviations:
       - The pending rotation is durable (schema 196) and completable for ten minutes; after that, or with nothing begun, the answer is rotation_not_found. A new_token other than the one begin issued answers invalid_token and a missing one invalid_arguments. Completion moves the original credential to the replacement's hash in one transaction, so the original answers invalid_auth afterwards rather than token_revoked, and no tokens_revoked event is sent for it. Eligibility and authentication follow oauth.v2.beginShortTokenRotation's recorded deviation.
 
+  - method: admin.analytics.members.activity
+    status: unimplemented
+    provenance: slack-reference
+    reference: https://docs.slack.dev/reference/methods/admin.analytics.members.activity
+  - method: admin.analytics.members.metadata
+    status: unimplemented
+    provenance: slack-reference
+    reference: https://docs.slack.dev/reference/methods/admin.analytics.members.metadata
+  - method: admin.analytics.slackbot.skills
+    status: unimplemented
+    provenance: slack-reference
+    reference: https://docs.slack.dev/reference/methods/admin.analytics.slackbot.skills
+  - method: admin.analytics.slackbot.tools
+    status: unimplemented
+    provenance: slack-reference
+    reference: https://docs.slack.dev/reference/methods/admin.analytics.slackbot.tools
+  - method: admin.conversations.kick
+    status: unimplemented
+    provenance: slack-reference
+    reference: https://docs.slack.dev/reference/methods/admin.conversations.kick
+  - method: admin.slackbot.skills.list
+    status: unimplemented
+    provenance: slack-reference
+    reference: https://docs.slack.dev/reference/methods/admin.slackbot.skills.list
+  - method: admin.slackbot.skills.publish
+    status: unimplemented
+    provenance: slack-reference
+    reference: https://docs.slack.dev/reference/methods/admin.slackbot.skills.publish
+  - method: admin.slackbot.skills.setAutoEnabled
+    status: unimplemented
+    provenance: slack-reference
+    reference: https://docs.slack.dev/reference/methods/admin.slackbot.skills.setAutoEnabled
+  - method: admin.slackbot.skills.unpublish
+    status: unimplemented
+    provenance: slack-reference
+    reference: https://docs.slack.dev/reference/methods/admin.slackbot.skills.unpublish
+  - method: admin.users.access.pause
+    status: unimplemented
+    provenance: slack-reference
+    reference: https://docs.slack.dev/reference/methods/admin.users.access.pause
+  - method: admin.users.access.resume
+    status: unimplemented
+    provenance: slack-reference
+    reference: https://docs.slack.dev/reference/methods/admin.users.access.resume
+  - method: admin.users.deactivate
+    status: unimplemented
+    provenance: slack-reference
+    reference: https://docs.slack.dev/reference/methods/admin.users.deactivate
+  - method: slackbot.skills.create
+    status: unimplemented
+    provenance: slack-reference
+    reference: https://docs.slack.dev/reference/methods/slackbot.skills.create
+  - method: slackbot.skills.delete
+    status: unimplemented
+    provenance: slack-reference
+    reference: https://docs.slack.dev/reference/methods/slackbot.skills.delete
+  - method: slackbot.skills.info
+    status: unimplemented
+    provenance: slack-reference
+    reference: https://docs.slack.dev/reference/methods/slackbot.skills.info
+  - method: slackbot.skills.library.add
+    status: unimplemented
+    provenance: slack-reference
+    reference: https://docs.slack.dev/reference/methods/slackbot.skills.library.add
+  - method: slackbot.skills.library.remove
+    status: unimplemented
+    provenance: slack-reference
+    reference: https://docs.slack.dev/reference/methods/slackbot.skills.library.remove
+  - method: slackbot.skills.list
+    status: unimplemented
+    provenance: slack-reference
+    reference: https://docs.slack.dev/reference/methods/slackbot.skills.list
+  - method: slackbot.skills.update
+    status: unimplemented
+    provenance: slack-reference
+    reference: https://docs.slack.dev/reference/methods/slackbot.skills.update
+
 decisions:
   # The two Events-API sources above are pinned and hashed, and until this entry
   # existed no operation and no decision referenced either of them: every one of
@@ -3519,7 +3597,9 @@ decisions:
       visibility — any public channel, reported by is_bot_user_member —
       and app_installed is
       committed with the install's bot-token issuance, target-routed and
-      automatic. Remaining recorded gaps: tokens_revoked (the revocation
+      automatic. Remaining recorded gaps: message.session (code-channel-only subscription
+      routing is not implemented; message.channels and message.groups remain
+      the existing broader subscriptions), tokens_revoked (the revocation
       mutation reaches the token store directly across the auth seam, so the
       event must be owned by the store mutation), app_requested (a
       current-catalog event for admin apps whose app_request object the

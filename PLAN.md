@@ -62,10 +62,10 @@ The figures below come from `make compatibility-report` and
 
 | Measure | Value |
 |---|---|
-| Current Slack Web API methods implemented | 340 of 340 |
-| …with method-level evidence | 340 of 340 |
-| …`behavior-compatible` or better | 270 of 340 |
-| …`conforms-to-published-source` | 0 of 340 |
+| Current Slack Web API methods implemented | 340 of 359 |
+| …with method-level evidence | 340 of 359 |
+| …`behavior-compatible` or better | 270 of 359 |
+| …`conforms-to-published-source` | 0 of 359 |
 | Recorded known deviations | 141 |
 | Retained legacy methods implemented | 10 of 10 |
 | User journeys in the normative catalog | 108 |
@@ -92,6 +92,14 @@ lives in [specs/compatibility.yaml](specs/compatibility.yaml), product gaps in
 the `make journey-check` report.
 
 ## Remaining work
+
+### Newly published upstream contracts
+
+The current official reference adds 19 methods and `message.session` beyond the
+previous catalog. Their unsupported status and required qualification are
+recorded in [the product gap audit](specs/product-gap-audit.md#web-api-and-app-platform-gaps).
+Existing method claims remain protected by the passing contract ratchet.
+
 
 ### Phase 4: Hosting profiles
 

@@ -74,6 +74,7 @@ message.channels
 message.groups
 message.im
 message.mpim
+message.session
 message/assistant_app_thread
 message/bot_message
 message/channel_archive

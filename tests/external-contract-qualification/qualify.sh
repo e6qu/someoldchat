@@ -1,6 +1,8 @@
 #!/bin/sh
 
 set -eu
+# Byte-oriented normalization must not produce locale decoding warnings.
+export LC_ALL=C
 
 work=$(mktemp -d "${TMPDIR:-/tmp}/sameoldchat-external-contracts.XXXXXX")
 cleanup() {
@@ -134,7 +136,7 @@ accessibility_url='https://slack.com/help/articles/4455747966739-Accessibility-i
 screen_reader_url='https://slack.com/help/articles/360000411963-Use-Slack-with-a-screen-reader'
 reminder_help_url='https://slack.com/help/articles/208423427-Set-a-reminder'
 later_help_url='https://slack.com/help/articles/360042650274-Save-messages-and-files-for-later'
-activity_help_url='https://slack.com/help/articles/46751260742035-Introducing-the-new-Activity-view-in-Slack'
+activity_help_url='https://slack.com/help/articles/19693583638803-Get-your-work-done-from-the-Activity-view'
 activity_work_url='https://slack.com/help/articles/19693583638803-Get-your-work-done-from-the-Activity-view'
 reminder_api_url='https://docs.slack.dev/reference/methods/reminders.add/'
 reminder_list_api_url='https://docs.slack.dev/reference/methods/reminders.list/'
@@ -483,19 +485,30 @@ assert_contains "$work/reminders.html" 'see a badge on the' \
 	'[REMIND-04] due personal reminders badge To-dos and Activity' "$reminder_help_url"
 assert_contains "$work/reminders.html" 'every Monday' \
 	'[REMIND-03] channel reminders accept named weekday recurrence' "$reminder_help_url"
-assert_contains "$work/activity.html" 'personal reminders in Activity' \
+assert_contains "$work/activity.html" 'All of your personal reminders' \
 	'[ACTIVITY-01 REMIND-04] current Activity includes personal reminders' "$activity_help_url"
-assert_contains "$work/activity.html" 'mark them all as read' \
+assert_contains "$work/activity.html" 'select and clear or mark all notifications as read' \
 	'[ACTIVITY-03] current Activity supports bulk read acknowledgement' "$activity_help_url"
-assert_contains "$work/activity.html" 'Detailed layout with full previews of messages' \
+assert_contains "$work/activity.html" 'Detailed layout gives you more context for each notification' \
 	'[ACTIVITY-01] detailed and dense layouts are one feed presentation' "$activity_help_url"
-assert_contains "$work/activity.html" 'Clearing notifications hides them from Activity and automatically marks any unread notifications as read' \
+assert_contains "$work/activity.html" 'any unread notifications you clear will also be marked as read' \
 	'[ACTIVITY-03] clear hides and marks read atomically' "$activity_help_url"
-assert_contains "$work/activity.html" 'there’ll always be a record in the Cleared notifications filter' \
+assert_contains "$work/activity.html" "there’ll always be a record in the Cleared notifications filter" \
 	'[ACTIVITY-03] cleared notifications remain recoverable' "$activity_help_url"
-assert_contains "$work/activity.html" 'DMs Mentions Threads Channels Reactions Invitations Apps Reminders VIP' \
-	'[ACTIVITY-02] current Activity notification-type filters' "$activity_help_url"
-assert_contains "$work/activity-work.html" 'Notifications about channels you’re added to and new Slack Connect invitations' \
+for activity_filter in \
+	'DMs Any direct messages you receive' \
+	'Mentions Messages where' \
+	'Threads Replies to threads' \
+	'Channels Messages in channels' \
+	'Reactions Messages people reacted to' \
+	'Invitations Notifications about channels' \
+	'Apps Notifications from apps' \
+	'Reminders All of your personal reminders' \
+	'VIP Notifications from your VIPs'; do
+	assert_contains "$work/activity.html" "$activity_filter" \
+		'[ACTIVITY-02] current Activity notification-type filters' "$activity_help_url"
+done
+assert_contains "$work/activity-work.html" "Notifications about channels you’re added to and new Slack Connect invitations" \
 	'[ACTIVITY-01 ACTIVITY-02 CONV-03] channel additions belong in the Invitations Activity filter' "$activity_work_url"
 assert_contains "$work/conversations-invite.html" 'public or private channel' \
 	'[CONV-03] conversations.invite supports public and private channels' "$conversation_invite_url"
@@ -524,8 +537,8 @@ assert_contains "$work/keyboard-navigation.html" 'Ctrl Shift 3' \
 # product follows (specs/journeys/06-saved-todos-and-reminders.md). These hold
 # that model to Slack's current wording, so the journey is revisited when
 # Slack's articles change again.
-assert_contains "$work/later.html" 'Saved items have moved out of Later (which is now To-dos' \
-	'[LATER-02] Later is now To-dos, and saved items moved to Saved' "$later_help_url"
+assert_contains "$work/later.html" 'move specific items to To-dos' \
+	'[LATER-02] Saved items can move to To-dos' "$later_help_url"
 assert_contains "$work/later.html" 'access them from the Saved section of Home' \
 	'[LATER-01] saved items live in the Saved section of Home' "$later_help_url"
 assert_contains "$work/reminders.html" 'Overdue to-dos with reminders in the past' \
@@ -561,13 +574,14 @@ sitemap_locations() {
 if sitemap_locations "$sitemap_url" >"$work/sitemap.xml"; then
 	grep -o '<loc>[^<]*</loc>' "$work/sitemap.xml" | sed -e 's/<loc>//' -e 's/<\/loc>//' >"$work/sitemap-locations"
 	grep -v '\.xml$' "$work/sitemap-locations" >>"$work/reference-urls" || true
-	for child in $(grep '\.xml$' "$work/sitemap-locations"); do
+	grep '\.xml$' "$work/sitemap-locations" >"$work/child-sitemaps" || true
+	while IFS= read -r child; do
 		if sitemap_locations "$child" >"$work/child-sitemap.xml"; then
 			grep -o '<loc>[^<]*</loc>' "$work/child-sitemap.xml" | sed -e 's/<loc>//' -e 's/<\/loc>//' >>"$work/reference-urls"
 		else
 			failures=$((failures + 1))
 		fi
-	done
+	done <"$work/child-sitemaps"
 else
 	failures=$((failures + 1))
 fi
@@ -576,7 +590,7 @@ compare_catalog() {
 	pinned=$2
 	minimum=$3
 	sed -n "s#^https://docs\.slack\.dev/reference/$kind/\([A-Za-z0-9_./]*[A-Za-z0-9_.]\)/*\$#\1#p" "$work/reference-urls" |
-		tr 'A-Z' 'a-z' | sort -u >"$work/live-$kind"
+		tr '[:upper:]' '[:lower:]' | sort -u >"$work/live-$kind"
 	if [ "$(wc -l <"$work/live-$kind")" -lt "$minimum" ]; then
 		echo "official Slack reference sitemap lists too few $kind to compare; the source or its format changed: $sitemap_url" >&2
 		failures=$((failures + 1))
