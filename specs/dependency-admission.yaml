@@ -435,10 +435,10 @@ entries:
     canonical: mirror.gcr.io/docker/dockerfile
     source: https://github.com/moby/buildkit
     version: "1"
-    revision: sha256:4edf897a3ffa55b89f906fc8cc78afdb3f1834cc9c7083565e611a8a7d5fe99e
-    published_at: 2026-09-30T17:29:28Z
-    evidence: https://hub.docker.com/layers/docker/dockerfile/1/images/sha256-4edf897a3ffa55b89f906fc8cc78afdb3f1834cc9c7083565e611a8a7d5fe99e
-    checksum: sha256:4edf897a3ffa55b89f906fc8cc78afdb3f1834cc9c7083565e611a8a7d5fe99e
+    revision: sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
+    published_at: 2026-11-20T09:23:37Z
+    evidence: https://hub.docker.com/layers/docker/dockerfile/1/images/sha256-572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
+    checksum: sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
     provenance: registry-digest
     license: Apache-2.0
     purpose: Dockerfile frontend used by every image build
@@ -447,11 +447,11 @@ entries:
     kind: container-image
     canonical: public.ecr.aws/docker/library/postgres
     source: https://github.com/docker-library/postgres
-    version: "18.6"
-    revision: sha256:74935e72241653ca55e0414067e6d8763aceb8a810eb51b452253ec3dcfc4336
-    published_at: 2026-10-07T13:08:43Z
-    evidence: https://hub.docker.com/layers/library/postgres/18.6/images/sha256-74935e72241653ca55e0414067e6d8763aceb8a810eb51b452253ec3dcfc4336
-    checksum: sha256:74935e72241653ca55e0414067e6d8763aceb8a810eb51b452253ec3dcfc4336
+    version: "18.7"
+    revision: sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
+    published_at: 2026-11-26T16:08:07Z
+    evidence: https://hub.docker.com/layers/library/postgres/18.7/images/sha256-64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
+    checksum: sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
     provenance: registry-digest
     license: PostgreSQL
     purpose: PostgreSQL qualification service in CI
@@ -461,10 +461,10 @@ entries:
     canonical: mirror.gcr.io/moby/buildkit
     source: https://github.com/moby/buildkit
     version: buildx-stable-1
-    revision: sha256:cec9f139f45e93c5c69c60f8b07cfad9f43f4ef6b6a6cd917527fea5ff2e3dea
-    published_at: 2026-09-30T15:17:55Z
-    evidence: https://hub.docker.com/layers/moby/buildkit/buildx-stable-1/images/sha256-cec9f139f45e93c5c69c60f8b07cfad9f43f4ef6b6a6cd917527fea5ff2e3dea
-    checksum: sha256:cec9f139f45e93c5c69c60f8b07cfad9f43f4ef6b6a6cd917527fea5ff2e3dea
+    revision: sha256:baf6138eb8c37644800c7c913fba051e840ebb9ba13eaf92d92ef9a1712d0b4c
+    published_at: 2026-11-20T09:26:15Z
+    evidence: https://hub.docker.com/layers/moby/buildkit/buildx-stable-1/images/sha256-baf6138eb8c37644800c7c913fba051e840ebb9ba13eaf92d92ef9a1712d0b4c
+    checksum: sha256:baf6138eb8c37644800c7c913fba051e840ebb9ba13eaf92d92ef9a1712d0b4c
     provenance: registry-digest
     license: Apache-2.0
     purpose: BuildKit daemon that docker/setup-buildx-action starts in CI
