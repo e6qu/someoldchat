@@ -284,3 +284,16 @@ the activator, restoring its database, starting the Go application, allowing a
 user to authenticate and post a threaded message through HTMX, and exposing the
 same state through compatible Slack API calls from at least the Node, Python,
 and Java official SDKs.
+
+
+## Runtime security maintenance
+
+The November 2026 container scan identified vulnerable Go, JOSE, and network
+implementations in the deployed image. The existing image-maintenance branch
+selects Go 1.27.4, JOSE 4.1.9, x/net 0.63.0, and x/crypto 0.59.0, and moves the
+server, worker, and WebSocket edge to supported Debian 13 Distroless images.
+The admission inventory records real GCR registry upload timestamps for the
+24-hour quarantine instead of using reproducible zero config timestamps.
+Publication and deployment require the complete compatibility, persistence,
+lifecycle, browser, and container gates; the production image remains unchanged
+until its reviewed update is merged and published.

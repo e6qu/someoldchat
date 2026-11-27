@@ -115,11 +115,11 @@ entries:
     kind: go-module
     canonical: github.com/go-jose/go-jose/v4
     source: https://github.com/go-jose/go-jose
-    version: v4.1.4
-    revision: 0e59876635f3dbf46d7b5e97b52bb75a3f96e7d9
-    published_at: 2026-03-31T23:33:50Z
-    evidence: https://proxy.golang.org/github.com/go-jose/go-jose/v4/@v/v4.1.4.info
-    checksum: h1:moDMcTHmvE6Groj34emNPLs/qtYXRVcd6S7NHbHz3kA=
+    version: v4.1.9
+    revision: 3c8a86c0b60170109f319d96b05da1e77cc8dbb4
+    published_at: 2026-11-05T17:21:03Z
+    evidence: https://proxy.golang.org/github.com/go-jose/go-jose/v4/@v/v4.1.9.info
+    checksum: h1:pKfeQkig1NmgK4hJrZYXLEYURXfoJB61Larw0uIW4gY=
     provenance: vcs-tag
     license: Apache-2.0
     purpose: signed identity and session tokens
@@ -180,11 +180,11 @@ entries:
     kind: go-module
     canonical: golang.org/x/net
     source: https://go.googlesource.com/net
-    version: v0.60.0
-    revision: 18ece0ce30bc35fa81fe72028bf309bb3ff3f4a5
-    published_at: 2026-10-08T17:22:58Z
-    evidence: https://proxy.golang.org/golang.org/x/net/@v/v0.60.0.info
-    checksum: h1:79p50tfZlm0J9YfoDsSi639qSXNGVwEzOPLCxM2FsYU=
+    version: v0.63.0
+    revision: e573c118f8a9bddf68306f814cd38dbe11bf7b10
+    published_at: 2026-11-17T18:09:36Z
+    evidence: https://proxy.golang.org/golang.org/x/net/@v/v0.63.0.info
+    checksum: h1:HCoTmNh9EpD1PpK8gBNFY4gcTY4N+KQEO8ylfIKqFJ0=
     security_advisory: GO-2026-6617
     provenance: vcs-tag
     license: BSD-3-Clause
@@ -406,28 +406,26 @@ entries:
     kind: container-image
     canonical: public.ecr.aws/docker/library/golang
     source: https://github.com/docker-library/golang
-    version: 1.27.2-bookworm
-    revision: sha256:5cf287a799e6b94384bad13d16b14904c531f51ba65792237e122ce42b392f61
-    published_at: 2026-10-08T18:06:55Z
-    evidence: https://hub.docker.com/layers/library/golang/1.27.2-bookworm/images/sha256-5cf287a799e6b94384bad13d16b14904c531f51ba65792237e122ce42b392f61
-    checksum: sha256:5cf287a799e6b94384bad13d16b14904c531f51ba65792237e122ce42b392f61
+    version: 1.27.4-bookworm
+    revision: sha256:ce59b41415e2524ae99926fe1f37ce48ba8c194dcbd2a56a65436cdcefa2bd34
+    published_at: 2026-11-24T19:23:34.102246Z
+    evidence: https://hub.docker.com/layers/library/golang/1.27.4-bookworm/images/sha256-ce59b41415e2524ae99926fe1f37ce48ba8c194dcbd2a56a65436cdcefa2bd34
+    checksum: sha256:ce59b41415e2524ae99926fe1f37ce48ba8c194dcbd2a56a65436cdcefa2bd34
     provenance: registry-digest
     license: BSD-3-Clause AND GPL-2.0-or-later
     purpose: Go toolchain that compiles every shipped binary
     runtime: false
-  # Distroless images are built with a reproducible zero creation timestamp, so
-  # the image config carries 1970-01-01 rather than a publication time. The
-  # digest is still exact evidence of identity; the quarantine cannot be
-  # evaluated from the artifact itself and is satisfied trivially here.
-  - id: container/gcr.io/distroless/static-debian12
+  # Distroless config creation times are reproducibly zero. Registry manifest
+  # timeUploadedMs supplies the actual publication evidence for quarantine.
+  - id: container/gcr.io/distroless/static-debian13
     kind: container-image
-    canonical: gcr.io/distroless/static-debian12
+    canonical: gcr.io/distroless/static-debian13
     source: https://github.com/GoogleContainerTools/distroless
     version: nonroot
-    revision: sha256:aef9602f8710ec12bde19d593fed1f76c708531bb7aba205110f1029786ead7b
-    published_at: 1970-01-01T00:00:00Z
-    evidence: https://console.cloud.google.com/gcr/images/distroless/global/static-debian12
-    checksum: sha256:aef9602f8710ec12bde19d593fed1f76c708531bb7aba205110f1029786ead7b
+    revision: sha256:8ce6dd87e9823c5b48dcfb2c8604714ccb351ce59607327bcc4957448da279b5
+    published_at: 2026-11-22T21:10:10.799Z
+    evidence: https://gcr.io/v2/distroless/static-debian13/tags/list
+    checksum: sha256:8ce6dd87e9823c5b48dcfb2c8604714ccb351ce59607327bcc4957448da279b5
     provenance: registry-digest
     license: Apache-2.0
     purpose: runtime base image for the published container
