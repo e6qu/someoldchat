@@ -297,3 +297,7 @@ The admission inventory records real GCR registry upload timestamps for the
 Publication and deployment require the complete compatibility, persistence,
 lifecycle, browser, and container gates; the production image remains unchanged
 until its reviewed update is merged and published.
+
+The dqlite qualification installs Canonical’s 1.18.8~noble1 package, published
+2026-11-24 at 13:28 UTC. Its predecessor was removed from the active PPA index;
+the replacement remains pinned and exceeds the 24-hour admission window.
