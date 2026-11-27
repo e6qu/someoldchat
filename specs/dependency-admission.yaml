@@ -128,14 +128,14 @@ entries:
     kind: go-module
     canonical: github.com/gorilla/websocket
     source: https://github.com/gorilla/websocket
-    version: v1.5.3
-    revision: ce903f6d1d961af3a8602f2842c8b1c3fca58c4d
-    published_at: 2024-06-14T03:18:03Z
-    evidence: https://proxy.golang.org/github.com/gorilla/websocket/@v/v1.5.3.info
-    checksum: h1:saDtZ6Pbx/0u+bgYQ3q96pZgCzfhKXGPqt7kZ72aNNg=
-    provenance: vcs-tag
+    version: v1.5.4-0.20240701034025-d67f41855da4
+    revision: d67f41855da42d7bccd9ef050c49f7e54e783b95
+    published_at: 2024-07-01T03:40:25Z
+    evidence: https://proxy.golang.org/github.com/gorilla/websocket/@v/v1.5.4-0.20240701034025-d67f41855da4.info
+    checksum: h1:PYKzliEgITjLJoJqbV90S0YRaG8LNAsICH6fp6MApC0=
+    provenance: canonical-vcs-security-fix
     license: BSD-2-Clause
-    purpose: WebSocket transport
+    purpose: WebSocket transport with canonical cryptographic mask fix for GO-2026-6278
     runtime: true
   - id: go/github.com/pion/webrtc/v4
     kind: go-module

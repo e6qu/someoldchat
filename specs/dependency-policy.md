@@ -18,6 +18,13 @@ At resolution time `T`, a version is eligible only if all are true:
 - no policy-blocking known vulnerability applies to the built product; and
 - it satisfies the project's compatibility constraints.
 
+When the canonical project has published a security fix but no patched release,
+a stable baseline plus that exact upstream fix may be pinned by full commit and
+Go pseudo-version. The admission inventory must identify the advisory, canonical
+commit, archive checksum, and verified commit publication time; the same 24-hour
+quarantine and all compatibility/security gates still apply. Floating branches,
+release candidates, and unreviewed fork substitutions remain ineligible.
+
 The selected version MUST be the newest eligible version. If publication time
 cannot be established, the version is ineligible.
 
