@@ -402,9 +402,9 @@ entries:
   # exhaust it, so container images come from the Amazon ECR Public copy of
   # Docker's official images or from Google's Docker Hub mirror. Each digest is
   # the one Docker Hub serves for the tag, which the evidence link shows.
-  - id: container/public.ecr.aws/docker/library/golang
+  - id: container/mirror.gcr.io/library/golang
     kind: container-image
-    canonical: public.ecr.aws/docker/library/golang
+    canonical: mirror.gcr.io/library/golang
     source: https://github.com/docker-library/golang
     version: 1.27.4-bookworm
     revision: sha256:ce59b41415e2524ae99926fe1f37ce48ba8c194dcbd2a56a65436cdcefa2bd34

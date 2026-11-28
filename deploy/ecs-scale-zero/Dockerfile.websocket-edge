@@ -5,7 +5,7 @@
 # the shared CI runners exhaust it.
 # The same pinned builder image as the repository root Dockerfile, so one Go
 # toolchain digest covers every shipped binary instead of two that can drift.
-FROM --platform=$BUILDPLATFORM public.ecr.aws/docker/library/golang:1.27.4-bookworm@sha256:ce59b41415e2524ae99926fe1f37ce48ba8c194dcbd2a56a65436cdcefa2bd34 AS build
+FROM --platform=$BUILDPLATFORM mirror.gcr.io/library/golang:1.27.4-bookworm@sha256:ce59b41415e2524ae99926fe1f37ce48ba8c194dcbd2a56a65436cdcefa2bd34 AS build
 
 # The builder deliberately runs on $BUILDPLATFORM for speed, so the compiler must
 # be told what to target. Without these the build emitted a host-architecture
