@@ -564,11 +564,11 @@ entries:
     kind: source-checkout
     canonical: e6qu/shauth
     source: https://github.com/e6qu/shauth
-    version: 226ffffb9a046378334098c9bf34cc31776c34d4
-    revision: 226ffffb9a046378334098c9bf34cc31776c34d4
-    published_at: 2026-10-10T12:09:53Z
-    evidence: https://api.github.com/repos/e6qu/shauth/commits/226ffffb9a046378334098c9bf34cc31776c34d4
-    checksum: git:226ffffb9a046378334098c9bf34cc31776c34d4
+    version: 42a586a7d1734a1a0d57fa64f8b58671ab8845af
+    revision: 42a586a7d1734a1a0d57fa64f8b58671ab8845af
+    published_at: 2026-11-28T15:05:18Z
+    evidence: https://api.github.com/repos/e6qu/shauth/commits/42a586a7d1734a1a0d57fa64f8b58671ab8845af
+    checksum: git:42a586a7d1734a1a0d57fa64f8b58671ab8845af
     provenance: github-commit
     license: AGPL-3.0-or-later
     purpose: exact single-sign-on contract executed by the Shauth qualification

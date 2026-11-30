@@ -5,7 +5,7 @@ set -eu
 unset CDPATH
 root=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
 shauth_root=${SHAUTH_SOURCE_DIR:?SHAUTH_SOURCE_DIR must point to the exact Shauth checkout}
-expected_shauth_commit=226ffffb9a046378334098c9bf34cc31776c34d4
+expected_shauth_commit=42a586a7d1734a1a0d57fa64f8b58671ab8845af
 
 for command in awk curl docker git go jq node openssl; do
 	command -v "$command" >/dev/null 2>&1 || {
@@ -23,23 +23,6 @@ fi
 test -f "$shauth_root/compose.yaml"
 test -f "$shauth_root/validator/validate.mjs"
 test -d "$root/tests/browser/node_modules/playwright"
-
-# Docker Hub limits anonymous pulls per address and the shared CI runners
-# exhaust it, so every image Shauth builds from or runs must name a registry
-# other than Docker Hub. `shauth-local` is the image compose builds from the
-# Dockerfile checked here, not one it pulls.
-while IFS= read -r image; do
-	case $image in
-	"" | shauth-local) continue ;;
-	docker.io/*) ;;
-	*.*/*) continue ;;
-	esac
-	printf 'Shauth pulls %s from Docker Hub; pin it to public.ecr.aws or mirror.gcr.io in Shauth first\n' "$image" >&2
-	exit 1
-done <<EOF
-$(awk '$1 == "FROM" { for (i = 2; i <= NF; i++) if ($i !~ /^--/) { print $i; break } }' "$shauth_root/Dockerfile")
-$(awk '$1 == "image:" { print $2 }' "$shauth_root/compose.yaml")
-EOF
 
 work_dir=$(mktemp -d)
 trap 'rm -rf "$work_dir"' EXIT
@@ -131,12 +114,21 @@ bootstrap_apps=$(jq -cn \
   }
 ]')
 
-cat >"$work_dir/provider-ports.yaml" <<EOF
+# Use the Shauth image published from the checked-out revision. PostgreSQL
+# uses the same manifest as Shauth's Compose file through the Google mirror
+# because the source registry returned rate limits on shared CI runners.
+cat >"$work_dir/provider-overrides.yaml" <<EOF
+x-published-shauth: &published-shauth
+  image: ghcr.io/e6qu/shauth:42a586a7d173@sha256:35ff241c83e4653761a09c17588af6e3c667e38bd9b473bc7e150e1f25adc199
 services:
   postgres:
+    image: mirror.gcr.io/library/postgres:18.7-alpine@sha256:0115267ab5a509022df9319c77be365cef335adb71556c75f60f5360ee247e71
     ports: !override
       - "127.0.0.1:${postgres_port}:5432"
+  hydra-migrate:
+    <<: *published-shauth
   hydra:
+    <<: *published-shauth
     ports: !override
       - "127.0.0.1:${hydra_public_port}:4444"
       - "127.0.0.1:${hydra_admin_port}:4445"
@@ -144,11 +136,14 @@ services:
       - "someoldchat-primary.localhost:host-gateway"
       - "someoldchat-witness.localhost:host-gateway"
   shauth:
+    <<: *published-shauth
     ports: !override
       - "127.0.0.1:${shauth_port}:8080"
     extra_hosts:
       - "someoldchat-primary.localhost:host-gateway"
       - "someoldchat-witness.localhost:host-gateway"
+  shauth-migrate:
+    <<: *published-shauth
 EOF
 
 provider_compose() {
@@ -166,7 +161,7 @@ provider_compose() {
 		SHAUTH_TOKEN_HOOK_TOKEN="$token_hook_token" \
 		SHAUTH_BOOTSTRAP_APPS_JSON="$bootstrap_apps" \
 		docker compose --project-name "$provider_project" --project-directory "$shauth_root" \
-		-f "$shauth_root/compose.yaml" -f "$work_dir/provider-ports.yaml" "$@"
+		-f "$shauth_root/compose.yaml" -f "$work_dir/provider-overrides.yaml" "$@"
 }
 
 cleanup() {
@@ -213,7 +208,7 @@ wait_for_url() {
 }
 
 provider_compose down --volumes --remove-orphans >/dev/null 2>&1 || true
-provider_compose up --build --detach
+provider_compose up --no-build --detach
 wait_for_url "$provider_origin/healthz" Shauth
 wait_for_url "$hydra_public_origin/health/ready" "Ory Hydra"
 
