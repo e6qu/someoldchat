@@ -70,20 +70,20 @@ sources:
   - id: slack-current-method-reference
     kind: sitemap-index
     upstream: https://docs.slack.dev/sitemap.xml
-    revision: sha256:b73ab8913b62c54f6e49c8f119a10bd5ed3d1d9caab4dd2d36b9c59ab0933847
+    revision: sha256:45aacc4ab81f6b89a1019c4d85a519fb72e3d50154c028ad8b3c76daad767bce
     path: specs/upstream/slack-reference/current-methods.txt
-    sha256: abf9c967fa24a946bf62750de2e6bb70dd62f96e66954ed6519ef6fdabc5fb0c
+    sha256: deadb51404cbf78b4d6618821fbaec61474be2f5eb623b304668d54846e8793a
     license: Slack API Terms of Service
-    retrieved_at: 2026-11-27T00:00:00Z
+    retrieved_at: 2026-11-30T17:31:29Z
 
   - id: slack-current-event-reference
     kind: sitemap-index
     upstream: https://docs.slack.dev/sitemap.xml
-    revision: sha256:b73ab8913b62c54f6e49c8f119a10bd5ed3d1d9caab4dd2d36b9c59ab0933847
+    revision: sha256:45aacc4ab81f6b89a1019c4d85a519fb72e3d50154c028ad8b3c76daad767bce
     path: specs/upstream/slack-reference/current-events.txt
-    sha256: 86e274f1b06e9803b8469b40a84cc6be42b771b45b22801435c42ff02d825485
+    sha256: 1d205fcf7b7759133baa889b2d710df00762b129babeccf9400b8ce3f8f8566e
     license: Slack API Terms of Service
-    retrieved_at: 2026-11-27T00:00:00Z
+    retrieved_at: 2026-11-30T17:31:29Z
 
 operations:
   - method: api.test
@@ -3510,6 +3510,18 @@ operations:
     status: unimplemented
     provenance: slack-reference
     reference: https://docs.slack.dev/reference/methods/admin.users.deactivate
+  - method: apps.user.connection.bulkUpdate
+    status: unimplemented
+    provenance: slack-reference
+    reference: https://docs.slack.dev/reference/methods/apps.user.connection.bulkUpdate/
+    deviations:
+      - The single-member status update records an event. Bulk reporting requires persisted connection state to return changed users, keep repeat reports idempotent, and report individual failures.
+  - method: apps.user.connection.requestAuth
+    status: unimplemented
+    provenance: slack-reference
+    reference: https://docs.slack.dev/reference/methods/apps.user.connection.requestAuth/
+    deviations:
+      - Standardized authentication requires an app-scoped Connect trigger, registered provider URL hosts, and a per-user modal lifecycle linked to connection status.
   - method: slackbot.skills.create
     status: unimplemented
     provenance: slack-reference
@@ -3607,8 +3619,11 @@ decisions:
       the mapping is withheld), app_uninstalled (the
       app_installations join that scopes app event reads would hide the
       app's own announcement), dnd_updated_user (delivery does not vary the
-      event name per recipient), Bolt callback qualifications still submit
-      independently constructed signed callbacks (the Node Bolt link_shared
+      event name per recipient), user_connection_status_requested (the
+      installation needs persisted connection reports and a per-app,
+      per-user request schedule before it can produce this event), Bolt
+      callback qualifications still submit independently constructed signed
+      callbacks (the Node Bolt link_shared
       round trip excepted: a real post produces it), and no callback shape is
       yet asserted field by field against its published event reference and
       the pinned AsyncAPI schema. The evidence therefore still does not promote

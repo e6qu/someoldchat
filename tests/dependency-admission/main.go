@@ -1199,9 +1199,8 @@ var (
 	shauthScriptPinPattern   = regexp.MustCompile(`(?m)^expected_shauth_commit=([0-9a-f]{40})[\t ]*$`)
 )
 
-// validateSourceCheckoutPins covers the third-party repository CI checks out and
-// then executes. parseActionUse inspects only `uses:` values, so the
-// repository/ref inputs of a checkout step were never compared with anything.
+// validateSourceCheckoutPins checks the Shauth revision and fixture images
+// used by the real SSO qualification against the dependency inventory.
 func validateSourceCheckoutPins(root string, byID map[string]dependency) error {
 	item, ok := byID["source/e6qu/shauth"]
 	if !ok {
@@ -1222,6 +1221,19 @@ func validateSourceCheckoutPins(root string, byID map[string]dependency) error {
 	pins := shauthScriptPinPattern.FindAllStringSubmatch(string(script), -1)
 	if len(pins) != 1 || pins[0][1] != item.Revision {
 		return fmt.Errorf("scripts/test-shauth-sso.sh must assert the inventoried Shauth revision %s", item.Revision)
+	}
+	for _, repository := range []string{"ghcr.io/e6qu/shauth", "mirror.gcr.io/library/postgres"} {
+		pattern := regexp.MustCompile(`(?m)^[\t ]*image:[\t ]*(` + regexp.QuoteMeta(repository) + `:\S+)[\t ]*$`)
+		matches := pattern.FindAllStringSubmatch(string(script), -1)
+		if len(matches) != 1 {
+			return fmt.Errorf("scripts/test-shauth-sso.sh must pin exactly one fixture image from %s", repository)
+		}
+		if err := requireInventoriedImage("scripts/test-shauth-sso.sh", matches[0][1], byID); err != nil {
+			return err
+		}
+	}
+	if byID["container/ghcr.io/e6qu/shauth"].Version != item.Revision[:12] {
+		return fmt.Errorf("Shauth fixture image must come from the checkout revision %s", item.Revision)
 	}
 	return nil
 }

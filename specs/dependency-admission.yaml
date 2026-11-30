@@ -399,9 +399,8 @@ entries:
     purpose: container publication in CI
     runtime: false
   # Docker Hub limits anonymous pulls per address and the shared CI runners
-  # exhaust it, so container images come from the Amazon ECR Public copy of
-  # Docker's official images or from Google's Docker Hub mirror. Each digest is
-  # the one Docker Hub serves for the tag, which the evidence link shows.
+  # exhaust it. Docker Hub images are pulled from ECR Public or Google's
+  # mirror at the canonical tag digest. Shauth publishes its own CI fixture.
   - id: container/mirror.gcr.io/library/golang
     kind: container-image
     canonical: mirror.gcr.io/library/golang
@@ -455,6 +454,32 @@ entries:
     provenance: registry-digest
     license: PostgreSQL
     purpose: PostgreSQL qualification service in CI
+    runtime: false
+  - id: container/mirror.gcr.io/library/postgres
+    kind: container-image
+    canonical: mirror.gcr.io/library/postgres
+    source: https://github.com/docker-library/postgres
+    version: 18.7-alpine
+    revision: sha256:0115267ab5a509022df9319c77be365cef335adb71556c75f60f5360ee247e71
+    published_at: 2026-11-21T16:08:09.446184Z
+    evidence: https://hub.docker.com/v2/repositories/library/postgres/tags/18.7-alpine
+    checksum: sha256:0115267ab5a509022df9319c77be365cef335adb71556c75f60f5360ee247e71
+    provenance: registry-digest
+    license: PostgreSQL
+    purpose: PostgreSQL service used by the Shauth integration qualification
+    runtime: false
+  - id: container/ghcr.io/e6qu/shauth
+    kind: container-image
+    canonical: ghcr.io/e6qu/shauth
+    source: https://github.com/e6qu/shauth
+    version: 42a586a7d173
+    revision: sha256:35ff241c83e4653761a09c17588af6e3c667e38bd9b473bc7e150e1f25adc199
+    published_at: 2026-11-28T15:16:54Z
+    evidence: https://github.com/e6qu/shauth/actions/runs/46157997643/job/141021728202
+    checksum: sha256:35ff241c83e4653761a09c17588af6e3c667e38bd9b473bc7e150e1f25adc199
+    provenance: registry-digest
+    license: AGPL-3.0-or-later
+    purpose: Published Shauth and Ory Hydra services used by CI qualification
     runtime: false
   - id: container/mirror.gcr.io/moby/buildkit
     kind: container-image
