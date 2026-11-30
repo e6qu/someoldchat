@@ -147,6 +147,7 @@ tokens_revoked
 url_verification
 user_change
 user_connection
+user_connection_status_requested
 user_guest_status_changed
 user_huddle_changed
 user_profile_changed

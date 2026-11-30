@@ -165,6 +165,8 @@ apps.manifest.export
 apps.manifest.update
 apps.manifest.validate
 apps.uninstall
+apps.user.connection.bulkupdate
+apps.user.connection.requestauth
 apps.user.connection.update
 assistant.search.context
 assistant.search.info

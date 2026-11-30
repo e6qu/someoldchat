@@ -98,8 +98,10 @@ that the suite never runs.
 ## Shauth SSO qualification
 
 `make shauth-sso-qualification` requires `SHAUTH_SOURCE_DIR` to point at a
-Shauth checkout of commit `226ffffb9a046378334098c9bf34cc31776c34d4`. It uses
-the same pinned Playwright installation to exercise two real SameOldChat
+Shauth checkout of commit `42a586a7d1734a1a0d57fa64f8b58671ab8845af`. It starts
+the published Shauth and Ory Hydra image from that commit and pulls the same
+PostgreSQL 18.7 manifest from the Google mirror. It uses the pinned Playwright
+installation to exercise two real SameOldChat
 relying parties against real Shauth, Ory Hydra, and PostgreSQL services. The
 two applications use distinct databases and dynamically allocated loopback
 ports, while `.localhost` origins preserve secure relying-party origin behavior

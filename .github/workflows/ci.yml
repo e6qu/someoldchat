@@ -402,7 +402,7 @@ jobs:
         uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
         with:
           repository: e6qu/shauth
-          ref: 226ffffb9a046378334098c9bf34cc31776c34d4
+          ref: 42a586a7d1734a1a0d57fa64f8b58671ab8845af
           path: .qualification/shauth
 
       - name: Set up Go
