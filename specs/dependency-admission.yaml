@@ -115,11 +115,11 @@ entries:
     kind: go-module
     canonical: github.com/go-jose/go-jose/v4
     source: https://github.com/go-jose/go-jose
-    version: v4.1.4
-    revision: 0e59876635f3dbf46d7b5e97b52bb75a3f96e7d9
-    published_at: 2026-03-31T23:33:50Z
-    evidence: https://proxy.golang.org/github.com/go-jose/go-jose/v4/@v/v4.1.4.info
-    checksum: h1:moDMcTHmvE6Groj34emNPLs/qtYXRVcd6S7NHbHz3kA=
+    version: v4.1.9
+    revision: 3c8a86c0b60170109f319d96b05da1e77cc8dbb4
+    published_at: 2026-11-05T17:21:03Z
+    evidence: https://proxy.golang.org/github.com/go-jose/go-jose/v4/@v/v4.1.9.info
+    checksum: h1:pKfeQkig1NmgK4hJrZYXLEYURXfoJB61Larw0uIW4gY=
     provenance: vcs-tag
     license: Apache-2.0
     purpose: signed identity and session tokens
@@ -128,14 +128,14 @@ entries:
     kind: go-module
     canonical: github.com/gorilla/websocket
     source: https://github.com/gorilla/websocket
-    version: v1.5.3
-    revision: ce903f6d1d961af3a8602f2842c8b1c3fca58c4d
-    published_at: 2024-06-14T03:18:03Z
-    evidence: https://proxy.golang.org/github.com/gorilla/websocket/@v/v1.5.3.info
-    checksum: h1:saDtZ6Pbx/0u+bgYQ3q96pZgCzfhKXGPqt7kZ72aNNg=
-    provenance: vcs-tag
+    version: v1.5.4-0.20240701034025-d67f41855da4
+    revision: d67f41855da42d7bccd9ef050c49f7e54e783b95
+    published_at: 2024-07-01T03:40:25Z
+    evidence: https://proxy.golang.org/github.com/gorilla/websocket/@v/v1.5.4-0.20240701034025-d67f41855da4.info
+    checksum: h1:PYKzliEgITjLJoJqbV90S0YRaG8LNAsICH6fp6MApC0=
+    provenance: canonical-vcs-security-fix
     license: BSD-2-Clause
-    purpose: WebSocket transport
+    purpose: WebSocket transport with canonical cryptographic mask fix for GO-2026-6278
     runtime: true
   - id: go/github.com/pion/webrtc/v4
     kind: go-module
@@ -180,11 +180,11 @@ entries:
     kind: go-module
     canonical: golang.org/x/net
     source: https://go.googlesource.com/net
-    version: v0.60.0
-    revision: 18ece0ce30bc35fa81fe72028bf309bb3ff3f4a5
-    published_at: 2026-10-08T17:22:58Z
-    evidence: https://proxy.golang.org/golang.org/x/net/@v/v0.60.0.info
-    checksum: h1:79p50tfZlm0J9YfoDsSi639qSXNGVwEzOPLCxM2FsYU=
+    version: v0.63.0
+    revision: e573c118f8a9bddf68306f814cd38dbe11bf7b10
+    published_at: 2026-11-17T18:09:36Z
+    evidence: https://proxy.golang.org/golang.org/x/net/@v/v0.63.0.info
+    checksum: h1:HCoTmNh9EpD1PpK8gBNFY4gcTY4N+KQEO8ylfIKqFJ0=
     security_advisory: GO-2026-6617
     provenance: vcs-tag
     license: BSD-3-Clause
@@ -402,33 +402,30 @@ entries:
   # exhaust it, so container images come from the Amazon ECR Public copy of
   # Docker's official images or from Google's Docker Hub mirror. Each digest is
   # the one Docker Hub serves for the tag, which the evidence link shows.
-  - id: container/public.ecr.aws/docker/library/golang
+  - id: container/mirror.gcr.io/library/golang
     kind: container-image
-    canonical: public.ecr.aws/docker/library/golang
+    canonical: mirror.gcr.io/library/golang
     source: https://github.com/docker-library/golang
-    version: 1.26.9-bookworm
-    revision: sha256:d9c68c2c51161e12fd77e4c6320687c9cd86e1af1e3ad6e6cd63ff970641453c
-    published_at: 2026-10-08T18:06:01Z
-    evidence: https://hub.docker.com/layers/library/golang/1.26.9-bookworm/images/sha256-d9c68c2c51161e12fd77e4c6320687c9cd86e1af1e3ad6e6cd63ff970641453c
-    checksum: sha256:d9c68c2c51161e12fd77e4c6320687c9cd86e1af1e3ad6e6cd63ff970641453c
-    security_advisory: GO-2026-6617
+    version: 1.27.4-bookworm
+    revision: sha256:ce59b41415e2524ae99926fe1f37ce48ba8c194dcbd2a56a65436cdcefa2bd34
+    published_at: 2026-11-24T19:23:34.102246Z
+    evidence: https://hub.docker.com/layers/library/golang/1.27.4-bookworm/images/sha256-ce59b41415e2524ae99926fe1f37ce48ba8c194dcbd2a56a65436cdcefa2bd34
+    checksum: sha256:ce59b41415e2524ae99926fe1f37ce48ba8c194dcbd2a56a65436cdcefa2bd34
     provenance: registry-digest
     license: BSD-3-Clause AND GPL-2.0-or-later
     purpose: Go toolchain that compiles every shipped binary
     runtime: false
-  # Distroless images are built with a reproducible zero creation timestamp, so
-  # the image config carries 1970-01-01 rather than a publication time. The
-  # digest is still exact evidence of identity; the quarantine cannot be
-  # evaluated from the artifact itself and is satisfied trivially here.
-  - id: container/gcr.io/distroless/static-debian12
+  # Distroless config creation times are reproducibly zero. Registry manifest
+  # timeUploadedMs supplies the actual publication evidence for quarantine.
+  - id: container/gcr.io/distroless/static-debian13
     kind: container-image
-    canonical: gcr.io/distroless/static-debian12
+    canonical: gcr.io/distroless/static-debian13
     source: https://github.com/GoogleContainerTools/distroless
     version: nonroot
-    revision: sha256:aef9602f8710ec12bde19d593fed1f76c708531bb7aba205110f1029786ead7b
-    published_at: 1970-01-01T00:00:00Z
-    evidence: https://console.cloud.google.com/gcr/images/distroless/global/static-debian12
-    checksum: sha256:aef9602f8710ec12bde19d593fed1f76c708531bb7aba205110f1029786ead7b
+    revision: sha256:8ce6dd87e9823c5b48dcfb2c8604714ccb351ce59607327bcc4957448da279b5
+    published_at: 2026-11-22T21:10:10.799Z
+    evidence: https://gcr.io/v2/distroless/static-debian13/tags/list
+    checksum: sha256:8ce6dd87e9823c5b48dcfb2c8604714ccb351ce59607327bcc4957448da279b5
     provenance: registry-digest
     license: Apache-2.0
     purpose: runtime base image for the published container
@@ -438,10 +435,10 @@ entries:
     canonical: mirror.gcr.io/docker/dockerfile
     source: https://github.com/moby/buildkit
     version: "1"
-    revision: sha256:87999aa3d42bdc6bea60565083ee17e86d1f3339802f543c0d03998580f9cb89
-    published_at: 2026-05-13T12:43:10Z
-    evidence: https://hub.docker.com/layers/docker/dockerfile/1/images/sha256-87999aa3d42bdc6bea60565083ee17e86d1f3339802f543c0d03998580f9cb89
-    checksum: sha256:87999aa3d42bdc6bea60565083ee17e86d1f3339802f543c0d03998580f9cb89
+    revision: sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
+    published_at: 2026-11-20T09:23:37Z
+    evidence: https://hub.docker.com/layers/docker/dockerfile/1/images/sha256-572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
+    checksum: sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
     provenance: registry-digest
     license: Apache-2.0
     purpose: Dockerfile frontend used by every image build
@@ -450,11 +447,11 @@ entries:
     kind: container-image
     canonical: public.ecr.aws/docker/library/postgres
     source: https://github.com/docker-library/postgres
-    version: 18.1
-    revision: sha256:1090bc3a8ccfb0b55f78a494d76f8d603434f7e4553543d6e807bc7bd6bbd17f
-    published_at: 2026-02-04T18:21:39Z
-    evidence: https://hub.docker.com/layers/library/postgres/18.1/images/sha256-1090bc3a8ccfb0b55f78a494d76f8d603434f7e4553543d6e807bc7bd6bbd17f
-    checksum: sha256:1090bc3a8ccfb0b55f78a494d76f8d603434f7e4553543d6e807bc7bd6bbd17f
+    version: "18.7"
+    revision: sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
+    published_at: 2026-11-26T16:08:07Z
+    evidence: https://hub.docker.com/layers/library/postgres/18.7/images/sha256-64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
+    checksum: sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
     provenance: registry-digest
     license: PostgreSQL
     purpose: PostgreSQL qualification service in CI
@@ -464,10 +461,10 @@ entries:
     canonical: mirror.gcr.io/moby/buildkit
     source: https://github.com/moby/buildkit
     version: buildx-stable-1
-    revision: sha256:cec9f139f45e93c5c69c60f8b07cfad9f43f4ef6b6a6cd917527fea5ff2e3dea
-    published_at: 2026-09-30T15:17:55Z
-    evidence: https://hub.docker.com/layers/moby/buildkit/buildx-stable-1/images/sha256-cec9f139f45e93c5c69c60f8b07cfad9f43f4ef6b6a6cd917527fea5ff2e3dea
-    checksum: sha256:cec9f139f45e93c5c69c60f8b07cfad9f43f4ef6b6a6cd917527fea5ff2e3dea
+    revision: sha256:baf6138eb8c37644800c7c913fba051e840ebb9ba13eaf92d92ef9a1712d0b4c
+    published_at: 2026-11-20T09:26:15Z
+    evidence: https://hub.docker.com/layers/moby/buildkit/buildx-stable-1/images/sha256-baf6138eb8c37644800c7c913fba051e840ebb9ba13eaf92d92ef9a1712d0b4c
+    checksum: sha256:baf6138eb8c37644800c7c913fba051e840ebb9ba13eaf92d92ef9a1712d0b4c
     provenance: registry-digest
     license: Apache-2.0
     purpose: BuildKit daemon that docker/setup-buildx-action starts in CI

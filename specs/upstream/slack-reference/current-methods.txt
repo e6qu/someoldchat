@@ -1,6 +1,10 @@
 admin.analytics.getfile
+admin.analytics.members.activity
+admin.analytics.members.metadata
 admin.analytics.messages.activity
 admin.analytics.messages.metadata
+admin.analytics.slackbot.skills
+admin.analytics.slackbot.tools
 admin.apps.activities.list
 admin.apps.approve
 admin.apps.approved.list
@@ -45,6 +49,7 @@ admin.conversations.getconversationprefs
 admin.conversations.getcustomretention
 admin.conversations.getteams
 admin.conversations.invite
+admin.conversations.kick
 admin.conversations.linkobjects
 admin.conversations.lookup
 admin.conversations.removecustomretention
@@ -74,6 +79,10 @@ admin.inviterequests.list
 admin.roles.addassignments
 admin.roles.listassignments
 admin.roles.removeassignments
+admin.slackbot.skills.list
+admin.slackbot.skills.publish
+admin.slackbot.skills.setautoenabled
+admin.slackbot.skills.unpublish
 admin.teams.admins.list
 admin.teams.create
 admin.teams.list
@@ -95,7 +104,10 @@ admin.usergroups.removeteams
 admin.usergroups.removeusers
 admin.usergroups.update
 admin.usergroups.uploadusers
+admin.users.access.pause
+admin.users.access.resume
 admin.users.assign
+admin.users.deactivate
 admin.users.getexpiration
 admin.users.invite
 admin.users.list
@@ -281,6 +293,13 @@ rtm.start
 search.all
 search.files
 search.messages
+slackbot.skills.create
+slackbot.skills.delete
+slackbot.skills.info
+slackbot.skills.library.add
+slackbot.skills.library.remove
+slackbot.skills.list
+slackbot.skills.update
 slacklists.access.delete
 slacklists.access.set
 slacklists.create

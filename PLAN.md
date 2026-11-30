@@ -62,10 +62,10 @@ The figures below come from `make compatibility-report` and
 
 | Measure | Value |
 |---|---|
-| Current Slack Web API methods implemented | 340 of 340 |
-| …with method-level evidence | 340 of 340 |
-| …`behavior-compatible` or better | 270 of 340 |
-| …`conforms-to-published-source` | 0 of 340 |
+| Current Slack Web API methods implemented | 340 of 359 |
+| …with method-level evidence | 340 of 359 |
+| …`behavior-compatible` or better | 270 of 359 |
+| …`conforms-to-published-source` | 0 of 359 |
 | Recorded known deviations | 141 |
 | Retained legacy methods implemented | 10 of 10 |
 | User journeys in the normative catalog | 108 |
@@ -92,6 +92,14 @@ lives in [specs/compatibility.yaml](specs/compatibility.yaml), product gaps in
 the `make journey-check` report.
 
 ## Remaining work
+
+### Newly published upstream contracts
+
+The current official reference adds 19 methods and `message.session` beyond the
+previous catalog. Their unsupported status and required qualification are
+recorded in [the product gap audit](specs/product-gap-audit.md#web-api-and-app-platform-gaps).
+Existing method claims remain protected by the passing contract ratchet.
+
 
 ### Phase 4: Hosting profiles
 
@@ -284,3 +292,20 @@ the activator, restoring its database, starting the Go application, allowing a
 user to authenticate and post a threaded message through HTMX, and exposing the
 same state through compatible Slack API calls from at least the Node, Python,
 and Java official SDKs.
+
+
+## Runtime security maintenance
+
+The November 2026 container scan identified vulnerable Go, JOSE, and network
+implementations in the deployed image. The existing image-maintenance branch
+selects Go 1.27.4, JOSE 4.1.9, x/net 0.63.0, and x/crypto 0.59.0, and moves the
+server, worker, and WebSocket edge to supported Debian 13 Distroless images.
+The admission inventory records real GCR registry upload timestamps for the
+24-hour quarantine instead of using reproducible zero config timestamps.
+Publication and deployment require the complete compatibility, persistence,
+lifecycle, browser, and container gates; the production image remains unchanged
+until its reviewed update is merged and published.
+
+The dqlite qualification installs Canonical’s 1.18.8~noble1 package, published
+2026-11-24 at 13:28 UTC. Its predecessor was removed from the active PPA index;
+the replacement remains pinned and exceeds the 24-hour admission window.

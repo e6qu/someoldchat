@@ -306,6 +306,25 @@ var publishedMethodTiers = map[string]rateTier{
 // referenceMethodTiers is the tier each method's Slack reference page names,
 // for ledger methods the pinned table predates.
 var referenceMethodTiers = map[string]rateTier{
+	"admin.analytics.members.activity":        tier2, // https://docs.slack.dev/reference/methods/admin.analytics.members.activity
+	"admin.analytics.members.metadata":        tier2, // https://docs.slack.dev/reference/methods/admin.analytics.members.metadata
+	"admin.analytics.slackbot.skills":         tier3, // https://docs.slack.dev/reference/methods/admin.analytics.slackbot.skills
+	"admin.analytics.slackbot.tools":          tier3, // https://docs.slack.dev/reference/methods/admin.analytics.slackbot.tools
+	"admin.conversations.kick":                tier2, // https://docs.slack.dev/reference/methods/admin.conversations.kick
+	"admin.slackbot.skills.list":              tier2, // https://docs.slack.dev/reference/methods/admin.slackbot.skills.list
+	"admin.slackbot.skills.publish":           tier2, // https://docs.slack.dev/reference/methods/admin.slackbot.skills.publish
+	"admin.slackbot.skills.setAutoEnabled":    tier2, // https://docs.slack.dev/reference/methods/admin.slackbot.skills.setAutoEnabled
+	"admin.slackbot.skills.unpublish":         tier2, // https://docs.slack.dev/reference/methods/admin.slackbot.skills.unpublish
+	"admin.users.access.pause":                tier2, // https://docs.slack.dev/reference/methods/admin.users.access.pause
+	"admin.users.access.resume":               tier2, // https://docs.slack.dev/reference/methods/admin.users.access.resume
+	"admin.users.deactivate":                  tier2, // https://docs.slack.dev/reference/methods/admin.users.deactivate
+	"slackbot.skills.create":                  tier2, // https://docs.slack.dev/reference/methods/slackbot.skills.create
+	"slackbot.skills.delete":                  tier2, // https://docs.slack.dev/reference/methods/slackbot.skills.delete
+	"slackbot.skills.info":                    tier3, // https://docs.slack.dev/reference/methods/slackbot.skills.info
+	"slackbot.skills.library.add":             tier3, // https://docs.slack.dev/reference/methods/slackbot.skills.library.add
+	"slackbot.skills.library.remove":          tier3, // https://docs.slack.dev/reference/methods/slackbot.skills.library.remove
+	"slackbot.skills.list":                    tier3, // https://docs.slack.dev/reference/methods/slackbot.skills.list
+	"slackbot.skills.update":                  tier3, // https://docs.slack.dev/reference/methods/slackbot.skills.update
 	"admin.apps.mcp.servers.list":             tier3,
 	"admin.apps.mcp.servers.permissions.list": tier3,
 	"admin.apps.mcp.servers.permissions.set":  tier3,

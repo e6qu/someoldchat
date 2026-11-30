@@ -218,7 +218,7 @@ jobs:
       # exhaust it.
       - uses: docker/setup-buildx-action@bb05f3f5519dd87d3ba754cc423b652a5edd6d2c # v4.2.0
         with:
-          driver-opts: image=mirror.gcr.io/moby/buildkit:buildx-stable-1@sha256:cec9f139f45e93c5c69c60f8b07cfad9f43f4ef6b6a6cd917527fea5ff2e3dea
+          driver-opts: image=mirror.gcr.io/moby/buildkit:buildx-stable-1@sha256:baf6138eb8c37644800c7c913fba051e840ebb9ba13eaf92d92ef9a1712d0b4c
 
       - name: Build the WebSocket edge image for both published architectures
         run: |
@@ -483,8 +483,8 @@ jobs:
           sudo apt-get install -y \
             dqlite-tools-v3=3.0.4~noble1 \
             libdqlite-dev=1.18.3~noble1 \
-            libdqlite1.18=1.18.7~noble1 \
-            libdqlite1.18-dev=1.18.7~noble1 \
+            libdqlite1.18=1.18.8~noble1 \
+            libdqlite1.18-dev=1.18.8~noble1 \
             libuv1-dev=1.48.0-1.1build1
 
       - name: Build dqlite binaries
@@ -510,7 +510,7 @@ jobs:
       # images at the digest Docker Hub serves: Docker Hub limits anonymous
       # pulls, and the shared runners exhaust it.
       postgres:
-        image: public.ecr.aws/docker/library/postgres:18.1@sha256:1090bc3a8ccfb0b55f78a494d76f8d603434f7e4553543d6e807bc7bd6bbd17f
+        image: public.ecr.aws/docker/library/postgres:18.7@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
         env:
           POSTGRES_USER: sameoldchat
           POSTGRES_PASSWORD: sameoldchat

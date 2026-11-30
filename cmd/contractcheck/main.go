@@ -23,13 +23,13 @@ const revision = "bc08db49625630e3585bf2f1322128ea04f2a7f3"
 
 const (
 	currentMethodsPath = "specs/upstream/slack-reference/current-methods.txt"
-	currentMethodsHash = "4dde26848eec60d5d30911fa7b077e96647e2ae4a51e2718c2c0dabaddac177d"
+	currentMethodsHash = "abf9c967fa24a946bf62750de2e6bb70dd62f96e66954ed6519ef6fdabc5fb0c"
 	currentEventsPath  = "specs/upstream/slack-reference/current-events.txt"
-	currentEventsHash  = "40ef0fe05a83a6eab16ef021b4a08512a693a6849ce3b2cb8ff8475eef862a22"
+	currentEventsHash  = "86e274f1b06e9803b8469b40a84cc6be42b771b45b22801435c42ff02d825485"
 	// The counts change with Slack's reference; the external contract gate
 	// reports every method and event Slack adds or retires.
-	currentMethodsCount = 340
-	currentEventsCount  = 153
+	currentMethodsCount = 359
+	currentEventsCount  = 154
 )
 
 type source struct {

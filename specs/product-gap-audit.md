@@ -44,7 +44,14 @@ recorded in the journey document or ledger, not a row here.
 
 ## Web API and app-platform gaps
 
-Every current Web API method has a registered handler; `make compatibility-report`
+The refreshed current reference contains 359 Web API methods, of which 340 have
+registered handlers. The 19 new methods are explicitly `unimplemented` in the
+compatibility ledger: analytics and account-access administration, Slackbot skill
+management, and administrative conversation removal. The `message.session` event
+also needs code-channel-only subscription routing. These are new feature
+contracts, not security dependency repairs; implementing them requires their
+own authorization, persistence, and real SDK/browser qualification. No existing
+method's compatibility status has been lowered. `make compatibility-report`
 lists the evidence level and known-deviation count for each. The remaining
 app-platform work, in dependency order, is tracked in
 [Slack app platform compatibility](slack-app-platform.md#measured-remaining-gaps):
