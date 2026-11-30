@@ -318,6 +318,8 @@ var referenceMethodTiers = map[string]rateTier{
 	"admin.users.access.pause":                tier2, // https://docs.slack.dev/reference/methods/admin.users.access.pause
 	"admin.users.access.resume":               tier2, // https://docs.slack.dev/reference/methods/admin.users.access.resume
 	"admin.users.deactivate":                  tier2, // https://docs.slack.dev/reference/methods/admin.users.deactivate
+	"apps.user.connection.bulkUpdate":         tier2, // https://docs.slack.dev/reference/methods/apps.user.connection.bulkUpdate
+	"apps.user.connection.requestAuth":        tier2, // https://docs.slack.dev/reference/methods/apps.user.connection.requestAuth
 	"slackbot.skills.create":                  tier2, // https://docs.slack.dev/reference/methods/slackbot.skills.create
 	"slackbot.skills.delete":                  tier2, // https://docs.slack.dev/reference/methods/slackbot.skills.delete
 	"slackbot.skills.info":                    tier3, // https://docs.slack.dev/reference/methods/slackbot.skills.info

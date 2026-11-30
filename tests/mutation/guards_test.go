@@ -284,6 +284,13 @@ func TestEveryAuthorizationGuardIsLoadBearing(t *testing.T) {
 	sites := groupByOperation(found)
 	t.Logf("%d guards across %d operations; %d guard calls are not if-init form and are not mutated", len(found), len(sites), unmutatable)
 	sites, filtered := onlyNamedOperations(t, sites, os.Getenv("SAMEOLDCHAT_MUTATION_ONLY"))
+	// An existing test failure would otherwise kill every mutant that reaches
+	// that suite, even when removing the guard has no effect on the result.
+	for _, killer := range killers {
+		if v, detail, _ := runKiller(root, "", killer); v != survived {
+			t.Fatalf("unmodified suite %s failed before guard mutation: %s", killer, detail)
+		}
+	}
 
 	type outcome struct {
 		site    operation
@@ -474,7 +481,11 @@ func runKiller(root, overlay, killer string) (verdict, string, bool) {
 		// up to N, not N². -vet=off drops the per-invocation vet pass, which is not
 		// this gate's job — the vet gate covers it — and, more than speed, keeps a
 		// vet complaint on a mutant from being counted as a test that killed it.
-		command := exec.Command("go", "test", "-count=1", "-p", "1", "-vet=off", "-overlay="+overlay, killer)
+		args := []string{"test", "-count=1", "-p", "1", "-vet=off"}
+		if overlay != "" {
+			args = append(args, "-overlay="+overlay)
+		}
+		command := exec.Command("go", append(args, killer)...)
 		command.Dir = root
 		// The repository's own cache, which is what the Makefile builds
 		// through. Sharing the developer's default cache means the sweep
@@ -494,6 +505,9 @@ func runKiller(root, overlay, killer string) (verdict, string, bool) {
 		return didNotBuild, buildErrorLine(text), true
 	}
 	if runErr != nil {
+		if overlay == "" {
+			return harnessBroke, text, true
+		}
 		return killed, "", true
 	}
 	return survived, "", false

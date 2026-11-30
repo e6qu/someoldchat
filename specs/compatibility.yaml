@@ -3698,8 +3698,8 @@ decisions:
       tier, which the table sets apart because the method "requires no
       token", is enforced as the 60 a minute the SDK paces it at, per client
       address when no token is presented. Methods the pinned table
-      predates take the tier their reference page names: 16 are cited
-      (admin.usergroups.*, admin.apps.permissions.*, among others).
+      predates use the cited tier from their reference page, including Tier 2
+      for apps.user.connection.bulkUpdate and apps.user.connection.requestAuth.
       The other 42 (apps.datastore.*, oauth.v2.user.access,
       the short-token rotation methods, entity.*, and other recent
       additions, listed as uncitedTierMethods) are held to Tier 4's floor,
