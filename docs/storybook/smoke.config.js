@@ -2,7 +2,7 @@ import { defineConfig } from '@playwright/test';
 
 const baseURL = 'http://127.0.0.1:18287/someoldchat/';
 export default defineConfig({
-  testMatch: 'smoke.spec.js',
+  testMatch: ['smoke.spec.js', 'demo.spec.js'],
   use: { baseURL },
   timeout: 120_000,
   webServer: {

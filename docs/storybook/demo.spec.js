@@ -1,0 +1,114 @@
+import { test, expect } from '@playwright/test';
+
+test.beforeEach(async ({ page }) => {
+  await page.goto('demo/');
+  await expect(page.getByRole('heading', { name: 'project-atlas' })).toBeVisible();
+});
+
+test('the launch plays once across refresh, delivers a DM, and resets', async ({ page }) => {
+  const button = name => page.getByRole('button', { name, exact: true });
+  await button('React with 🚀 · 2').click();
+  await expect(button('React with 🚀 · 3')).toHaveAttribute('aria-pressed', 'true');
+  await page.reload();
+  await expect(page.locator('#timeline').getByText('Publishing the guide now…')).toBeVisible({ timeout: 8000 });
+  await expect(page.locator('#timeline').getByText(/We’re live!/)).toHaveCount(1);
+  await expect(page.locator('.sidebar [data-room="maya"] .badge')).toHaveText('1');
+  await button('DMs, 1 unread').click();
+  await page.getByRole('dialog').getByRole('button', { name: /Maya Chen/ }).click();
+  await expect(page.locator('#timeline')).toContainText('Thanks for running the launch');
+  await expect(page.locator('.sidebar .badge')).toHaveCount(0);
+  await button('Demo guide').click();
+  await button('Reset demo').click();
+  await button('Reset workspace').click();
+  await expect(button('React with 🚀 · 2')).toBeVisible();
+  await expect(page.locator('#timeline').getByText(/We’re live!/)).toHaveCount(0);
+});
+
+test('the guide opens the artwork thread and reset cancels a typed launch', async ({ page }) => {
+  await page.clock.install({ time: new Date('2026-04-20T12:00:00Z') });
+  await page.clock.pauseAt(new Date('2026-04-20T12:01:00Z'));
+  await page.reload();
+  const button = name => page.getByRole('button', { name });
+  await button('Demo guide').click();
+  await button(/Review the artwork/).click();
+  await expect(page.getByRole('textbox', { name: 'Reply in thread' })).toBeFocused();
+  await page.keyboard.press('Escape');
+  const input = page.getByRole('textbox', { name: 'Message #project-atlas' });
+  await input.fill('Ship it!');
+  await input.press('Enter');
+  await expect(page.locator('.typing')).toContainText('Arun Patel');
+  await button('Demo guide').click();
+  await button('Reset demo').click();
+  await button('Reset workspace').click();
+  await page.clock.fastForward(10000);
+  await expect(page.locator('#timeline')).not.toContainText('Publishing the guide');
+  await expect(page.locator('.sidebar .badge')).toHaveCount(0);
+  await button('Demo guide').click();
+  await button(/Launch the guide/).click();
+  await page.locator('.sidebar [data-room=general]').click();
+  await page.clock.fastForward(10000);
+  await expect(page.locator('.sidebar [data-room=project-atlas] .badge')).toHaveText('2');
+  await expect(page.locator('.sidebar [data-room=maya] .badge')).toHaveText('1');
+});
+
+test('drafts, posting, thread replies and search work offline without sending text', async ({ page, context }) => {
+  const requests = [];
+  page.on('request', request => requests.push(request.url()));
+  await context.setOffline(true);
+  const channel = page.getByRole('textbox', { name: 'Message #project-atlas' });
+  await channel.fill('My unsent draft');
+  await page.locator('.thread-summary').click();
+  const reply = page.getByRole('textbox', { name: 'Reply in thread' });
+  await reply.fill('I love the lake!');
+  await reply.press('Enter');
+  await expect(page.locator('#thread-messages')).toContainText('Thanks for looking');
+  await page.keyboard.press('Escape');
+  await expect(channel).toHaveValue('My unsent draft');
+  await expect(page.locator('.thread-summary')).toContainText('4 replies');
+  const message = 'Testing <img src=x onerror=alert(1)> & "quotes"';
+  await channel.fill(message);
+  await channel.press('Enter');
+  const row = page.locator('#timeline article').filter({ hasText: message });
+  await expect(row.locator('img')).toHaveCount(0);
+  await expect(row).toBeVisible();
+  await row.focus();
+  await row.getByRole('button', { name: 'Save message' }).click();
+  await page.locator('.sidebar [data-room=general]').click();
+  await page.keyboard.press('Control+k');
+  await page.getByRole('searchbox').fill('Testing <');
+  await page.getByRole('searchbox').press('Enter');
+  await expect(page.getByRole('heading', { name: 'project-atlas' })).toBeVisible();
+  await page.locator('.rail [data-action=saved]').click();
+  await expect(page.getByRole('dialog')).toContainText(message);
+  expect(requests).toEqual([]);
+});
+
+test('phone drawer, long channel names, themes and keyboard messaging', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.locator('.nav-toggle').click();
+  await expect(page.locator('.sidebar')).toBeInViewport();
+  await page.getByRole('button', { name: 'Add channels' }).click();
+  await page.getByLabel('Channel name').fill('bad <name>');
+  await page.getByRole('dialog').getByRole('button', { name: 'Create channel' }).click();
+  await expect(page.getByLabel('Channel name')).toBeFocused();
+  const channel = 'the-new-print-edition-of-the-lakes-and-mountains-guide';
+  await page.getByLabel('Channel name').fill(channel);
+  await page.getByRole('dialog').getByRole('button', { name: 'Create channel' }).click();
+  await expect(page.getByRole('heading', { name: channel })).toBeVisible();
+  await page.locator('.composer-editor').fill('My first message');
+  await page.locator('.composer-editor').press('Enter');
+  await expect(page.locator('#timeline')).toContainText('Thanks, Jamie!');
+  await page.locator('.top-actions [data-action=theme]').click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await page.locator('.nav-toggle').click();
+  const pane = page.locator('.sidebar-scroll');
+  expect(await pane.evaluate(node => node.scrollWidth - node.clientWidth)).toBe(0);
+  await pane.locator('[data-room=maya]').click();
+  await page.getByRole('textbox', { name: 'Message Maya Chen' }).fill('status');
+  await page.getByRole('button', { name: 'Send message' }).click();
+  await expect(page.locator('#timeline')).toContainText('Design and copy are approved');
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await expect(page.locator('#timeline')).toContainText('Design and copy are approved');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+});

@@ -5,7 +5,7 @@
   "scripts": {
     "capture": "playwright test -c capture.config.js",
     "dev": "npm run capture && storybook dev --no-open -p 6006",
-    "build": "npm run capture && storybook build -o ../../dist/pages/someoldchat/storybook && cp index.html ../../dist/pages/someoldchat/index.html",
+    "build": "npm run capture && storybook build -o ../../dist/pages/someoldchat/storybook && node build-demo.js && cp index.html ../../dist/pages/someoldchat/index.html",
     "test": "playwright test -c smoke.config.js"
   },
   "devDependencies": {

@@ -10,6 +10,10 @@ or [search on a phone](tests/browser/visual/baselines/darwin/phone-search-light.
 The [visual comparison suite](tests/browser/README.md#visual-comparisons)
 generates these views from a local workspace with two members.
 
+Try the [interactive browser demo](https://e6qu.github.io/someoldchat/demo/).
+React with 🚀 in `#project-atlas` to launch a field guide with a fictional team.
+No account or chat server is needed. [Run the demo locally](docs/demo/README.md).
+
 Explore the [Storybook design catalog](https://e6qu.github.io/someoldchat/storybook/)
 or [run it locally](docs/storybook/README.md).
 
