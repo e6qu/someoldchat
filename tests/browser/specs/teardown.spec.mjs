@@ -95,6 +95,7 @@ function instrument() {
         connections: opened.connections.length,
         openConnections: opened.connections.filter((connection) => connection.signalingState !== 'closed').length,
         liveTracks: opened.tracks.filter((track) => track.readyState !== 'ended').length,
+        audioContexts: opened.contexts.length,
         runningAudio: opened.contexts.filter((context) => context.state === 'running').length,
         unclosedAudio: opened.contexts.filter(context => context.state !== 'closed' && !closingAudio.has(context)).length,
       };
@@ -177,6 +178,19 @@ test('[NAV-05] a workspace page restored from history is live again', async ({ b
   }
 });
 
+async function expectHuddleReleased(page, browserName) {
+  const left = await lastReport(page, '/app');
+  // Check that this report belongs to a document that actually held the call.
+  expect(left.connections).toBe(1);
+  expect(left.audioContexts).toBeGreaterThan(0);
+  expect(left.openConnections).toBe(0);
+  expect(left.liveTracks).toBe(0);
+  // Firefox can finish AudioContext.close() after the synchronous pagehide.
+  expect(left.unclosedAudio).toBe(0);
+  if (browserName === 'chromium') expect(left.runningAudio).toBe(0);
+  expect(left.openStreams).toEqual([]);
+}
+
 // A joined huddle keeps one microphone and one connection while its window is
 // re-rendered by people joining, and lets go of both when the reader leaves.
 test('[HUDDLE-01 NAV-05] a huddle keeps one connection while it changes and releases it on leaving', async ({ browser, baseURL, browserName, request }) => {
@@ -225,22 +239,19 @@ test('[HUDDLE-01 NAV-05] a huddle keeps one connection while it changes and rele
     }));
     expect(held).toEqual({ connections: 1, liveTracks: 1, sessions: 1 });
 
-    // AudioContext.close() resolves asynchronously in Firefox. While the
-    // peer's page is still live we can observe the completed state change.
-    await expect.poll(() => peer.page.evaluate(() => window.__opened.contexts.length)).toBeGreaterThan(0);
+    // Leave redirects back to the channel. The new document has empty
+    // instrumentation, so read the departing document's pagehide report.
+    await expect(peer.page.locator('.huddle-media-session[data-huddle-microphone="on"]')).toHaveCount(1);
+    await expect.poll(() => peer.page.evaluate(() => window.__opened.connections.length)).toBe(1);
     await peer.page.getByRole('button', { name: 'Leave huddle' }).click();
-    await expect.poll(() => peer.page.evaluate(() => window.__opened.contexts.every(context => context.state === 'closed'))).toBe(true);
+    await peer.page.waitForURL(url => url.searchParams.get('channel') === channel.id &&
+      url.searchParams.get('notice') === 'You left the huddle');
+    await expect(peer.page.locator('.huddle-media-session')).toHaveCount(0);
+    await expectHuddleReleased(peer.page, browserName);
     await expect(ownerWindow.locator('.huddle-people')).toContainText('1 person');
 
     await owner.page.goto('/app/threads');
-    const left = await lastReport(owner.page, '/app');
-    expect(left.openConnections).toBe(0);
-    expect(left.liveTracks).toBe(0);
-    // The pagehide report is synchronous. Every context must already be
-    // closed or have received close before the document was discarded.
-    expect(left.unclosedAudio).toBe(0);
-    if (browserName === 'chromium') expect(left.runningAudio).toBe(0);
-    expect(left.openStreams).toEqual([]);
+    await expectHuddleReleased(owner.page, browserName);
   } finally {
     await owner.context.close();
     await peer.context.close();
