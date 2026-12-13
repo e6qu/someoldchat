@@ -5913,9 +5913,11 @@ test('[HUDDLE-01 HUDDLE-02 A11Y-01] joining a huddle opens the microphone and of
   // The microphone is really opened, and muted on arrival as the member chose;
   // the attribute follows the track, not the button being pressed.
   await expect(session).toHaveAttribute('data-huddle-microphone', 'off', { timeout: 15000 });
+  await expect(session.locator('[data-huddle-status]')).toContainText('Your microphone is muted.');
   await expect(page.getByRole('button', { name: 'Unmute microphone' })).toHaveAttribute('aria-pressed', 'true');
   await page.getByRole('button', { name: 'Unmute microphone' }).click();
   await expect(session).toHaveAttribute('data-huddle-microphone', 'on');
+  await expect(session.locator('[data-huddle-status]')).toContainText('Your microphone is on.');
   // Every test shares one member, so the preference goes back at once.
   await page.evaluate(() => window.sameoldchatPreferences.set('huddle-join-muted', 'false'));
 

@@ -45,7 +45,8 @@ var ended=false;var frame=0;var stop=function(){};
 current={session:session,callID:session.getAttribute('data-huddle-call'),stop:function(){stop()}};
 var status=document.querySelector('[data-huddle-status]');
 var tiles=session.querySelector('[data-huddle-tiles]');
-var announce=function(text){if(status)status.textContent=text};
+var waitingForOthers=false;
+var announce=function(text,waiting){waitingForOthers=!!waiting;if(status)status.textContent=text};
 var preference=function(key,fallback){try{return window.sameoldchatPreferences?window.sameoldchatPreferences.get(key,fallback):fallback}catch(error){return fallback}};
 var openDevice=function(kind,key){var chosen=preference(key,'');var constraints={};constraints[kind]=chosen?{deviceId:{exact:chosen}}:true;return navigator.mediaDevices.getUserMedia(constraints).catch(function(error){if(!chosen)throw error;var fallback={};fallback[kind]=true;return navigator.mediaDevices.getUserMedia(fallback)})};
 if(!window.RTCPeerConnection||!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){
@@ -199,7 +200,7 @@ var report=function(){
 var total=remoteCount();
 session.setAttribute('data-huddle-connected',String(total));
 if(total>0){announce(total===1?'Connected to 1 other person.':'Connected to '+total+' other people.');return}
-announce('Your microphone is on. Waiting for somebody else to join.');
+announce((selfMuted?'Your microphone is muted.':'Your microphone is on.')+' Waiting for somebody else to join.',true);
 };
 var post=function(url,params){
 var body=new URLSearchParams();
@@ -316,6 +317,7 @@ selfMuted=!track.enabled;
 microphone.setAttribute('aria-pressed',track.enabled?'false':'true');
 relabel(microphone,track.enabled?'Mute microphone':'Unmute microphone');
 session.setAttribute('data-huddle-microphone',track.enabled?'on':'off');
+if(waitingForOthers)report();
 applyPresence(selfID,selfMuted,selfCamera,selfPresenting);
 broadcastPresence();
 });
