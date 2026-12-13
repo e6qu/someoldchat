@@ -39,8 +39,31 @@ test('[COMP-01 FILE-01 A11Y-01] preview, mute, cancel and stage a video without 
   await expect(attachments).toHaveCount(0);
 });
 
+test('[COMP-01 A11Y-01] a browser without a recorder offers a file attachment instead', async ({ page }) => {
+  await page.evaluate(() => {
+    Object.defineProperty(window, 'MediaRecorder', { value: undefined, configurable: true });
+  });
+  await page.getByRole('button', { name: 'Record video clip' }).click();
+  const alert = page.locator('#composer').getByRole('alert');
+  await expect(alert).toHaveText('This browser cannot record clips. Attach an audio or video file instead.');
+  await expect(alert).toBeFocused();
+  await expect(page.locator('#clip-recorder')).toBeHidden();
+  await page.getByRole('button', { name: 'Attach', exact: true }).click();
+  await Promise.all([
+    page.waitForEvent('filechooser'),
+    page.getByRole('menuitem', { name: 'Upload from your computer' }).click(),
+  ]);
+});
+
 test('[COMP-01] closing a screen preview releases capture even when microphone permission arrives late', async ({ page }) => {
   await page.evaluate(() => {
+    // Linux WebKit can capture a canvas without exposing MediaRecorder.
+    // This journey stops at preview. Starting a recording would be a bug.
+    window.recordersCreated = 0;
+    Object.defineProperty(window, 'MediaRecorder', {
+      configurable: true,
+      value: class { constructor() { window.recordersCreated++; } },
+    });
     const canvas = document.createElement('canvas');
     const capture = canvas.captureStream();
     window.capture = capture;
@@ -56,11 +79,15 @@ test('[COMP-01] closing a screen preview releases capture even when microphone p
     });
   });
   await page.getByRole('button', { name: 'Record video clip' }).click();
-  await page.getByRole('button', { name: 'Share screen', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Record a video clip' });
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole('button', { name: 'Share screen', exact: true }).click();
   await expect.poll(() => page.evaluate(() => window.requested)).toEqual({ audio: true, video: false });
+  expect(await page.evaluate(() => window.capture.active)).toBe(true);
   await page.locator('#clip-recorder-cancel').click();
   expect(await page.evaluate(() => window.capture.active)).toBe(false);
   await page.evaluate(() => window.grant());
   await expect.poll(() => page.evaluate(() => window.lateStream.active)).toBe(false);
+  expect(await page.evaluate(() => window.recordersCreated)).toBe(0);
   await expect(page.locator('#upload-preview .staged-file')).toHaveCount(0);
 });
