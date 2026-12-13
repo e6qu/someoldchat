@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 336" width="840" height="336">
+  <title>Atlas field guide · Alpine Lakes</title>
+  <defs>
+    <linearGradient id="shade">
+      <stop stop-color="#181a37" stop-opacity=".55"/><stop offset=".54" stop-color="#181a37" stop-opacity=".55"/>
+      <stop offset=".72" stop-color="#181a37" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#ec7a86"/><stop offset="1" stop-color="#ffce87"/>
+    </linearGradient>
+    <linearGradient id="lake" x2="0" y2="1">
+      <stop stop-color="#eca498"/><stop offset="1" stop-color="#716a9a"/>
+    </linearGradient>
+    <path id="pine" d="M0 0l-7 23 4-2-9 19 6-2-11 20h15v8h4v-8h14L6 38l6 2-9-19 4 2z"/>
+    <g id="forest"><use href="#pine" y="12"/><use href="#pine" x="19" y="23"/><use href="#pine" x="34"/><use href="#pine" x="52" y="18"/><use href="#pine" x="65" y="27"/></g>
+  </defs>
+  <path fill="url(#sky)" d="M0 0h840v226H0z"/>
+  <circle cx="605" cy="126" r="75" fill="#fff1bc"/>
+  <path fill="#fcb19a" d="M378 72h125l-46-7-8-4-31 6zm278 40h120l-27-6-44 1zm-183 30h97l-36-6-25 3z"/>
+  <path fill="#c37383" d="M0 136l160-20 142 30 88-38 17 10 54-22 60 49 23-5 75 28 108-70 113 31v113H0z"/>
+  <path fill="#82567d" d="M190 204l140-58 78 21 78-49 57 42 13-9 38 25 78-68 21 8 62-55 85 61v124H190z"/>
+  <path fill="#ffb38f" d="M619 157l53-49 21 8 62-55-41 65-10-4-35 33 8-29zM447 142l39-24-9 16-8-2z"/>
+  <path fill="#584676" d="M0 122l100-27 53 24 55-17 108 44 31-6 68 23 37-6 83 32 23-8 39 15 69-28 33 1 101-64 40-6v154H0z"/>
+  <path fill="url(#lake)" d="M0 204h840v132H0z"/>
+  <path fill="#ffd29d" d="M530 208h138l-86 5 38 3-39 4 68 1-112 6 46 3-12 5 72 3-42 2 24 4-76-3 32-6-68-5 45-5-26-5 22-4z"/>
+  <path fill="#373762" d="M0 71l116 51 84 1 81 31 64 6 43 23 125 23H0zm840 62-95 34-82 29-34 10h211zM0 227l354 2 34 8 122 9-145 5-365-4z"/>
+  <path fill="#242746" d="M0 140l80 8 174 54 108 6 71 15-133 4-66 37 215 27 93 45H0zm840 45-107 43-59 8 47 6-44 9 163 6z"/>
+  <g fill="#242746"><use href="#forest" x="221" y="151"/><use href="#forest" transform="translate(332 181) scale(.5)"/><use href="#forest" transform="translate(759 153) scale(1.2)"/><use href="#forest" transform="translate(716 194) scale(.53)"/></g>
+  <g fill="#141d33"><path d="M0 223l238 79 125 34H0zm840 21-46 6-92 32-72 54h210z"/><use href="#forest" transform="translate(749 179) scale(1.7)"/><use href="#forest" transform="translate(689 245) scale(.8)"/></g>
+  <path fill="url(#shade)" d="M0 0h840v336H0z"/>
+  <g fill="#fff7df" font-family="Helvetica,Arial,sans-serif">
+    <text x="43" y="51" font-size="18" font-weight="bold" letter-spacing="4">ATLAS   /   FIELD GUIDE  03</text>
+    <text x="39" y="225" font-size="83" font-weight="bold" letter-spacing="-4">Alpine Lakes</text>
+    <text x="45" y="274" font-size="24">A weekend in the high country</text>
+  </g>
+  <path d="M560 266q14 6 41 0l-7 7h-27z" fill="#242746"/>
+  <path d="M579 265v-10m-9 4 23 11" stroke="#242746" stroke-width="4"/>
+</svg>

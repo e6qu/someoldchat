@@ -40,7 +40,7 @@ jobs:
           npm audit signatures
           npm audit --audit-level=high
           ./node_modules/.bin/playwright install --with-deps chromium
-      - name: Render the fixture and verify every story at the project URL
+      - name: Build and verify every story and the browser demo at the project URL
         working-directory: docs/storybook
         run: |
           npm run build
@@ -52,7 +52,7 @@ jobs:
           path: dist/pages/someoldchat
 
   deploy:
-    name: Publish Storybook
+    name: Publish Storybook and the browser demo
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     needs: build
     runs-on: ubuntu-24.04

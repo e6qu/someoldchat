@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en" class="js" data-theme="light" data-theme-explicit>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+  <title>SameOldChat · Interactive demo</title>
+  <script type="module" src="./demo.js"></script>
+</head>
+<body>
+  <!-- workspace symbols -->
+  <noscript>Enable JavaScript to try the browser demo.</noscript>
+  <a class="skip-link" href="#timeline">Skip to messages</a>
+  <a class="skip-link skip-thread" href="#thread-messages">Skip to thread</a>
+  <div class="shell">
+    <header class="topbar"></header>
+    <div class="workspace">
+      <nav class="rail" aria-label="Workspace"></nav>
+      <aside class="sidebar" id="workspace-sidebar" aria-label="Conversations"></aside>
+      <button class="nav-scrim" data-action="sidebar" aria-label="Close navigation" tabindex="-1"></button>
+      <main class="content" id="content"></main>
+    </div>
+  </div>
+  <dialog class="shell-dialog" aria-labelledby="modal-title"></dialog>
+  <div class="visually-hidden" id="announcements" role="status"></div>
+</body>
+</html>

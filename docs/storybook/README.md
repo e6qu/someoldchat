@@ -3,6 +3,7 @@
 [Open the design catalog](https://e6qu.github.io/someoldchat/storybook/).
 GitHub Pages serves the repository under `/someoldchat/`. Its root points to
 `./storybook/`, so the catalog also works when the site is served at a domain root.
+The [interactive workspace demo](../demo/README.md) lives alongside it at `./demo/`.
 
 Use the toolbar to change the theme or viewport. The catalog covers the
 workspace palette, type, spacing, SVG symbols, buttons, fields, avatars, menus,
@@ -50,7 +51,9 @@ npm test
 
 The test serves `dist/pages/` from the repository root on port 18287. It checks
 the project redirect, the Storybook manager, every preview, phone widths, the
-theme switch and keyboard navigation. The chat server has stopped by this point.
+theme switch and keyboard navigation. It also checks the demo's scripted launch,
+reset, offline messaging, search, drafts and phone navigation. The chat server
+has stopped by this point.
 
 [The Storybook workflow](../../.github/workflows/storybook.yml) runs the build
 and tests on pull requests. A push to `main` publishes the tested
