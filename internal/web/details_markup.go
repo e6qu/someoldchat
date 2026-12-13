@@ -1,7 +1,7 @@
 package web
 
 // conversationDetailsPartial is the details dialog: a real modal <dialog> with
-// Slack's About, Members, Integrations and Settings tabs. The page renders it
+// Slack's About, Members, Agents & apps and Settings tabs. The page renders it
 // only for ?details=1; the header's name button fetches that rendering and
 // opens it in place, so the dialog has one server-side definition whether it
 // arrived by link, by keyboard shortcut or without script.
@@ -14,7 +14,7 @@ const conversationDetailsPartial = `{{define "conversation-details"}}<dialog cla
   <div class="details-tabs" role="tablist" data-shell-tabs aria-label="Conversation details">
     <a role="tab" id="details-tab-about" data-tab="about" href="{{.Details.TabURL "about"}}" aria-controls="details-about" {{if eq .Details.InitialTab "about"}}aria-selected="true"{{else}}aria-selected="false" tabindex="-1"{{end}}>About</a>
     <a role="tab" id="details-tab-members" data-tab="members" href="{{.Details.TabURL "members"}}" aria-controls="details-members" {{if eq .Details.InitialTab "members"}}aria-selected="true"{{else}}aria-selected="false" tabindex="-1"{{end}}>Members {{len .Details.Members}}</a>
-    {{if .Details.IsChannel}}<a role="tab" id="details-tab-integrations" data-tab="integrations" href="{{.Details.TabURL "integrations"}}" aria-controls="details-integrations" {{if eq .Details.InitialTab "integrations"}}aria-selected="true"{{else}}aria-selected="false" tabindex="-1"{{end}}>Integrations</a>{{end}}
+    {{if .Details.IsChannel}}<a role="tab" id="details-tab-integrations" data-tab="integrations" href="{{.Details.TabURL "integrations"}}" aria-controls="details-integrations" {{if eq .Details.InitialTab "integrations"}}aria-selected="true"{{else}}aria-selected="false" tabindex="-1"{{end}}>Agents &amp; apps</a>{{end}}
     {{if .Details.HasSettings}}<a role="tab" id="details-tab-settings" data-tab="settings" href="{{.Details.TabURL "settings"}}" aria-controls="details-settings" {{if eq .Details.InitialTab "settings"}}aria-selected="true"{{else}}aria-selected="false" tabindex="-1"{{end}}>Settings</a>{{end}}
   </div>
   <section class="details-panel" role="tabpanel" id="details-about" aria-labelledby="details-tab-about"{{if ne .Details.InitialTab "about"}} hidden{{end}}>
@@ -42,6 +42,24 @@ const conversationDetailsPartial = `{{define "conversation-details"}}<dialog cla
     </div>{{end}}
   </section>
   <section class="details-panel" role="tabpanel" id="details-members" aria-labelledby="details-tab-members"{{if ne .Details.InitialTab "members"}} hidden{{end}}>
+    {{if or .Details.CanInvite .Details.CanAddPeople}}
+      {{if .Details.Invitees}}
+      <details class="invite-panel"><summary>Add people</summary>
+      <form method="post" action="/app/conversation/{{if .Details.IsChannel}}invite{{else}}add-people{{end}}?channel={{.Details.ID}}" data-people-picker="{{.Details.InviteLimit}}">
+        <input type="hidden" name="_csrf" value="{{$.CSRFToken}}">
+        <label for="conversation-invitee">{{if .Details.IsChannel}}Find people or user groups{{else}}Choose people to add{{end}}</label>
+        <input id="conversation-invitee" type="search" autocomplete="off" placeholder="Search or paste a list of names" data-member-filter aria-controls="invite-options" data-empty="invite-empty">
+        {{if .Details.GroupsNotice}}<p role="status">{{.Details.GroupsNotice}}</p>{{end}}
+        <div id="invite-options" class="people-options">
+          {{range .Details.InviteGroups}}<button type="button" class="group-select" data-member-name="{{.Name}} @{{.Handle}}" data-select-group="{{.IDs}}">{{icon "people"}} Select @{{.Handle}} · {{.Count}}</button>{{end}}
+          {{range .Details.Invitees}}<label data-member-name="{{.Name}} {{.RealName}} {{.Email}}" data-person="{{.Name}}" data-real="{{.RealName}}"{{if .Email}} data-email="{{.Email}}"{{end}}><input type="checkbox" name="user_{{.ID}}" value="1"><span class="conversation-member-avatar" aria-hidden="true">{{.AuthorInitial}}</span><span>{{.Name}}{{if .Email}}<small>{{.Email}}</small>{{end}}</span></label>{{end}}
+        </div>
+        <p id="invite-empty" role="status"></p>
+        {{if .Details.CanAddPeople}}<p class="conversation-details-note">Adding people creates a new group DM. This conversation and its members stay unchanged.</p>{{end}}
+        <div class="invite-actions"><span role="status" data-selected-count>Choose up to {{.Details.InviteLimit}} people</span><button class="button primary" type="submit">{{if .Details.IsChannel}}Add{{else}}Next{{end}}</button></div>
+      </form></details>
+      {{else if not .Details.Truncated}}<p class="conversation-details-note">Every available workspace member is already in this channel.</p>{{end}}
+    {{end}}
     <div class="details-members-tools">
       <label class="visually-hidden" for="details-member-search">Find members</label>
       <input id="details-member-search" type="search" placeholder="Find members" autocomplete="off" data-member-filter aria-controls="details-member-list" data-empty="details-member-empty">
@@ -52,38 +70,26 @@ const conversationDetailsPartial = `{{define "conversation-details"}}<dialog cla
           <a role="menuitem" href="/app/members?user={{.ID}}" data-profile-user="{{.ID}}">{{icon "user"}}<span>View profile</span></a>
           {{if and (not .IsSelf) $.Details.CanMessage}}<form class="menu-form" method="post" action="/app/conversation/open" role="none"><input type="hidden" name="_csrf" value="{{$.CSRFToken}}"><input type="hidden" name="users" value="{{.ID}}"><button type="submit" role="menuitem">{{icon "dms"}}<span>Message</span></button></form>{{end}}
           <button type="button" role="menuitem" data-copy-text="{{.Name}}" data-copied="Name copied.">{{icon "copy"}}<span>Copy name</span></button>
-          {{if and (not .IsSelf) $.Details.CanRemove}}<form class="menu-form" method="post" action="/app/conversation/remove?channel={{$.Details.ID}}" role="none"><input type="hidden" name="_csrf" value="{{$.CSRFToken}}"><input type="hidden" name="user" value="{{.ID}}"><button type="submit" role="menuitem">{{icon "signout"}}<span>Remove from channel</span></button></form>{{end}}
+          {{if and (not .IsSelf) $.Details.CanRemove}}<form class="menu-form" method="post" action="/app/conversation/remove?channel={{$.Details.ID}}" role="none" data-remove-member="{{.Name}}"><input type="hidden" name="_csrf" value="{{$.CSRFToken}}"><input type="hidden" name="user" value="{{.ID}}"><button type="submit" role="menuitem">{{icon "signout"}}<span>Remove from channel</span></button></form>{{end}}
         </div>
       </details></li>{{end}}</ul>
     <p class="dialog-note" id="details-member-empty" role="status"></p>
     {{if .Details.Truncated}}<p class="conversation-details-note">This workspace has more than 1,000 members. Use the member directory to find people outside this list.</p>{{end}}
-    {{if .Details.CanInvite}}
-      {{if .Details.Invitees}}
-      <form class="conversation-setting" method="post" action="/app/conversation/invite?channel={{.Details.ID}}">
-        <input type="hidden" name="_csrf" value="{{$.CSRFToken}}">
-        <label for="conversation-invitee">Add people<select id="conversation-invitee" name="user" required><option value="" selected disabled>Choose a workspace member</option>{{range .Details.Invitees}}<option value="{{.ID}}">{{.Name}}</option>{{end}}</select></label>
-        <button type="submit">Add</button>
-      </form>
-      {{else}}<p class="conversation-details-note">Every available workspace member is already in this channel.</p>{{end}}
-    {{end}}
-    {{if .Details.CanAddPeople}}
-    <details class="conversation-setting">
-      <summary>Add people</summary>
-      <form method="post" action="/app/conversation/add-people?channel={{.Details.ID}}">
-        <input type="hidden" name="_csrf" value="{{$.CSRFToken}}">
-        <fieldset>
-          <legend>Choose people to add</legend>
-          {{range .Details.Invitees}}<label class="privacy"><input type="checkbox" name="user_{{.ID}}" value="1"> {{.Name}}</label>{{end}}
-        </fieldset>
-        <p class="conversation-details-note">Slack creates a new group DM. This conversation and its members stay unchanged.</p>
-        <button type="submit">Next</button>
-      </form>
-    </details>
-    {{end}}
   </section>
   {{if .Details.IsChannel}}<section class="details-panel" role="tabpanel" id="details-integrations" aria-labelledby="details-tab-integrations"{{if ne .Details.InitialTab "integrations"}} hidden{{end}}>
     <div class="details-card">
-      <div class="details-row"><div><h3>Apps</h3>{{if .Apps}}<ul class="details-apps">{{range .Apps}}<li>{{icon "apps"}} <a href="/app/apps/{{.ID}}?channel={{$.Details.ID}}">{{.Name}}</a></li>{{end}}</ul>{{else}}<p class="muted-text">No apps are installed in this workspace.</p>{{end}}</div><a class="button" href="/app/apps?channel={{.Details.ID}}">Add an app</a></div>
+      <div class="details-row"><div><h3>Apps</h3><p class="muted-text">Adding an app gives its bot access to this conversation.</p></div><a class="button" href="/app/apps?channel={{.Details.ID}}">Browse apps</a></div>
+      {{if .Details.AppsUnavailable}}<p role="status">Installed apps are temporarily unavailable.</p>{{else}}
+      {{range .Details.ChannelApps}}
+      <div class="details-row">
+        <div><a href="/app/apps/{{.ID}}?channel={{$.Details.ID}}">{{icon "apps"}} {{.Name}}</a>
+        <p class="muted-text">{{if not .BotUserID}}No bot for this workspace{{else if .Joined}}In this channel{{else if $.Details.Truncated}}Check membership in the directory{{else}}Installed in this workspace{{end}}</p></div>
+        {{if and .BotUserID (or (and .Joined $.Details.CanRemove) (and (not .Joined) $.Details.CanInvite (not $.Details.Truncated)))}}
+        <form method="post" {{if .Joined}}data-remove-member="{{.Name}}"{{end}} action="/app/conversation/{{if .Joined}}remove{{else}}invite{{end}}?channel={{$.Details.ID}}">
+          <input type="hidden" name="_csrf" value="{{$.CSRFToken}}"><input type="hidden" name="user" value="{{.BotUserID}}"><input type="hidden" name="return" value="integrations">
+          <button type="submit" class="button" aria-label="{{if .Joined}}Remove {{.Name}} from channel{{else}}Add {{.Name}} to channel{{end}}">{{if .Joined}}Remove{{else}}Add{{end}}</button>
+        </form>{{end}}
+      </div>{{else}}<p class="muted-text">No apps are installed in this workspace.</p>{{end}}{{end}}
       <div class="details-row"><div><h3>Workflows</h3><p class="muted-text">Automate routine work in this channel with Workflow Builder.</p></div><a class="button" href="/app/workflows">Add a workflow</a></div>
     </div>
   </section>{{end}}
@@ -147,6 +153,17 @@ const conversationDetailsPartial = `{{define "conversation-details"}}<dialog cla
     {{end}}
     {{if .Details.CanArchive}}<div class="details-card details-leave"><form method="post" action="/app/conversation/archive?channel={{.Details.ID}}"><input type="hidden" name="_csrf" value="{{$.CSRFToken}}"><input type="hidden" name="archived" value="{{if .Details.Archived}}false{{else}}true{{end}}"><button class="danger-link" type="submit">{{.Details.ArchiveVerb}} channel</button></form></div>{{end}}
   </section>{{end}}
+  {{if .Details.CanRemove}}
+  <dialog class="shell-dialog details-edit" id="confirm-member-removal" aria-labelledby="remove-member-title" aria-describedby="remove-member-note">
+    <form method="post" action="/app/conversation/remove?channel={{.Details.ID}}">
+      <input type="hidden" name="_csrf" value="{{.CSRFToken}}">
+      <input type="hidden" name="user"><input type="hidden" name="return">
+      <div class="dialog-head"><h2 id="remove-member-title">Remove from #{{.Details.Name}}?</h2></div>
+      <div class="dialog-body"><p id="remove-member-note"><strong data-remove-name></strong> will lose membership in this channel. Earlier messages will stay here.</p></div>
+      <div class="dialog-foot"><button class="button" type="button" data-dialog-close data-initial-focus>Cancel</button><button class="button primary" type="submit">Remove from channel</button></div>
+    </form>
+  </dialog>
+  {{end}}
   {{if .Details.CanEdit}}
   <dialog class="shell-dialog details-edit" id="details-edit-name" aria-labelledby="details-edit-name-title"><form method="post" action="/app/conversation/rename?channel={{.Details.ID}}">
     <div class="dialog-head"><h2 id="details-edit-name-title" tabindex="-1">Rename this channel</h2><button class="dialog-close" type="button" data-dialog-close aria-label="Close rename">{{icon "close"}}</button></div>

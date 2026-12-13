@@ -26,6 +26,19 @@ the instant; deactivation is what makes the rest of the workspace agree, rather
 than leaving a member other people can direct message, mention, add to channels
 and be billed for, whom nobody can sign in as.
 
+## GROUP-01 — Manage user groups
+
+From Directories open User groups, create a group with a unique name and
+handle, choose its purpose and default channels, then select members. Authorized
+members can change a roster, edit the group, deactivate and reactivate it.
+A disabled group is unavailable for new mentions and invitations. Refused
+changes keep the current membership and explain how to recover.
+
+A channel invitation by group resolves the eligible people for review.
+Explicit invitations are separate from membership rules for default channels
+and access policies. Test the group editor, invitation, a subsequent roster
+change and the resulting channel membership as an ordinary member and an admin.
+
 ## ADMIN-02 — Configure workspace policy
 
 Workspace settings expose only implemented, durable policy: identity/access,
@@ -271,20 +284,21 @@ Absent, and named on the page rather than rendered as an inert control:
 
 | Journey | Official source | Behavior established |
 | --- | --- | --- |
+| GROUP-01 | [Create and edit user groups](https://slack.com/help/articles/212906697-Create-and-edit-user-groups) | Administrators can organize people by handle and use a group to add people to channels. |
 | ADMIN-01 | [Roles in Slack](https://slack.com/help/articles/360018112273-Roles-in-Slack) | Slack distinguishes owners, admins, members, guests, and role-specific authority. |
 | ADMIN-02 | [Slack Enterprise APIs](https://docs.slack.dev/enterprise/) | Workspace and organization policies govern channels, members, apps, and data. |
 | ADMIN-03 | [Slack Enterprise APIs](https://docs.slack.dev/enterprise/) | Enterprise APIs expose scoped audit and analytics administration. |
 | ADMIN-05 | [Customize message and file retention policies](https://slack.com/help/articles/203457187-Customize-message-and-file-retention-policies) | Workspace and per-conversation retention delete messages and files, and canvases and lists unedited past their own duration, permanently on a daily schedule. |
-| ADMIN-04 | [App approval settings](https://slack.com/help/articles/222386767-Guide-to-app-approval-settings) | Administrators approve, restrict, and manage workspace app installation. |
-| CONNECT-01 | [Use Slack Connect with other companies](https://slack.com/help/articles/360035092414-What-is-Slack-Connect) | Slack Connect invites external people and supports up to 250 organizations in a channel. |
-| CONNECT-02 | [Use Slack Connect with other companies](https://slack.com/help/articles/360035092414-What-is-Slack-Connect) | External channel invitations have approval, acceptance, decline, and revocation states. |
-| CONNECT-03 | [Use Slack Connect with other companies](https://slack.com/help/articles/360035092414-What-is-Slack-Connect) | Shared channels identify and constrain participating external organizations. |
+| ADMIN-04 | [App approval settings](https://slack.com/help/articles/222386767-Manage-app-approval-for-your-workspace) | Administrators approve, restrict, and manage workspace app installation. |
+| CONNECT-01 | [Use Slack Connect with other companies](https://slack.com/help/articles/115004151203-Slack-Connect-guide--Work-with-external-organizations) | Slack Connect invites external people and supports up to 250 organizations in a channel. |
+| CONNECT-02 | [Use Slack Connect with other companies](https://slack.com/help/articles/115004151203-Slack-Connect-guide--Work-with-external-organizations) | External channel invitations have approval, acceptance, decline, and revocation states. |
+| CONNECT-03 | [Use Slack Connect with other companies](https://slack.com/help/articles/115004151203-Slack-Connect-guide--Work-with-external-organizations) | Shared channels identify and constrain participating external organizations. |
 
 Sources checked 2026-07-31:
 
 - [Roles in Slack](https://slack.com/help/articles/360018112273-Roles-in-Slack)
-- [Guide to app approval settings](https://slack.com/help/articles/222386767-Guide-to-app-approval-settings)
-- [What is Slack Connect?](https://slack.com/help/articles/360035092414-What-is-Slack-Connect)
-- [Use Slack Connect to work with other companies](https://slack.com/help/articles/360035092414-What-is-Slack-Connect)
+- [Guide to app approval settings](https://slack.com/help/articles/222386767-Manage-app-approval-for-your-workspace)
+- [What is Slack Connect?](https://slack.com/help/articles/115004151203-Slack-Connect-guide--Work-with-external-organizations)
+- [Use Slack Connect to work with other companies](https://slack.com/help/articles/115004151203-Slack-Connect-guide--Work-with-external-organizations)
 - [Slack Enterprise APIs](https://docs.slack.dev/enterprise/)
 - [Retrieving items from a datastore](https://docs.slack.dev/tools/deno-slack-sdk/guides/retrieving-items-from-a-datastore/)

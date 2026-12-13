@@ -101,6 +101,7 @@ message_url='https://slack.com/help/articles/201457107-Send-and-read-messages'
 clip_url='https://slack.com/help/articles/4406235165587-Record-audio-and-video-clips-in-Slack'
 mention_url='https://slack.com/help/articles/205240127-Use-mentions-in-Slack'
 notify_permissions_url='https://slack.com/help/articles/115004855143-Manage-who-can-notify-a-channel-or-workspace'
+apps_guide_url='https://slack.com/help/articles/360001537467'
 user_group_url='https://slack.com/help/articles/212906697-Create-and-edit-user-groups'
 user_group_object_url='https://docs.slack.dev/reference/objects/usergroup-object'
 emoji_help_url='https://slack.com/help/articles/202931348-Use-emoji-and-reactions'
@@ -163,6 +164,7 @@ fetch "$message_url" "$work/messages.html"
 fetch "$clip_url" "$work/clips.html"
 fetch "$mention_url" "$work/mentions.html"
 fetch "$notify_permissions_url" "$work/notify-permissions.html"
+fetch "$apps_guide_url" "$work/apps-guide.html"
 fetch "$user_group_url" "$work/user-groups.html"
 fetch "$user_group_object_url" "$work/user-group-object.html"
 fetch "$emoji_help_url" "$work/emoji-help.html"
@@ -288,6 +290,10 @@ assert_contains "$work/clips.html" "add a message if you'd like" \
 	'[COMP-01] a recorded clip may be staged with composer text before send' "$clip_url"
 assert_contains "$work/clips.html" 'same retention policy as other files' \
 	'[COMP-01] clips use the ordinary durable file lifecycle' "$clip_url"
+assert_contains "$work/apps-guide.html" 'added to individual channels' \
+	'[APP-10] channel integrations control app membership' "$apps_guide_url"
+assert_contains "$work/user-groups.html" 'add multiple people to channels at once' \
+	'[GROUP-01 CONV-03] user groups can be selected in channel invitations' "$user_group_url"
 assert_contains "$work/user-groups.html" "you'll notify everyone in the group" \
 	'[COMP-03 ACTIVITY-01] a user-group handle notifies every eligible member' "$user_group_url"
 assert_contains "$work/user-groups.html" 'unable to mention its handle' \

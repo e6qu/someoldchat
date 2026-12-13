@@ -249,7 +249,7 @@ truncated list as complete.
 | NAV-05 | [Navigate Slack with your keyboard](https://slack.com/help/articles/115003340723-Navigate-Slack-with-your-keyboard) | Slack preserves message navigation and focused reading position. |
 | NAV-06 | [Change your Slack theme](https://slack.com/help/articles/205166337-Change-your-Slack-theme) | Slack persists member-selected appearance across the client. |
 | NAV-07 | [Manage threads in Slack](https://slack.com/help/articles/115000769927-Use-threads-to-organize-discussions) | Slack collects the threads a member follows into a dedicated view. |
-| NAV-08 | [Manage your unread messages](https://slack.com/help/articles/360043207674-Manage-your-unread-messages) | Slack collects unread messages into a dedicated view with per-conversation and workspace-wide mark-as-read. |
+| NAV-08 | [Manage your unread messages](https://slack.com/help/articles/226410907-View-all-your-unread-messages) | Slack collects unread messages into a dedicated view with per-conversation and workspace-wide mark-as-read. |
 
 Sources checked 2026-07-29:
 
@@ -257,4 +257,4 @@ Sources checked 2026-07-29:
 - [Navigate Slack with your keyboard](https://slack.com/help/articles/115003340723-Navigate-Slack-with-your-keyboard)
 - [Change your Slack theme](https://slack.com/help/articles/205166337-Change-your-Slack-theme)
 - [Use threads to organize discussions](https://slack.com/help/articles/115000769927-Use-threads-to-organize-discussions)
-- [Manage your unread messages](https://slack.com/help/articles/360043207674-Manage-your-unread-messages)
+- [Manage your unread messages](https://slack.com/help/articles/226410907-View-all-your-unread-messages)

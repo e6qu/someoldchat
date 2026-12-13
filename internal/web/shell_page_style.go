@@ -35,7 +35,7 @@ const shellPageStyle = `<style>
 // conversationShellStyle is the conversation page's part of the frame: the
 // channel header with its tabs and bookmarks, the DM pane, the details dialog
 // and preview mode.
-const conversationShellStyle = `<style>
+const conversationShellStyle = peoplePickerStyle + `<style>
 .shell .channel-header{display:block;min-height:0;padding:0;border-bottom:1px solid var(--line);background:var(--panel-strong)}
 .channel-header-row{display:flex;align-items:center;gap:10px;min-height:50px;padding:6px 12px}
 .huddle-menu-slot{display:flex;align-items:center}
@@ -175,7 +175,8 @@ const conversationShellStyle = `<style>
 .member-menu>summary{display:grid;place-items:center;width:28px;height:28px;border-radius:6px;color:var(--muted);cursor:pointer;opacity:0}
 .conversation-member:hover .member-menu>summary,.conversation-member:focus-within .member-menu>summary,.member-menu[open]>summary{opacity:1}
 @media(hover:none){.bookmarks-bar button,.member-menu>summary{opacity:1}}
-.details-apps{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:4px}
+.details-card .details-row{flex-wrap:wrap}
+.details-card .details-row>div{overflow-wrap:anywhere}
 .details-edit textarea{min-height:90px;resize:vertical}
 @media(max-width:800px){
 .channel-header-row{padding:4px 8px 2px 12px;min-height:44px}
@@ -196,4 +197,20 @@ const conversationShellStyle = `<style>
 .bookmarks-bar{padding-block:0}
 .channel-header-row{min-height:40px}
 }
+</style>`
+
+const peoplePickerStyle = `<style>
+.invite-panel{border:1px solid var(--line);border-radius:8px;margin-block:8px;padding:12px}
+.invite-panel summary{cursor:pointer;color:var(--action);font-weight:700}
+.invite-panel form,.group-form{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;margin-top:12px}
+.invite-panel input[type=search],.group-form input:not([type=checkbox]){width:100%;min-width:0;padding:8px 10px;border:1px solid var(--field-line);border-radius:7px;background:var(--panel-strong);color:var(--text);font:inherit}
+.people-options{display:grid;grid-template-columns:minmax(0,1fr);max-height:calc(36dvh / var(--zoom, 1));overflow:auto;overscroll-behavior:contain}
+.people-options :is(label,.group-select):not([hidden]){display:flex;align-items:center;gap:10px;padding:7px;border-radius:6px;cursor:pointer;overflow-wrap:anywhere}
+.people-options .group-select{border:0;background:transparent;color:var(--action);font:inherit;text-align:left}
+.people-options :is(label,.group-select):hover,.people-options label:has(:checked){background:var(--hover)}
+.people-options small{display:block;color:var(--muted);font-weight:400}
+.people-options input[type=checkbox]{width:20px;height:20px;flex:none;accent-color:var(--action)}
+.invite-actions{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.invite-panel [role=status]:empty{display:none}
+html:not(.js) .people-options .group-select:not([hidden]){display:none}
 </style>`

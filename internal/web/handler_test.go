@@ -1716,7 +1716,7 @@ func TestSlackbotIsNeverOfferedAsAChannelInvitee(t *testing.T) {
 	_, mux := browserWorkspace(t, auth.AllScopes())
 	body := get(t, mux, "/app?channel=Cdev&details=1").Body.String()
 	requireContains(t, "details with only Slackbot outside", body, "Every available workspace member is already in this channel.")
-	requireMissing(t, "Slackbot as an invitee", body, `<option value="USLACKBOT">`)
+	requireMissing(t, "Slackbot as an invitee", body, `name="user_USLACKBOT"`)
 }
 
 // TestMemberDirectoryMarksAndRemovesVIPs covers the VIP toggle: the directory
@@ -5627,7 +5627,7 @@ func TestDirectMessageDetailsReviewHistoryExpansionAndConvertInPlace(t *testing.
 	requireContains(t, "DM add-people details", details.Body.String(),
 		"Add people",
 		`action="/app/conversation/add-people?channel=`+string(source.ID)+`"`,
-		"Slack creates a new group DM",
+		"Adding people creates a new group DM",
 	)
 	requireMissing(t, "one-to-one conversion", details.Body.String(), "Change to Private")
 

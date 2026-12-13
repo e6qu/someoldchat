@@ -271,7 +271,16 @@ func (h Handler) composerChannels(ctx context.Context, principal auth.Principal)
 
 // composerUserGroups lists the enabled user groups a member can mention.
 func (h Handler) composerUserGroups(ctx context.Context, principal auth.Principal) ([]userGroupView, string) {
+	values, notice := h.directoryGroups(ctx, principal, false)
 	var groups []userGroupView
+	for _, group := range values {
+		groups = append(groups, userGroupView{ID: string(group.ID), Name: group.Name, Handle: group.Handle, Description: group.Description, MemberCount: len(group.Users)})
+	}
+	return groups, notice
+}
+
+func (h Handler) directoryGroups(ctx context.Context, principal auth.Principal, manage bool) ([]domain.UserGroup, string) {
+	var groups []domain.UserGroup
 	cursor := domain.Cursor("")
 	seen := map[domain.Cursor]struct{}{}
 	for {
@@ -279,18 +288,15 @@ func (h Handler) composerUserGroups(ctx context.Context, principal auth.Principa
 			return nil, "User group suggestions stopped at an invalid page boundary."
 		}
 		seen[cursor] = struct{}{}
-		page, err := h.Messages.ListUserGroups(ctx, principal.WorkspaceID, principal.UserID, false, domain.PageRequest{Limit: memberWindow, Cursor: cursor})
+		page, err := h.Messages.ListUserGroups(ctx, principal.WorkspaceID, principal.UserID, manage, domain.PageRequest{Limit: memberWindow, Cursor: cursor})
 		if err != nil {
 			return nil, "User group suggestions are temporarily unavailable."
 		}
 		for _, group := range page.Groups {
-			if !group.Enabled || !group.DeletedAt.IsZero() {
+			if !manage && (group.Hidden || !group.Enabled || !group.DeletedAt.IsZero()) {
 				continue
 			}
-			groups = append(groups, userGroupView{
-				ID: string(group.ID), Name: group.Name, Handle: group.Handle,
-				Description: group.Description, MemberCount: len(group.Users),
-			})
+			groups = append(groups, group)
 		}
 		if !page.HasMore || page.NextCursor == "" {
 			break

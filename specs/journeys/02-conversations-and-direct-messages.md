@@ -44,7 +44,7 @@ with the entered name kept.
 
 The channel heading opens details containing at least About, members, settings,
 integrations/bookmarks where available, and the correct public/private/shared/
-archived state. Details is a modal dialog with About, Members, Integrations and
+archived state. Details is a modal dialog with About, Members, Agents & apps and
 Settings tabs; it restores focus to its opener on Escape. Each tab has its own
 address, so the dialog works without script, and a change made from a tab
 (inviting or removing a member, changing visibility, archiving, retention,
@@ -58,6 +58,11 @@ name; invite or remove members; manage posting/notification settings; and copy
 the channel identifier/link. Unauthorized controls are absent or disabled with
 an explanation, while direct backend requests remain denied.
 
+From the header member count a member can find individuals or groups, review
+the people about to be invited, and change the selection before sending.
+The roster and count reflect the committed result. Removing someone from
+a channel leaves their workspace account and user groups intact.
+
 Inviting a workspace member works for both public and private channels and
 commits membership, its durable event, and the recipient's Invitations Activity
 item as one mutation. Repeating an ordinary `conversations.invite` for a member
@@ -66,7 +71,7 @@ second event or Activity item. The API applies Slack's current bot/user and
 public/private alternative scope matrix. A multi-user request is all-or-none by
 default and returns Slack's per-user `errors` entries for missing users,
 self-invites, and existing members. `force=true` invites only the valid subset.
-The formal current argument contract limits one request to 100 user IDs.
+The formal current argument contract limits one request to 1,000 user IDs.
 
 ## CONV-04 — Leave, archive, unarchive, and delete
 
@@ -252,7 +257,7 @@ a private channel, and cannot be converted a second time.
 | --- | --- | --- |
 | CONV-01 | [Join a channel](https://slack.com/help/articles/205239967-Join-a-channel) | Slack lets eligible members discover, preview, and join channels. |
 | CONV-02 | [What is a channel?](https://slack.com/help/articles/360017938993-What-is-a-channel) | Slack distinguishes created public and private channel spaces. |
-| CONV-03 | [What is a channel?](https://slack.com/help/articles/360017938993-What-is-a-channel) | Channel headers and details expose membership and conversation context. |
+| CONV-03 | [Add people to a channel](https://slack.com/help/articles/201980108-Add-people-to-a-channel) | The member list admits several people or a user group in a single invitation. |
 | CONV-04 | [Archive or delete a channel](https://slack.com/help/articles/213185307-Archive-or-delete-a-channel) | Archive, unarchive, and permanent deletion have different consequences. |
 | DM-01 | [Understand direct messages](https://slack.com/help/articles/212281468-Understand-direct-messages) | Slack provides a searchable DMs surface and canonical direct conversations. |
 | DM-02 | [Understand direct messages](https://slack.com/help/articles/212281468-Understand-direct-messages) | Group DMs support up to nine people and may have a name. |

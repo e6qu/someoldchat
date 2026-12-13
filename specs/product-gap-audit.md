@@ -21,6 +21,9 @@ official SDKs and their fixtures. A live Slack workspace is never needed to
 close a gap. Where Slack publishes nothing, the behavior is a product choice
 recorded in the journey document or ledger, not a row here.
 
+The [journey comparison](journeys/comparison.md) links each individual
+journey to its Slack source and records the browser and scripted demo coverage.
+
 ## First-party UI journeys
 
 | Priority | Journey | Concrete gap |
@@ -28,6 +31,7 @@ recorded in the journey document or ledger, not a row here.
 | P0 | Search depth | **Semantic relevance ranking** needs an embedding model this deployment does not host; results are lexically scored and deterministically ordered instead. |
 | P0 | Activity depth | Activity items are not backfilled for history written before schema v107; this is an accepted data-migration limitation (a fresh store has nothing to backfill). |
 | P0 | Composer depth | Switching video sources mid-recording, background effects, thumbnail selection and transcripts remain open. Slack allows 1 GB per file; this deployment caps a request at 100 MiB. |
+| P1 | Membership | Channel invitations support group selection and individual checkboxes within the first 1,000 directory entries. The picker also accepts pasted names and visible email addresses. Automatic enrollment into default group channels needs additional work. Group membership also affects restricted channels, so a default-channel change needs a coordinated storage and authorization review. |
 | P1 | Workspace shell | Privacy & visibility offers Slack Connect discoverability and hidden people but no blocked-invitation list, and Language & region sets the time zone and the language, but English is the only catalog: the localization system (docs/localization.md) is in place and the Preferences dialog's tabs and Language & region panel are on it, while the rest of the web client's text is still written in its markup and moves onto the catalog surface by surface; Accessibility offers zoom, link underlining, reduced motion, and announcing incoming messages but not Slack's screen-reader message-verbosity options. Zoom scales the page with CSS `zoom`, so media queries still see the window's own width: at 150% on a narrow window the desktop layout is kept until the window itself is narrow, where browser zoom would reflow sooner. `Control+N` is reserved by browsers, so New message is reached from the compose button and the Create menu. In Playwright's WebKit a drag that starts in a custom section never fires `dragstart` (unconfirmed in Safari itself). |
 | P1 | Composer | `/giphy` needs a third-party GIF service this deployment does not host. |
 | P1 | Saved and scheduled work | Deterministic deployed-worker browser delivery. The reminder phrase `next <weekday>` is deliberately unhandled because its week semantics are ambiguous. The five deprecated app-facing `reminders.*` methods are not evidence for the first-party To-dos model. |

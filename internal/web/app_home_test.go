@@ -53,6 +53,15 @@ func TestInstalledAppDirectoryRendersPublishedHomeAndDispatchesActions(t *testin
 	if err := repository.SeedToken(ctx, "xoxb-home", domain.TokenRecord{WorkspaceID: "T1", UserID: "UBOT", AppID: "A1", BotID: "B1", TokenType: "bot"}); err != nil {
 		t.Fatal(err)
 	}
+	const channelApps = "/app?channel=Cdev&details=1&tab=integrations"
+	requireContains(t, "installed bot", get(t, mux, channelApps).Body.String(), "Add Release assistant to channel")
+	for _, step := range []struct{ path, next string }{{"invite", "Remove Release assistant from channel"}, {"remove", "Add Release assistant to channel"}} {
+		response := postForm(t, mux, "/app/conversation/"+step.path+"?channel=Cdev", "return=integrations&user=UBOT", false)
+		if response.Code != http.StatusSeeOther || !strings.Contains(response.Header().Get("Location"), "tab=integrations") {
+			t.Fatalf("bot %s: %d %v", step.path, response.Code, response.Header())
+		}
+		requireContains(t, "channel integrations", get(t, mux, channelApps).Body.String(), step.next)
+	}
 	messages := service.Messages{Store: repository, AppCredentialKey: key}
 	published, err := messages.PublishView(ctx, "T1", "U1", "A1", "U1", `{"type":"home","blocks":[{"type":"header","block_id":"heading","text":{"type":"plain_text","text":"Production releases"}},{"type":"section","block_id":"summary","text":{"type":"mrkdwn","text":"Choose the environment to inspect."}},{"type":"card","block_id":"health","title":{"type":"plain_text","text":"Release health"},"body":{"type":"mrkdwn","text":"*Healthy*"}},{"type":"data_table","block_id":"deployments","caption":"Recent deployments","rows":[[{"type":"raw_text","text":"Service"},{"type":"raw_text","text":"Version"}],[{"type":"raw_text","text":"API"},{"type":"raw_text","text":"42"}]]},{"type":"actions","block_id":"environment","elements":[{"type":"static_select","action_id":"select_environment","placeholder":{"type":"plain_text","text":"Environment"},"options":[{"text":{"type":"plain_text","text":"Production"},"value":"production"},{"text":{"type":"plain_text","text":"Staging"},"value":"staging"}]}]}]}`, "")
 	if err != nil {

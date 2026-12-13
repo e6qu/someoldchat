@@ -1253,6 +1253,9 @@ func NormalizeScopes(scopes []string) []string {
 	return result
 }
 
+// MaxChannelInvitees is the per-request conversations.invite limit.
+const MaxChannelInvitees = 1000
+
 type Conversation struct {
 	ID          ConversationID
 	WorkspaceID WorkspaceID

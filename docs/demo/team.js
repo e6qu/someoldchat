@@ -3,6 +3,8 @@ export const people = {
   leo: { name: 'Leo Brooks', role: 'Designer', bg: '#86cfd1', skin: '#ab6545', hair: '#261b28', top: '#22478a', cut: 'curls' },
   nora: { name: 'Nora Jensen', role: 'Editor', bg: '#f6b6bd', skin: '#ffcbab', hair: '#9b432f', top: '#245953', cut: 'bun' },
   arun: { name: 'Arun Patel', role: 'Engineer', bg: '#b8b2ea', skin: '#cd885b', hair: '#231e2b', top: '#efab3e', cut: 'short' },
+  sam: { name: 'Sam Rivera', role: 'Photographer', bg: '#a6e2ce', skin: '#bd7650', hair: '#512938', top: '#078379', cut: 'curls' },
+  zoe: { name: 'Zoe Walker', role: 'Cartographer', bg: '#edaed7', skin: '#74412e', hair: '#20182e', top: '#4d56ab', cut: 'bun' },
   me: { name: 'Jamie Park', role: 'You · Launch coordinator', bg: '#83c3ef', skin: '#edb588', hair: '#392838', top: '#704bb0', cut: 'short' },
 };
 
@@ -27,6 +29,11 @@ export function portrait(id) {
   </svg>`;
 }
 
+export const apps = {
+  trail: { name: 'Trail Report', command: '/trail', description: 'Post the latest trail conditions.', reply: '🥾 East trail · Open. Follow the blue markers after the bridge. The lake is 3 km ahead.' },
+  weather: { name: 'Skywatch', command: '/weather', description: 'Share the forecast for Alpine Lakes.', reply: '☀️ Alpine Lakes · 19°C and clear. Sunset at 8:26 PM. Pack a layer for the evening.' },
+};
+export const teammates = Object.keys(people).filter(id => id !== 'me');
 export const launch = 'project-atlas';
 export const channels = {
   [launch]: 'Release planning for our new field guide',
@@ -35,6 +42,24 @@ export const channels = {
   'field-notes': 'Stories from the trail',
   random: 'The break room',
 };
+
+export function directory() {
+  const members = {
+    [launch]: ['me', 'maya', 'leo', 'nora', 'arun'],
+    general: ['me', ...teammates],
+    'design-team': ['me', 'leo', 'nora'],
+    'field-notes': ['me', 'arun', 'maya', 'zoe'],
+    random: ['me', 'leo', 'nora', 'sam'],
+  };
+  return {
+    members, groups: { creative: ['leo', 'sam', 'zoe'], editors: ['maya', 'nora'] },
+    groupDMs: {}, dmNames: {}, closed: [], privateRooms: [], installations: { trail: ['field-notes'] },
+  };
+}
+
+export function participants(state, room) {
+  return state.members[room] || state.groupDMs[room] || ['me', room];
+}
 
 export function freshWorkspace() {
   const messages = [];
@@ -52,6 +77,8 @@ export function freshWorkspace() {
   post('maya', 'maya', 65, 'Hey Jamie! Send me “status” anytime for a launch update.');
   post('leo', 'leo', 62, 'The cover art is ready in #project-atlas. You can open the image to see the details.');
   post('arun', 'arun', 51, 'The offline maps are ready for a final check. 🗺️');
+  post('sam', 'sam', 44, 'Ask me about the new photo shoot on the east trail.');
+  post('zoe', 'zoe', 42, 'The map legend is ready if you need it!');
   post('nora', 'nora', 39, 'I left a couple of notes on the new guide. Let me know what you think.');
   post('general', 'maya', 36, 'Morning team! ☀️ We’re on the home stretch for the *Alpine Lakes* guide. How’s the final check going?');
   post('general', 'arun', 32, 'Offline maps and route previews look good on mobile.', { reactions: { '✅': 3 } });
@@ -63,7 +90,7 @@ export function freshWorkspace() {
   post(launch, 'nora', 6, 'The copy is proofread and the newsletter is queued. Ready when you are!');
   post(launch, 'maya', 2, '@Jamie, give this a 🚀 or type *ship it* to launch the guide!', { id: 'go', reactions: { '🚀': 2 } });
   return {
-    active: launch, channels: { ...channels }, stars: [launch], messages, unread: [], drafts: {},
+    ...directory(), active: launch, channels: { ...channels }, stars: [launch], messages, unread: [], drafts: {},
     pending: [], launched: false, theme: matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light',
   };
 }
@@ -73,11 +100,12 @@ export function queueLaunch(state) {
   if (state.launched) return;
   state.launched = true;
   const now = Date.now();
-  state.pending.push(
+  const updates = [
     { room: launch, author: 'arun', text: 'Publishing the guide now…', time: now + 1100 },
     { room: launch, author: 'maya', announcement: true, text: 'We’re live! 🎉 *Alpine Lakes* is on the home page. Nice work, everyone!', reactions: { '🎉': 4 }, time: now + 3300 },
     { room: 'maya', author: 'maya', text: 'Thanks for running the launch, Jamie! Our first readers are already downloading the map. 🚀', time: now + 5300 },
-  );
+  ];
+  state.pending.push(...updates.filter(m => participants(state, m.room).includes(m.author)));
 }
 
 export function respond(state, message) {
@@ -86,7 +114,10 @@ export function respond(state, message) {
     queueLaunch(state);
     return;
   }
-  const author = people[room] ? room : parent === 'cover' || room === 'design-team' ? 'leo' : 'maya';
+  const members = participants(state, room).filter(id => id !== 'me');
+  const preferred = parent === 'cover' || room === 'design-team' ? 'leo' : 'maya';
+  const author = members.includes(preferred) ? preferred : members[0];
+  if (!author) return;
   let reply;
   if (room === 'maya' && /\bstatus\b/i.test(text)) {
     if (!state.launched) reply = 'Design and copy are approved. Say “ship it” in #project-atlas to publish the guide.';

@@ -658,7 +658,17 @@ var names=outsiders.map(function(person){return '@'+person.name});
 var who=names.length===1?names[0]:names.slice(0,-1).join(', ')+' and '+names[names.length-1];
 var parts=outboxItem('is-prompt',inviteURL?'Would you like to add '+plural(outsiders.length,'them','them')+'? They won\u2019t be notified until they join.':'They won\u2019t be notified, because only channel members can be added by someone with permission.',who+' '+plural(outsiders.length,'isn\u2019t','aren\u2019t')+' in #'+channelLabel.replace(/^#/,'')+'.');
 parts.item.setAttribute('aria-label','Mentioned people are not in this channel');
-if(inviteURL){actionButton(parts.actions,'Add them',function(){parts.state.textContent='Adding\u2026';Promise.all(outsiders.map(function(person){var body=new FormData();body.set('_csrf',csrf);body.set('user',person.id);return fetch(inviteURL,{method:'POST',body:body,headers:{'HX-Request':'true'},credentials:'same-origin'}).then(function(response){if(!response.ok)return response.text().then(function(message){throw new Error(clip(message)||'That person could not be added.')});person.member=true})})).then(function(){parts.item.remove();announce('Added '+who+' to #'+channelLabel.replace(/^#/,'')+'.');focus()}).catch(function(error){parts.state.textContent=error.message||'They could not be added.'})})}
+if(inviteURL){actionButton(parts.actions,'Add them',function(){
+var button=this;if(button.disabled)return;button.disabled=true;
+parts.state.textContent='Adding\u2026';
+var body=new FormData();body.set('_csrf',csrf);
+outsiders.forEach(function(person){body.set('user_'+person.id,'1')});
+fetch(inviteURL,{method:'POST',body:body,headers:{'HX-Request':'true'},credentials:'same-origin'}).then(function(response){
+if(!response.ok)return response.text().then(function(message){throw new Error(clip(message)||'They could not be added.')});
+outsiders.forEach(function(person){person.member=true});
+parts.item.remove();announce('Added '+who+' to #'+channelLabel.replace(/^#/,'')+'.');focus()
+}).catch(function(error){button.disabled=false;parts.state.textContent=error.message||'They could not be added.'})
+})}
 actionButton(parts.actions,'Do nothing',function(){parts.item.remove();focus()});
 outbox.appendChild(parts.item);
 announce(who+' '+plural(outsiders.length,'isn\u2019t','aren\u2019t')+' in this channel.');

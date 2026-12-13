@@ -232,7 +232,7 @@ func (h Handler) removeConversationMember(w http.ResponseWriter, r *http.Request
 		}
 		return
 	}
-	h.redirectMutation(w, r, conversationDetailsURL(channel, detailsTabMembers))
+	h.redirectMutation(w, r, membershipReturn(channel, fields))
 }
 
 // addBookmark adds a link to the channel's bookmarks bar.

@@ -2257,12 +2257,39 @@ test('[CONV-03 CONV-04] conversation details manage a channel without falling ba
   await details.getByRole('tab', { name: /^Members/ }).click();
   // The details add a member without the API: the second member is offered,
   // added, counted, and then there is nobody left to offer.
-  await details.getByLabel('Add people').selectOption(PEER);
+  await details.getByText('Add people', { exact: true }).click();
+  const picker = details.getByRole('searchbox', { name: 'Find people or user groups' });
+  await picker.fill('no matching teammate');
+  await expect(details.getByText(/No members match/)).toBeVisible();
+  await picker.clear();
+  const peerChoice = details.locator(`input[name="user_${PEER}"]`);
+  const paste = value => picker.evaluate((input, names) => {
+    const event = new Event('paste', { bubbles: true, cancelable: true });
+    Object.defineProperty(event, 'clipboardData', { value: { getData: () => names } });
+    input.dispatchEvent(event);
+  }, value);
+  const peerName = await peerChoice.locator('..').getAttribute('data-person');
+  await paste(peerName + ',no-such-member');
+  await expect(peerChoice).not.toBeChecked();
+  await expect(details.getByText(/Selection unchanged/)).toBeVisible();
+  await paste([peerName, peerName].join('\n'));
+  await expect(peerChoice).toBeChecked();
+  await expect(details.getByText('1 selected', { exact: true })).toBeVisible();
   await details.getByRole('button', { name: 'Add', exact: true }).click();
   details = page.locator('#conversation-details');
   await expect(details.getByRole('tab', { name: 'Members 2' })).toBeVisible();
   await details.getByRole('tab', { name: /^Members/ }).click();
   await expect(details).toContainText('Every available workspace member is already in this channel.');
+  const peerMenu = details.locator('.member-menu').filter({ has: page.locator('form[data-remove-member]') });
+  await peerMenu.locator('summary').click();
+  await peerMenu.getByRole('menuitem', { name: 'Remove from channel' }).click();
+  const confirm = page.locator('#confirm-member-removal');
+  await confirm.getByRole('button', { name: 'Cancel' }).click();
+  await expect(peerMenu.locator('summary')).toBeFocused();
+  await peerMenu.locator('summary').click();
+  await peerMenu.getByRole('menuitem', { name: 'Remove from channel' }).click();
+  await confirm.getByRole('button', { name: 'Remove from channel' }).click();
+  await expect(details.getByRole('tab', { name: 'Members 1' })).toBeVisible();
   await details.getByRole('tab', { name: 'About' }).click();
 
   const renamed = `release-${stamp}`;
@@ -6328,7 +6355,36 @@ test('[APP-03 APP-08 A11Y-01] App Home is published on open and re-rendered live
   }
 });
 
-test('[COMP-03] a mention reaches the whole workspace and offers to add someone outside the channel', async ({ page, context, request }) => {
+test('[APP-10 CONV-03] channel integrations manage bot access separately from installation', async ({ page, context, request }) => {
+  await signIn(context);
+  const app = await installActivityBot(page, request);
+  try {
+    await page.goto('/app');
+    const channel = 'integrations-' + Date.now();
+    await createChannel(page, channel, { isPrivate: true });
+    await expect(page.locator('.channel-name-text')).toHaveText(channel);
+    await openDetails(page);
+    const details = page.locator('#conversation-details');
+    await details.getByRole('tab', { name: 'Agents & apps' }).click();
+    const add = details.getByRole('button', { name: `Add ${app.name} to channel` });
+    await add.click();
+    await expect(details.getByRole('tab', { name: 'Agents & apps' })).toHaveAttribute('aria-selected', 'true');
+    await page.reload();
+    await details.getByRole('button', { name: `Remove ${app.name} from channel` }).click();
+    const confirmation = page.getByRole('dialog', { name: 'Remove from #' + channel + '?' });
+    await expect(confirmation).toContainText(app.name);
+    await expect(confirmation.getByRole('button', { name: 'Cancel' })).toBeFocused();
+    await confirmation.getByRole('button', { name: 'Remove from channel' }).click();
+    await expect(add).toBeVisible();
+    await details.getByRole('link', { name: app.name, exact: true }).click();
+    await expect(page).toHaveURL(new RegExp('/app/apps/' + app.appID));
+  } finally {
+    await page.goto('/app/developer/apps?app=' + encodeURIComponent(app.appID));
+    await page.getByRole('button', { name: 'Delete app' }).click();
+  }
+});
+
+test('[COMP-03 APP-10] a mention reaches the whole workspace and offers to add someone outside the channel', async ({ page, context, request }) => {
   await signIn(context);
   const redirectURI = 'https://client.example/mention-callback';
   const name = `Mention bot ${Date.now()}`;
