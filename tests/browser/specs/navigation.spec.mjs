@@ -108,3 +108,61 @@ test('[CONV-03 RESPONSIVE-01] conversation menus fit narrow and short viewports'
     }
   }
 });
+
+test('[NAV-01 NAV-04 RESPONSIVE-01 A11Y-01] long channel names leave sidebar actions reachable', async ({ page, request }) => {
+  const name = `product-reviews-and-support-with-an-extra-long-channel-name-${Date.now()}`;
+  const created = await request.post('/api/conversations.create', {
+    headers: { authorization: 'Bearer xoxb-browser' },
+    data: { name },
+  });
+  const result = await created.json();
+  expect(result.ok, result.error).toBe(true);
+  await page.reload();
+  const pane = page.locator('#workspace-sidebar .sidebar-scroll');
+  const row = pane.locator(`[data-conversation="${result.channel.id}"]`);
+  const options = row.getByRole('button', { name: `Options for ${name}` });
+  const menu = row.getByRole('menu', { name, exact: true });
+  for (const width of [1196, 320]) {
+    await page.setViewportSize({ width, height: 550 });
+    if (width === 320) await page.locator('#nav-toggle').click();
+    const link = row.getByRole('link');
+    await expect(link).toHaveAttribute('title', name);
+    await link.evaluate(node => node.scrollIntoView({ block: 'end' }));
+    await expect(link).toBeInViewport({ ratio: 0.99 });
+    expect(await pane.evaluate(node => node.scrollWidth - node.clientWidth)).toBe(0);
+    await link.focus();
+    await page.keyboard.press('Tab');
+    await expect(options).toBeFocused();
+    await options.press('ArrowDown');
+    await expect(menu).toBeInViewport({ ratio: 0.99 });
+    await page.keyboard.press('End');
+    await expect(menu.locator(':focus')).toBeInViewport({ ratio: 0.99 });
+    await page.keyboard.press('Escape');
+    await expect(menu).toBeHidden();
+    await expect(options).toBeFocused();
+  }
+});
+
+test('[RESPONSIVE-01 NAV-06 A11Y-01] narrow secondary views use the full screen and keep filters reachable', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  for (const view of ['activity', 'files', 'members', 'threads', 'lists', 'status', 'channels/new', 'preferences']) {
+    await page.goto(`/app/${view}`);
+    const main = page.locator('#content');
+    await expect(main).toBeVisible();
+    expect(await main.evaluate(node => [node.getBoundingClientRect().left, node.clientWidth, node.scrollWidth]), view)
+      .toEqual([0, 320, 320]);
+    for (const tabs of await main.locator('.v-tabs').all()) {
+      expect(await tabs.evaluate(node => node.scrollWidth - node.clientWidth), view).toBe(0);
+    }
+  }
+  const tabs = page.locator('#content .preferences-tabs');
+  await expect(tabs).toHaveAttribute('aria-orientation', 'horizontal');
+  const first = tabs.getByRole('tab').first();
+  await first.press('ArrowLeft');
+  const last = tabs.getByRole('tab').last();
+  await expect(last).toBeFocused();
+  await expect(last).toBeInViewport({ ratio: 0.99 });
+  await expect(page.locator('#content [role=tabpanel]:visible')).toBeInViewport();
+  await page.setViewportSize({ width: 1196, height: 800 });
+  await expect(tabs).toHaveAttribute('aria-orientation', 'vertical');
+});

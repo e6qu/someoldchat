@@ -17,6 +17,7 @@
     "prefs.tab.advanced": "Advanced",
     "prefs.region.title": "Language & region",
     "prefs.region.language": "Language",
+    "prefs.region.language_error": "Couldn’t save your language. Try again.",
     "prefs.region.language_note": "The language the workspace is shown in. Messages people write are never translated.",
     "prefs.region.timezone": "Time zone",
     "prefs.region.timezone_auto": "Set time zone automatically",

@@ -495,7 +495,7 @@ var filesBrowserTemplate = mustPage(`{{define "title"}}Files · SameOldChat{{end
 <nav class="v-tabs" aria-label="Whose files">{{range .Tabs}}<a href="{{.URL}}"{{if .Current}} aria-current="page"{{end}}>{{.Label}}</a>{{end}}</nav>
 <form class="files-filters" role="search" method="get" action="/app/files" data-live-filter="#files-results">
 {{if .Owner}}<input type="hidden" name="owner" value="{{.Owner}}">{{end}}{{if .From}}<input type="hidden" name="from" value="{{.From}}">{{end}}
-<label class="v-search"><span aria-hidden="true">⌕</span><span class="visually-hidden">Search files</span><input type="search" name="q" value="{{.Query}}" placeholder="Search files" autocomplete="off"></label>
+<label class="v-search">{{icon "search"}}<span class="visually-hidden">Search files</span><input type="search" name="q" value="{{.Query}}" placeholder="Search files" autocomplete="off"></label>
 <label class="v-chip"><span class="visually-hidden">File type</span><select name="type" aria-label="File type">{{range .Types}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}</select></label>
 <label class="v-chip"><span class="visually-hidden">Sort</span><select name="sort" aria-label="Sort files">{{range .Sorts}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}</select></label>
 <noscript><button class="v-btn" type="submit">Filter</button></noscript>
@@ -507,7 +507,7 @@ var filesBrowserTemplate = mustPage(`{{define "title"}}Files · SameOldChat{{end
 <span class="file-thumb" aria-hidden="true">{{if .ThumbnailURL}}<img src="{{.ThumbnailURL}}" alt="" loading="lazy">{{else}}{{.Icon}}{{end}}</span>
 <div class="v-row-main"><p class="file-title"><a href="{{.ViewURL}}">{{.Title}}</a></p><div class="v-row-meta"><a href="/app/members?user={{.UploaderID}}" data-profile-user="{{.UploaderID}}">{{.Uploader}}</a><span aria-hidden="true">·</span><time datetime="{{.MachineTime}}">{{.DisplayTime}}</time><span aria-hidden="true">·</span><span>{{.KindLabel}}</span>{{if .Size}}<span aria-hidden="true">·</span><span>{{.Size}}</span>{{end}}</div></div>
 <div class="v-row-side"><div class="v-hover-actions">{{if .DownloadURL}}<a class="v-icon" href="{{.DownloadURL}}" aria-label="Download {{.Title}}" title="Download"><span aria-hidden="true">⤓</span></a>{{end}}<button class="v-icon" type="button" data-copy-text="{{.ViewURL}}" data-copy-done="Link copied." aria-label="Copy link to {{.Title}}" title="Copy link"><span aria-hidden="true">🔗</span></button></div></div>
-</li>{{end}}</ul>{{else}}<p class="v-empty">{{if or .Query .Type .Owner .From}}<strong>No files match</strong>Try a different search or filter.{{else}}<strong>No files yet</strong>Files, canvases and lists shared in conversations you can see appear here.{{end}}</p>{{end}}
+</li>{{end}}</ul>{{else}}<p class="v-empty">{{icon "files"}}{{if or .Query .Type .Owner .From}}<strong>No files match</strong>Try a different search or filter.{{else}}<strong>No files yet</strong>Files, canvases and lists shared in conversations you can see appear here.{{end}}</p>{{end}}
 {{if .Truncated}}<p class="pager">Only the most recent files were searched. Narrow the search to find older ones.</p>{{end}}
 </div>
 </main>{{end}}`)

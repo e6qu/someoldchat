@@ -242,7 +242,7 @@ type analyticsData struct {
 
 const analyticsMarkup = `{{define "title"}}Workspace analytics · SameOldChat{{end}}
 {{define "styles"}}` + authAdminStyle + `<style>
-.figures{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px;margin:0}
+.figures{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:14px;margin:0}
 .figure{padding:14px;border:1px solid var(--line);border-radius:10px}
 .figure dt{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.04em}
 .figure dd{margin:4px 0 0;font-size:26px;font-weight:800}

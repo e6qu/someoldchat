@@ -4,7 +4,10 @@ package web
 // needs beyond shellStyle: the heading row and the Browse channels list.
 const shellPageStyle = `<style>
 .shell-main{padding:0 0 32px}
-.shell .shell-main>main.v-page{padding-top:22px}
+.shell .shell-main>main:is(.v-page,.layout){padding-top:14px}
+.shell-main .heading h1,.shell-page-form .dialog-head h1{margin:0;font-size:22px;line-height:1.2}
+.shell-main .heading p{font-size:14px}
+@media(max-width:650px){.shell .shell-main>main:is(.v-page,.layout){padding-top:8px}}
 .shell-main .page-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:18px 24px 8px}
 .shell-main .page-head h1{margin:0;font-size:22px}
 .browse-filters{display:flex;flex-wrap:wrap;align-items:end;gap:10px;padding:8px 24px 12px;border-bottom:1px solid var(--line)}
@@ -18,7 +21,7 @@ const shellPageStyle = `<style>
 .browse-list{list-style:none;margin:0;padding:0 12px}
 .browse-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:2px 16px;padding:12px;border-bottom:1px solid var(--line);border-radius:6px}
 .browse-row:hover{background:var(--hover)}
-.browse-name{display:inline-flex;align-items:center;gap:6px;color:var(--text);font-weight:800;text-decoration:none}
+.browse-name{display:inline-flex;overflow-wrap:anywhere;align-items:center;gap:6px;color:var(--text);font-weight:800;text-decoration:none}
 .browse-name:hover{text-decoration:underline}
 .browse-meta{grid-column:1;margin:0;color:var(--muted);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .browse-joined{color:var(--ok);font-weight:700}

@@ -516,15 +516,10 @@ func unreadPrefix(conversation domain.Conversation) string {
 var threadsTemplate = mustPage(threadsMarkup)
 
 var threadsMarkup = `{{define "title"}}Threads · SameOldChat{{end}}
-{{define "styles"}}` + shellStyle + shellPageStyle + composerStyle + `<style>
-.bar h1{margin:0 auto 0 0;font-size:18px}
-.layout{width:min(900px,calc(100% - 32px));margin:28px auto 48px}.heading{display:grid;gap:5px;margin-bottom:17px}.heading h2,.heading p{margin:0}.heading p{color:var(--muted)}
-` + threadsViewStyle + `
-@media(max-width:600px){.layout{width:min(100% - 20px,900px);margin-top:18px}}
-</style>{{end}}
+{{define "styles"}}` + shellStyle + shellPageStyle + composerStyle + viewStyle + `<style>` + threadsViewStyle + `</style>{{end}}
 {{define "scripts"}}` + shellScript + searchSuggestionsScript + localTimeScript + composerScript + `{{end}}
-{{define "content"}}{{template "shell-open" .Shell}}<main class="layout">
-<div class="heading"><h1>Threads</h1><p>Threads you follow, with unread replies first.</p></div>
+{{define "content"}}{{template "shell-open" .Shell}}<main class="v-page">
+<div class="v-head"><h1>Threads</h1></div><p class="v-sub">Threads you follow, with unread replies first.</p>
 {{template "threads-list" .}}
 {{if or .FirstURL .NextURL}}<nav aria-label="Thread pages">{{if .FirstURL}}<a class="v-btn" href="{{.FirstURL}}">Back to newest threads</a>{{end}} {{if .NextURL}}<a class="v-btn" href="{{.NextURL}}" rel="next">More threads</a>{{end}}</nav>{{end}}
 {{if .Composers}}{{range .Directories}}{{template "composer-directory" .}}{{end}}{{template "composer-dialogs" .Dialogs}}{{end}}
@@ -541,7 +536,7 @@ var threadsMarkup = `{{define "title"}}Threads · SameOldChat{{end}}
 // without script, the thread opens with the draft kept and the reason shown.
 const threadsListPartial = `{{define "threads-list"}}
 {{if .Notice}}<p class="notice" role="status">{{.Notice}}</p>{{end}}
-{{if .Empty}}{{if .FirstURL}}<p class="empty">No more threads.</p>{{else}}<p class="empty">No threads yet. When you reply to a message, or are mentioned in a thread, it shows up here.</p>{{end}}
+{{if .Empty}}{{if .FirstURL}}<p class="v-empty">No more threads.</p>{{else}}<p class="v-empty">{{icon "threads"}}<strong>No threads yet.</strong>When you reply to a message, or are mentioned in a thread, it shows up here.</p>{{end}}
 {{else}}<ul class="thread-list" aria-label="Threads">{{range .Threads}}
   <li class="thread-card" id="{{.Anchor}}">
     <header class="thread-card-head">
@@ -597,8 +592,7 @@ html[data-theme=dark]{` + messageDarkTokens + `}
 .thread-card-composer{flex:1 1 100%;min-width:0}
 .thread-card-composer .composer{margin:0}
 .thread-card-open{color:var(--mention-link);font-weight:700;font-size:13px}
-.thread-card-summary{color:var(--muted);font-size:12px}
-.empty{padding:30px;border:1px dashed var(--line);border-radius:10px;color:var(--muted);text-align:center}`
+.thread-card-summary{color:var(--muted);font-size:12px}`
 
 var unreadsTemplate = mustPage(unreadsMarkup)
 
@@ -637,6 +631,6 @@ const unreadsMarkup = `{{define "title"}}Unreads · SameOldChat{{end}}
   </ul>
   {{if .More}}<p class="unread-more">{{.More}} older unread messages are not shown here. <a href="{{.URL}}">Open the conversation</a> to read them.</p>{{end}}
 </section>{{end}}
-{{else}}<p class="v-empty"><strong>You’re all caught up</strong>Everything in this workspace has been read.</p>{{end}}
+{{else}}<p class="v-empty">{{icon "unreads"}}<strong>You’re all caught up</strong>Everything in this workspace has been read.</p>{{end}}
 {{if .Truncated}}<p class="pager">Showing the first {{.Shown}} of {{.Total}} conversations with unread messages.</p>{{end}}
 </main>{{end}}`

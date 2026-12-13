@@ -434,6 +434,7 @@ const shellPartials = `{{define "shell-open"}}<a class="skip-link" href="#conten
       <fieldset><legend>{{t "prefs.region.language"}}</legend>
         <label for="pref-language" class="visually-hidden">{{t "prefs.region.language"}}</label>
         <select id="pref-language" class="preference-select" data-preference="language" data-default="{{.Language}}">{{range .Languages}}<option value="{{.Locale}}" lang="{{.Locale}}"{{if eq .Locale $.Language}} selected{{end}}>{{.Name}}</option>{{end}}</select>
+        <p class="dialog-error" role="alert" hidden>{{t "prefs.region.language_error"}}</p>
         <p class="dialog-note">{{t "prefs.region.language_note"}}</p>
       </fieldset>
       <fieldset><legend>{{t "prefs.region.timezone"}}</legend>

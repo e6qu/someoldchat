@@ -61,7 +61,7 @@ const homePanePartial = `{{define "home-pane"}}<div class="sidebar-head">
     <div class="side-section-list" data-section-list>
       {{if not $section.Collapsed}}{{range $row := $section.Rows}}
       <div class="side-row" data-conversation="{{$row.ID}}" data-section="{{$row.SectionID}}" data-name="{{$row.SortName}}" data-recent="{{$row.RecentUnix}}" data-priority="{{$row.Priority}}"{{if $row.IsUnread}} data-unread{{end}}{{if $row.MentionCount}} data-mention{{end}}{{if $section.Draggable}} draggable="true"{{end}}>
-        <a class="side-link{{if and $row.IsUnread (not $row.Muted)}} is-unread{{end}}{{if $row.Muted}} is-muted{{end}}" href="/app?channel={{$row.ID}}"{{if $row.Current}} aria-current="page"{{end}} aria-label="{{$row.AccessibleName}}">
+        <a class="side-link{{if and $row.IsUnread (not $row.Muted)}} is-unread{{end}}{{if $row.Muted}} is-muted{{end}}" href="/app?channel={{$row.ID}}"{{if $row.Current}} aria-current="page"{{end}} aria-label="{{$row.AccessibleName}}" title="{{$row.Name}}">
           {{if eq $row.Kind "dm"}}<span class="side-avatar" data-avatar="{{avatarTone $row.Name}}" aria-hidden="true">{{if $row.AvatarURL}}<img src="{{$row.AvatarURL}}" alt="">{{else}}<span data-initial="{{$row.Initial}}"></span>{{end}}<span class="presence-dot {{$row.Presence}}"></span></span>
           {{else if eq $row.Kind "group"}}<span class="side-avatar" aria-hidden="true" data-initial="{{$row.OthersCount}}"></span>
           {{else}}<span class="side-icon" aria-hidden="true">{{if $row.IsPrivate}}{{icon "lock"}}{{else}}{{icon "hash"}}{{end}}</span>{{end}}
@@ -226,7 +226,7 @@ const dmPanePartial = `{{define "dm-pane"}}<div class="sidebar-head">
 <div class="sidebar-scroll">
   <nav class="side-section dm-list" aria-label="Direct messages">
     {{range .Shell.Directs}}<div class="side-row dm-row">
-      <a class="side-link{{if .IsUnread}} is-unread{{end}}{{if .Muted}} is-muted{{end}}" href="/app?channel={{.ID}}&amp;pane=dms"{{if .Current}} aria-current="page"{{end}} aria-label="{{.AccessibleName}}">
+      <a class="side-link{{if .IsUnread}} is-unread{{end}}{{if .Muted}} is-muted{{end}}" href="/app?channel={{.ID}}&amp;pane=dms"{{if .Current}} aria-current="page"{{end}} aria-label="{{.AccessibleName}}" title="{{.Name}}">
         {{if eq .Kind "dm"}}<span class="side-avatar" data-avatar="{{avatarTone .Name}}" aria-hidden="true">{{if .AvatarURL}}<img src="{{.AvatarURL}}" alt="">{{else}}<span data-initial="{{.Initial}}"></span>{{end}}<span class="presence-dot {{.Presence}}"></span></span>{{else}}<span class="side-avatar" aria-hidden="true" data-initial="{{.OthersCount}}"></span>{{end}}
         <span class="dm-copy"><span class="side-text">{{.Name}}</span>{{if .Topic}}<small>{{.Topic}}</small>{{end}}</span>
         {{if not .RecentAt.IsZero}}<time class="dm-time" datetime="{{.RecentISO}}" data-local-time>{{.RecentISO}}</time>{{end}}

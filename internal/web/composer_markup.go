@@ -306,7 +306,7 @@ const composerStyle = `<style>
 .composer-dialog label{display:grid;gap:5px;font-weight:700}
 .composer-dialog input,.composer-dialog textarea{width:100%;box-sizing:border-box;border:1px solid var(--field-line);border-radius:7px;background:var(--panel);color:var(--text);padding:8px 10px;font:inherit}
 .composer-dialog textarea{font-family:ui-monospace,SFMono-Regular,Consolas,monospace}
-.composer-dialog-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
+.composer-dialog-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr));gap:10px}
 .composer-dialog-note{margin:0;color:var(--muted);font-size:13px}
 .composer-dialog-error{margin:0;color:var(--danger);font-weight:700}
 .composer-dialog-actions{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap}

@@ -2670,7 +2670,23 @@ test('[NAV-06 A11Y-01] the workspace renders in the chosen language and the pick
   await expectAccessible(page, '#pref-region');
   const language = preferences.getByRole('combobox', { name: '[Ļåñĝûåĝé]' });
   await expect(language.locator('option')).toHaveText(['English']);
-  await language.selectOption('en');
+  // Hold the save open. A reload before the response can render the previous locale.
+  let release;
+  const pending = new Promise(resolve => { release = resolve; });
+  const saving = page.waitForRequest(request => request.url().endsWith('/app/preferences') &&
+    new URLSearchParams(request.postData()).get('name') === 'language');
+  await page.route('**/app/preferences', async route => {
+    await pending;
+    await route.continue();
+  });
+  try {
+    await language.selectOption('en');
+    await saving;
+    await expect(language).toBeDisabled();
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en-XA');
+  } finally {
+    release();
+  }
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
   expect((await context.cookies()).find((cookie) => cookie.name === 'sameoldchat_locale')?.value).toBe('en');
   await page.keyboard.press(`${primary}+Comma`);
