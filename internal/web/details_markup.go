@@ -88,7 +88,7 @@ const conversationDetailsPartial = `{{define "conversation-details"}}<dialog cla
     </div>
   </section>{{end}}
   {{if .Details.HasSettings}}<section class="details-panel" role="tabpanel" id="details-settings" aria-labelledby="details-tab-settings"{{if ne .Details.InitialTab "settings"}} hidden{{end}}>
-    {{if .Details.CanEdit}}<div class="details-card"><div class="details-row"><div><h3>Channel name</h3><p>{{.Details.Name}}</p></div><button class="details-edit" type="button" data-dialog-open="details-edit-name" aria-label="Rename channel">Edit</button></div></div>{{end}}
+    {{if .Details.CanEdit}}<div class="details-card"><div class="details-row"><div><h3>Channel name</h3><p>{{.Details.Name}}</p></div><button class="details-edit" type="button" data-dialog-open="details-edit-name" aria-label="Edit channel name">Edit</button></div></div>{{end}}
     {{if .Details.CanConvert}}
     <details class="conversation-setting details-card">
       <summary>Change to a private channel</summary>

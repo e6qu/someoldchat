@@ -129,12 +129,15 @@ executes. Known gaps in that coverage:
   and every runtime version key must be an exact major.minor.patch value — but
   have no inventory entry, so the 24-hour quarantine does not apply to them and
   no publication timestamp or checksum is recorded for them.
-- `buf` has an inventory entry and an exact `BUF_VERSION` pin in the `Makefile`,
-  but the two are not compared: the Makefile-to-inventory comparison covers only
-  `PROTOC_GEN_GO_GRPC_VERSION` and `GOVULNCHECK_VERSION`. `terraform` is
-  compared through its `*.tf` `required_version`, not through the `Makefile`.
-- Indirect Go modules are covered only by `go.sum` checksums and
-  `go mod verify`: a bump is integrity-checked but not quarantine-checked.
+
+The Go release selected by `go.mod` in CI must match the admitted Go builder
+image, including any explicit toolchain selection.
+The verifier compares the Makefile pins for Buf, protoc-gen-go-grpc and
+govulncheck with their inventory entries. It checks the Go resolver's publication
+time for every direct and indirect requirement and compares direct module
+timestamps and checksums with the inventory. Missing timestamps, replacements
+and conflicting evidence fail admission. Advisory identifiers document fixes
+without changing the age requirement.
 
 `make dependency-check` MUST run `go list -mod=readonly` and `go mod verify`
 before its repository checks, and MUST run in local checks and pull-request

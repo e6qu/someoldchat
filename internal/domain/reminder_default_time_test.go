@@ -16,6 +16,8 @@ func TestReminderSetForADayLandsAtTheMemberDefaultTime(t *testing.T) {
 		want       time.Time
 	}{
 		{"stretch tomorrow", time.Date(2026, 7, 30, 7, 30, 0, 0, time.UTC)},
+		{"stretch next week", time.Date(2026, 8, 3, 7, 30, 0, 0, time.UTC)},
+		{"stretch next week at 3:30 PM", time.Date(2026, 8, 3, 15, 30, 0, 0, time.UTC)},
 		{"stretch on Friday", time.Date(2026, 7, 31, 7, 30, 0, 0, time.UTC)},
 		{"stretch on August 3", time.Date(2026, 8, 3, 7, 30, 0, 0, time.UTC)},
 		{"stretch every Thursday", time.Date(2026, 7, 30, 7, 30, 0, 0, time.UTC)},

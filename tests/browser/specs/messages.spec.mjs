@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { expectAccessible } from '../accessibility.mjs';
 
 // The message surface as Slack presents it: how a message reads, its hover
 // toolbar and More actions menu, in-place editing, the Delete and Forward
@@ -10,7 +11,7 @@ const API_TOKEN = 'xoxb-browser';
 const CHANNEL = 'Cdev';
 
 async function signIn(context) {
-  await context.addCookies([{ name: 'sameoldchat_session', value: SESSION, url: 'http://127.0.0.1:18080' }]);
+  await context.addCookies([{ name: 'sameoldchat_session', value: SESSION, url: test.info().project.use.baseURL }]);
 }
 
 test.beforeEach(async ({ request }) => {
@@ -98,6 +99,70 @@ test('[MSG-01 ACT-01] consecutive messages group under one name, with the time o
   await expect(head.locator('.message-head time')).toHaveText(/^\d{1,2}:\d{2}\s?(AM|PM)$/i);
   await expect(head.locator('.message-head time')).toHaveAttribute('title', /^\w+day, \w+ \d{1,2}(st|nd|rd|th) at \d{1,2}:\d{2}:\d{2}\s?(AM|PM)$/);
   await expect(page.locator('.day-separator .day-pill').last()).toHaveText('Today');
+  await expect(page.locator('.day-separator').last()).toHaveAccessibleName('Today');
+  await expect(head).toHaveAccessibleName(new RegExp(' at ' + await head.locator('.message-head time').innerText() + '$'));
+});
+
+test('[MSG-01 NAV-05 A11Y-01] date markers jump through history and return focus on cancel', async ({ page, context, request }) => {
+  await signIn(context);
+  await post(request, { text: 'jump target ' + Date.now() });
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto('/app?channel=Cdev');
+  const marker = page.getByRole('button', { name: 'Today, jump to date' });
+  await marker.press('Enter');
+  const dialog = page.getByRole('dialog', { name: 'Jump to date' });
+  const calendar = dialog.getByLabel('Choose a date');
+  await expect(calendar).toBeFocused();
+  await expect(calendar).toHaveValue(await calendar.getAttribute('max'));
+  await expectAccessible(page, '#jump-dialog');
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  await expect(marker).toBeFocused();
+  await marker.click();
+  await dialog.getByRole('button', { name: 'Today' }).click();
+  await expect(page).toHaveURL(/before=.*#message-/);
+  await expect(page.locator('#timeline .message.is-arrival')).toBeFocused();
+  await expect(page.getByRole('link', { name: 'Jump to the latest messages' })).toBeVisible();
+});
+
+test('[MSG-01 A11Y-02] local midnight splits message groups and keeps the unread divider with its message', async ({ page, context, request }) => {
+  await signIn(context);
+  const text = 'midnight ' + Date.now();
+  await post(request, { text: text + ' one' });
+  await post(request, { text: text + ' two' });
+  await page.goto('/app');
+
+  // Replay a server fragment from a different zone, before the browser's
+  // timezone cookie reaches the server. Keep live updates off this copy.
+  const states = await page.locator('#timeline').evaluate((timeline) => {
+    const region = timeline.cloneNode(false);
+    const [first, second] = [...timeline.querySelectorAll(':scope > .message')].slice(-2).map(row => row.cloneNode(true));
+    const now = new Date();
+    const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime() / 1000;
+    first.dataset.ts = midnight - 60;
+    second.dataset.ts = midnight + 60;
+    region.append(first, second);
+    function render() {
+      window.sameoldchatLocalTimes(region);
+      return [...region.children].map(node => node.classList.contains('day-separator')
+        ? [node.textContent, node.getAttribute('aria-label')] : node.className);
+    }
+    const split = render();
+    const unread = document.createElement('div');
+    unread.className = 'unread-divider';
+    second.before(unread);
+    region.id = 'thread-messages';
+    const thread = render();
+    first.dataset.ts = midnight + 30;
+    const merged = render();
+    unread.remove();
+    return { split, thread, merged, grouped: render() };
+  });
+  const today = ['Today', 'Today'];
+  const yesterday = ['Yesterday', 'Yesterday'];
+  expect(states.split).toEqual([yesterday, 'message', today, 'message']);
+  expect(states.thread).toEqual([yesterday, 'message', today, 'unread-divider', 'message']);
+  expect(states.merged).toEqual([today, 'message', 'unread-divider', 'message']);
+  expect(states.grouped).toEqual([today, 'message', 'message is-continuation']);
 });
 
 test('[ACT-01 A11Y-01] the toolbar and More actions menu follow Slack, by pointer, right-click and keyboard', async ({ page, context, request }) => {
@@ -120,7 +185,7 @@ test('[ACT-01 A11Y-01] the toolbar and More actions menu follow Slack, by pointe
   await expect(menu).toBeVisible();
   await expect(menu.getByRole('menuitem').first()).toBeFocused();
   await expect(menu.getByRole('menuitem')).toHaveText([
-    /Mark unread\s*U/, 'Add to saved', /Remind me about this/, 'Copy link', /Pin to channel\s*P/, /Edit message\s*E/, /Delete message…\s*delete/,
+    /Mark unread\s*U/, 'Add to saved', /Remind me about this/, 'Copy text', 'Copy link', /Pin to channel\s*P/, /Edit message\s*E/, /Delete message…\s*delete/,
   ]);
   await page.keyboard.press('ArrowDown');
   await expect(menu.getByRole('menuitem', { name: 'Add to saved' })).toBeFocused();
@@ -149,6 +214,53 @@ test('[ACT-01 A11Y-01] the toolbar and More actions menu follow Slack, by pointe
   expect(Math.abs(placed.x - (box.x + 10))).toBeLessThan(2);
   await page.mouse.click(5, 5);
   await expect(menu).toBeHidden();
+});
+
+test('[ACT-01 ACT-03] Copy text keeps visible formatting and a blocked clipboard leaves a selectable link', async ({ page, context, request }) => {
+  await signIn(context);
+  const text = `copy ${Date.now()}`;
+  await post(request, { text: `${text} *bold*\n<https://example.org|example>` });
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'clipboard', { value: {
+      async writeText(value) {
+        if (window.copied) throw new Error('Permission denied');
+        window.copied = value;
+      },
+    } });
+  });
+  await page.goto('/app');
+  const message = messageWith(page, text);
+  await message.focus();
+  await page.keyboard.press('Shift+F10');
+  await message.getByRole('menuitem', { name: 'Copy text' }).click();
+  await expect(page.locator('#message-toast')).toHaveText('Text copied to clipboard');
+  expect(await page.evaluate(() => window.copied)).toBe(`${text} bold\nexample`);
+  await expect(message).toBeFocused();
+  await page.keyboard.press('Shift+F10');
+  await message.getByRole('menuitem', { name: 'Copy link' }).click();
+  const field = page.getByRole('textbox', { name: 'Text to copy' });
+  await expect(field).toBeFocused();
+  const permalink = await message.locator('.message-head a.time').evaluate((link) => link.href);
+  expect(await field.evaluate((area) => area.value.slice(area.selectionStart, area.selectionEnd))).toBe(permalink);
+  await page.keyboard.press('Escape');
+  await expect(message).toBeFocused();
+});
+
+test('[MSG-02] Alt-click marks unread from the chosen message and the shortcut jumps back', async ({ page, context, request }) => {
+  await signIn(context);
+  const text = `mark from here ${Date.now()}`;
+  const posted = await post(request, { text });
+  await page.goto('/app');
+  const message = messageWith(page, text);
+  const marked = page.waitForResponse((response) => response.url().includes('/app/read/unread?'));
+  await message.locator('.message-text').click({ modifiers: ['Alt'] });
+  const result = await marked;
+  expect(result.status()).toBe(204);
+  expect(new URL(result.url()).searchParams.get('ts')).toBe(posted.ts);
+  await expect(page.locator('#timeline .unread-divider + .message')).toContainText(text);
+  await page.locator('#timeline').focus();
+  await page.keyboard.press(await page.evaluate(() => /Mac/.test(navigator.platform)) ? 'Meta+j' : 'Control+j');
+  await expect(message).toBeFocused();
 });
 
 test('[ACT-01 RESPONSIVE-01] the More actions menu stays on screen at phone width', async ({ page, context, request }) => {
@@ -276,6 +388,14 @@ test('[ACT-02] the emoji picker browses categories, previews, and reacts; pills 
   await page.keyboard.press('Enter');
   const pill = message.locator('.reactions .chip[aria-pressed="true"]');
   await expect(pill).toHaveAttribute('title', 'You reacted with :thumbsup:');
+  await page.mouse.move(0, 0);
+  await page.locator('#workspace-search').focus();
+  const add = message.locator('.reactions').getByRole('button', { name: 'Add reaction' });
+  await expect(add).toBeVisible();
+  await add.press('Enter');
+  await expect(picker).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(add).toBeFocused();
   // The toolbar now offers it as a one-click reaction.
   await page.reload();
   await messageWith(page, text).hover();
@@ -303,8 +423,17 @@ test('[THREAD-01 THREAD-02] the thread pane names its channel, counts replies, a
   await expect(pane.locator('.thread-replies-divider')).toHaveText('2 replies');
   await expect(pane.locator('.message', { hasText: 'broadcast reply' }).locator('.broadcast-label')).toHaveText('Also sent to #general');
   await expect(pane.locator('.unread-divider')).toHaveCount(0);
-  await pane.getByRole('link', { name: 'Close thread' }).click();
+  const firstReply = pane.locator('.message').filter({ hasText: 'first reply' });
+  await firstReply.hover();
+  await firstReply.locator('summary[aria-label="More actions"]').click();
+  await firstReply.getByRole('menuitem', { name: 'Send reply to this channel' }).click();
+  await expect(firstReply.locator('.broadcast-label')).toHaveText('Also sent to #general');
+  await expect(messageWith(page, 'first reply')).toHaveCount(1);
+  await expect(pane.locator('.thread-replies-divider')).toHaveText('2 replies');
+  await pane.locator('.message').last().focus();
+  await page.keyboard.press('Escape');
   await expect(page).not.toHaveURL(/thread=/);
+  await expect(messageWith(page, rootText)).toBeFocused();
 });
 
 test('[THREAD-01 COMP-02] a thread opens in place with its own reply composer, the shared emoji picker, and Up to edit', async ({ page, context, request }) => {

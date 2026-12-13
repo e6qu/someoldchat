@@ -51,3 +51,14 @@ func DecodeReminderWeekdays(encoded string) []time.Weekday {
 	}
 	return NormalizeReminderWeekdays(days)
 }
+
+// ValidReminderWeekdays rejects invalid days before normalization or wire
+// encoding can turn a malformed schedule into a different recurrence.
+func ValidReminderWeekdays(days []time.Weekday) bool {
+	for _, day := range days {
+		if day < time.Sunday || day > time.Saturday {
+			return false
+		}
+	}
+	return true
+}

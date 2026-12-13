@@ -62,15 +62,15 @@ The figures below come from `make compatibility-report` and
 
 | Measure | Value |
 |---|---|
-| Current Slack Web API methods implemented | 340 of 359 |
-| …with method-level evidence | 340 of 359 |
-| …`behavior-compatible` or better | 270 of 359 |
-| …`conforms-to-published-source` | 0 of 359 |
-| Recorded known deviations | 141 |
+| Current Slack Web API methods implemented | 340 of 384 |
+| …with method-level evidence | 340 of 384 |
+| …`behavior-compatible` or better | 270 of 384 |
+| …`conforms-to-published-source` | 0 of 384 |
+| Recorded known deviations | 143 |
 | Retained legacy methods implemented | 10 of 10 |
 | User journeys in the normative catalog | 108 |
 | …cited by a browser scenario | 102 of 108 |
-| …cited by a current official Slack source assertion | 53 of 108 |
+| …cited by a current official Slack source assertion | 59 of 108 |
 
 Delivered and gated in CI: the pinned contract catalog and compatibility
 ledger (Phase 0); portable persistence on memory, SQLite, PostgreSQL, and
@@ -95,9 +95,10 @@ the `make journey-check` report.
 
 ### Newly published upstream contracts
 
-The current official reference adds 19 methods and `message.session` beyond the
-previous catalog. Their unsupported status and required qualification are
-recorded in [the product gap audit](specs/product-gap-audit.md#web-api-and-app-platform-gaps).
+The current catalog has 44 methods without handlers. The latest refresh
+added 23 of those methods and the `managed_app_deleted` event. Both that
+event and `message.session` need qualification. See the
+[product gap audit](specs/product-gap-audit.md#web-api-and-app-platform-gaps).
 Existing method claims remain protected by the passing contract ratchet.
 
 
@@ -119,20 +120,18 @@ Exit criteria for every supported profile:
 
 ### Phase 5: Compatibility evidence
 
-The surface is implemented; what remains is evidence and the recorded
-deviations.
+The remaining work includes unsupported methods, evidence and recorded deviations.
 
-- Work down the 92 known deviations in the ledger, and keep each claim at the
+- Work down the 143 known deviations in the ledger, and keep each claim at the
   level its evidence supports; the contract ratchet permits an audited
   downgrade when a claim is found to be overstated.
 - Close the journey gaps `make journey-check` prints: six journeys without a
-  browser scenario and 55 without a current official-source assertion.
+  browser scenario and 49 without a current official-source assertion.
 - Add visual baselines and manual assistive-technology evidence to the
   browser qualification.
-- Cite the reference-page rate-limit tier of the 42 ledger methods the pinned
-  Java SDK's tier table predates (`uncitedTierMethods` in
-  `internal/api/slack/ratelimit_tiers.go`); until then they hold Tier 4's
-  floor (see the `rate-limit-tiers` decision in the ledger).
+- Qualify special rate limits for `admin.analytics.messages.metadata` and
+  `oauth.v2.user.access` when numerical limits are available. Model separate
+  workspace and user budgets for `assistant.search.context`.
 - Phase 5 exits only when each method names its current official sources,
   executable evidence, and known deviations; an aggregate green suite supports
   that record but does not replace it. A method reaches
@@ -297,9 +296,9 @@ and Java official SDKs.
 ## Runtime security maintenance
 
 The November 2026 container scan identified vulnerable Go, JOSE, and network
-implementations in the deployed image. The existing image-maintenance branch
-selects Go 1.27.4, JOSE 4.1.9, x/net 0.63.0, and x/crypto 0.59.0, and moves the
-server, worker, and WebSocket edge to supported Debian 13 Distroless images.
+implementations in the deployed image. The server, worker and WebSocket edge
+use Go 1.27.5, JOSE 4.1.9, x/net 0.65.0 and x/crypto 0.61.0, with Debian 13
+Distroless runtime images.
 The admission inventory records real GCR registry upload timestamps for the
 24-hour quarantine instead of using reproducible zero config timestamps.
 Publication and deployment require the complete compatibility, persistence,

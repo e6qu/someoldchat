@@ -6,7 +6,7 @@
 
 **Target behavior:** The shell exposes stable workspace, navigation, sidebar,
 conversation, and secondary-detail regions. The active destination is both
-visually and programmatically current. Home, DMs, Activity, To-dos, More,
+visually and programmatically current. Home, DMs, Activity, Files, To-dos, More,
 Apps, Saved, channels, and direct messages appear according to Slack availability and
 workspace policy. Collapsed sections retain their state without making the
 active item unreachable.
@@ -18,7 +18,7 @@ conversation.
 
 Every destination is drawn inside one frame, as Slack's client is: a top bar
 with history controls, search and Help; a left rail with the workspace menu,
-Home, DMs, Activity, To-dos and More (Files, Canvases, Lists, Workflows, People,
+Home, DMs, Activity, Files, To-dos and More (Canvases, Lists, Workflows, People,
 Apps), a Create button (Message, Channel, Canvas, List, Huddle, Workflow) and
 the member's avatar menu; and the destination beside it. Leaving the
 conversation for a secondary destination keeps the conversation in the rail's
@@ -26,6 +26,14 @@ Home link, so returning never drops it. The workspace menu carries Tools &
 settings (workspace settings for an administrator, developer apps) and sign
 out; the avatar menu carries status, away, pausing notifications, profile,
 Preferences and sign out.
+
+The history controls go back, go forward and open recent conversations.
+The desktop sidebar toggle remembers its setting. Narrow screens use a
+temporary drawer instead. Files moves into More when space is limited or the
+member hides it. Channel headers provide direct access to starring, notification
+settings and conversation search. These remain in More actions on small screens.
+A single search field keeps the selected result type and conversation scope
+when refining a query.
 
 ## NAV-02 — Use Slack's global keyboard navigation
 
@@ -187,8 +195,9 @@ rail stays the tab's accessible name.
 
 ## NAV-07 — Review the threads you follow
 
-Slack's Threads view lists the threads a member follows, most recently replied
-first, with the containing conversation, the root message, the reply count and
+Slack's Threads view shows unread threads first, with the most recent reply
+first within each group. A reply alone cannot restore a follow that the root
+author turned off. Each card shows the conversation, root, reply count and
 how many replies the member has not read. A thread whose root has been deleted
 MUST leave the view rather than appear as a row that opens onto nothing.
 

@@ -528,3 +528,17 @@ func TestInMonthsPhraseClampsToTheTargetMonth(t *testing.T) {
 		})
 	}
 }
+
+func TestReminderReturnsToAnchorAfterMissingLocalHour(t *testing.T) {
+	zone, err := time.LoadLocation("America/New_York")
+	if err != nil {
+		t.Fatal(err)
+	}
+	anchor := time.Date(2026, 3, 7, 2, 30, 17, 0, zone)
+	after := time.Date(2026, 3, 8, 12, 0, 0, 0, zone)
+	got, err := nextRecurrence(domain.ReminderDaily, nil, zone.String(), anchor, anchor, after)
+	want := time.Date(2026, 3, 9, 2, 30, 17, 0, zone)
+	if err != nil || !got.Equal(want) {
+		t.Fatalf("next = %s, %v; want %s", got.In(zone), err, want)
+	}
+}

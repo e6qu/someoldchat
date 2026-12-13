@@ -14196,7 +14196,7 @@ func (s *Store) RemoveConversationMember(ctx context.Context, conversation domai
 	return tx.Commit()
 }
 
-// ListFollowedThreads answers the Threads view in three reads rather than one
+// ListFollowedThreads batches the reads by conversation instead of using a
 // join, because the two sides cannot be joined: a root is identified by a
 // MessageTimestamp string and a message row is keyed by created_at as
 // StoredTime, which are different encodings of the same instant. Converting in
@@ -14206,10 +14206,6 @@ func (s *Store) ListFollowedThreads(ctx context.Context, workspace domain.Worksp
 	if err := store.CheckAscendingPage(request); err != nil {
 		return domain.FollowedThreadPage{}, err
 	}
-	limit := request.Limit
-	if limit <= 0 || limit > 200 {
-		limit = 50
-	}
 	rows, err := s.db.QueryContext(ctx, `SELECT conversation_id, root_timestamp FROM thread_follows WHERE workspace_id = ? AND user_id = ?`, workspace, user)
 	if err != nil {
 		return domain.FollowedThreadPage{}, err
@@ -14218,7 +14214,7 @@ func (s *Store) ListFollowedThreads(ctx context.Context, workspace domain.Worksp
 		conversation domain.ConversationID
 		root         domain.MessageTimestamp
 	}
-	follows := make([]follow, 0, limit)
+	follows := make([]follow, 0, min(request.Limit, 200))
 	for rows.Next() {
 		var value follow
 		if err := rows.Scan(&value.conversation, &value.root); err != nil {
@@ -14233,7 +14229,7 @@ func (s *Store) ListFollowedThreads(ctx context.Context, workspace domain.Worksp
 	}
 	rows.Close()
 	if len(follows) == 0 {
-		return domain.FollowedThreadPage{}, nil
+		return store.FollowedThreadsPage(nil, request)
 	}
 
 	byConversation := map[domain.ConversationID][]domain.MessageTimestamp{}
@@ -14277,18 +14273,7 @@ func (s *Store) ListFollowedThreads(ctx context.Context, workspace domain.Worksp
 			})
 		}
 	}
-	sort.Slice(threads, func(left, right int) bool {
-		if !threads[left].LastReplyAt.Equal(threads[right].LastReplyAt) {
-			return threads[left].LastReplyAt.After(threads[right].LastReplyAt)
-		}
-		return threads[left].Root > threads[right].Root
-	})
-	page := domain.FollowedThreadPage{Threads: threads}
-	if len(page.Threads) > limit {
-		page.Threads = page.Threads[:limit]
-		page.HasMore = true
-	}
-	return page, nil
+	return store.FollowedThreadsPage(threads, request)
 }
 
 func (s *Store) followedThreadContext(ctx context.Context, workspace domain.WorkspaceID, user domain.UserID, conversation domain.ConversationID) (string, domain.StoredTime, error) {
@@ -16487,22 +16472,6 @@ func insertMessageActivity(ctx context.Context, tx txRunner, message domain.Mess
 					add(user, domain.ActivityKeyword)
 				}
 			}
-		}
-	}
-	if message.ThreadTimestamp != "" {
-		rootAt, err := domain.ParseMessageTimestamp(message.ThreadTimestamp)
-		if err != nil {
-			return err
-		}
-		var author domain.UserID
-		err = tx.QueryRowContext(ctx, `SELECT m.author_id FROM messages m JOIN conversation_members cm ON cm.conversation_id = m.conversation AND cm.user_id = m.author_id WHERE m.conversation = ? AND m.created_at = ?`, message.Conversation, domain.NewStoredTime(rootAt)).Scan(&author)
-		if err == nil {
-			add(author, domain.ActivityThread)
-			if err := follow(author); err != nil {
-				return err
-			}
-		} else if !errors.Is(err, sql.ErrNoRows) {
-			return err
 		}
 	}
 	for user, set := range recipients {

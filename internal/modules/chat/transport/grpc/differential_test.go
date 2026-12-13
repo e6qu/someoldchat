@@ -1977,6 +1977,10 @@ func parityCases() []parityCase {
 			name: "a reminder is read, completed, and deleted identically",
 			operate: func(ctx context.Context, chat chatCaller) (any, error) {
 				due := time.Unix(1_900_000_000, 0).UTC()
+				_, invalid := chat.AddReminder(ctx, "T1", "U1", "U1", "invalid", domain.ReminderSchedule{Due: due, Recurrence: domain.ReminderWeekly, Weekdays: []time.Weekday{7}})
+				if !errors.Is(invalid, domain.ErrInvalidReminder) {
+					return nil, fmt.Errorf("invalid weekday: %v", invalid)
+				}
 				created, err := chat.AddReminder(ctx, "T1", "U1", "U1", "water the plants", domain.ReminderSchedule{Due: due})
 				if err != nil {
 					return nil, err
@@ -3733,9 +3737,14 @@ func parityCases() []parityCase {
 				if err != nil {
 					return nil, err
 				}
-				kinds := make([]any, 0, len(mixed.Files))
-				for _, file := range mixed.Files {
-					kinds = append(kinds, file.Name, file.IsExternal(), file.External, fmt.Sprint(file.SharedChannels))
+				// IDs break timestamp ties and are generated independently by
+				// each composition. Check order locally, then compare by name.
+				kinds := make(map[string][]any, len(mixed.Files))
+				for i, file := range mixed.Files {
+					if i > 0 && !storepkg.NewerFileFirst(file, mixed.Files[i-1]) {
+						return nil, fmt.Errorf("file search is not in ascending timestamp and ID order")
+					}
+					kinds[file.Name] = []any{file.IsExternal(), file.External, fmt.Sprint(file.SharedChannels)}
 				}
 				return []any{len(messages.Messages), messages.Total, len(files.Files), files.Total, files.Files[0].Name, mixed.Total, kinds}, nil
 			},

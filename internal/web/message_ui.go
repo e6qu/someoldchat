@@ -38,28 +38,43 @@ const messageIcons = `{{define "icon-emoji"}}<svg class="action-icon" viewBox="0
 
 // messagesPartial is the message list: the timeline, the thread pane, and
 // every fragment the live refresh swaps in.
-const messagesPartial = messageIcons + `{{define "thread-summary"}}<a class="thread-summary" href="{{.ReplyURL}}" data-thread-link aria-label="{{.ReplySummary}}{{if .LastReplyRelative}}, last reply {{.LastReplyRelative}}{{end}}. View thread">
-      <span class="thread-avatars" aria-hidden="true">{{range .ThreadRepliers}}<span class="avatar avatar-tiny" title="{{.Name}}">{{.Initial}}</span>{{end}}</span>
+const messagesPartial = messageIcons + `{{define "thread-summary"}}<a class="thread-summary" href="{{.ReplyURL}}" data-thread-link aria-description="{{.ReplySummary}}">
+      <span class="thread-avatars" aria-hidden="true">{{range .ThreadRepliers}}<span class="avatar avatar-tiny" title="{{.Name}}" data-avatar="{{avatarTone .Name}}"{{if not .AvatarURL}} data-initial="{{.Initial}}"{{end}}>{{if .AvatarURL}}<img src="{{.AvatarURL}}" alt="">{{end}}</span>{{end}}</span>
       <span class="thread-count">{{.ReplyCountLabel}}</span>
       {{if .LastReplyRelative}}<span class="thread-last-reply">Last reply <time datetime="{{.LastReplyMachine}}" data-format="relative">{{.LastReplyRelative}}</time></span>{{end}}
-      <span class="thread-view" aria-hidden="true">View thread</span>
+      <span class="thread-view">View thread</span>
     </a>{{end}}
 {{define "messages"}}
+{{if .ChannelStart}}<div class="channel-start">
+  <svg aria-hidden="true" viewBox="0 0 80 96" width="80" height="96">
+    <path d="m3 82 48-27 21 9-51 28z" fill="#321438" opacity=".18"/>
+    <path d="M10 80V43l43-25 14 8v36L24 88z" fill="#c57815"/>
+    <path d="M14 49V28L61 1v28L14 56z" fill="#48194c"/>
+    <path d="M18 52V33L65 6v32L18 60z" fill="#85448e"/>
+    <path d="M23 58V38l45-26v38z" fill="#f3e8f6"/>
+    <path d="m31 39 27-16m-27 23 19-11" stroke="#a886b0" stroke-width="3"/>
+    <path d="M24 88V52l18-11 5-9 24-14v43z" fill="#ffb632"/>
+    <ellipse cx="48" cy="56" rx="12" ry="15" transform="rotate(28 48 56)" fill="#fff1cd"/>
+    <path d="m46 50-2 16m8-20-2 16m-9-5 14-8m-14 15 14-8" stroke="#945320" stroke-width="2" stroke-linecap="round"/>
+  </svg>
+  <div><h2>Welcome to #{{.ChannelName}}!</h2>
+  <p>{{if .ChannelDescription}}{{.ChannelDescription}}{{else}}This is the beginning of the #{{.ChannelName}} channel.{{end}}</p></div>
+</div>{{end}}
 {{range $message := .Messages}}
 {{if $message.DaySeparator}}<div class="day-separator" role="separator" aria-label="{{$message.DaySeparator}}"><time class="day-pill" datetime="{{$message.DaySeparatorMachine}}" data-format="day">{{$message.DaySeparator}}</time></div>{{end}}
 {{if $message.FirstUnread}}<div class="unread-divider" role="separator" aria-label="New messages"><span>New</span></div>{{end}}
-{{if $message.System}}<article class="message system-message{{if $message.Continuation}} is-continuation{{end}}" id="{{$message.Anchor}}" data-message-id="{{$message.ID}}" data-ts="{{$message.Timestamp}}" data-subtype="{{$message.Subtype}}" tabindex="-1" aria-label="{{if $message.SystemSentence}}{{$message.AuthorName}} {{$message.SystemSentence}}{{else}}{{$message.Preview}}{{end}}">
-  <div class="message-gutter"><span class="avatar avatar-small" aria-hidden="true">{{$message.AuthorInitial}}</span></div>
+{{if $message.System}}<article class="message system-message" id="{{$message.Anchor}}" data-message-id="{{$message.ID}}" data-ts="{{$message.Timestamp}}" data-subtype="{{$message.Subtype}}" tabindex="-1" aria-label="{{if $message.SystemSentence}}{{$message.AuthorName}} {{$message.SystemSentence}}{{else}}{{$message.Preview}}{{end}}">
+  <div class="message-gutter"><span class="avatar avatar-small" data-avatar="{{avatarTone $message.AuthorName}}" aria-hidden="true">{{if $message.AvatarURL}}<img src="{{$message.AvatarURL}}" alt="">{{else}}{{$message.AuthorInitial}}{{end}}</span></div>
   <div class="message-body"><p class="system-text">{{if $message.SystemSentence}}<span class="author">{{$message.AuthorName}}</span> {{$message.SystemSentence}}{{else}}{{$message.DisplayText}}{{end}} <time class="time" datetime="{{$message.MachineTime}}" title="{{$message.FullTime}}" data-format="time">{{$message.ClockTime}}</time></p>
   {{if eq $message.Subtype "huddle_thread"}}{{if $message.ReplyCount}}{{template "thread-summary" $message}}{{else if not $message.InThread}}<a class="thread-summary huddle-thread-link" href="{{$message.ReplyURL}}" data-thread-link>Open the huddle thread</a>{{end}}{{end}}</div>
 </article>
 {{else}}
-<article class="message{{if $message.HiddenAuthor}} is-hidden-author{{end}}{{if $message.Continuation}} is-continuation{{end}}{{if $message.MentionsMe}} mentions-me{{end}}{{if $message.Pinned}} is-pinned{{end}}{{if $message.Editing}} is-editing{{end}}" id="{{$message.Anchor}}" data-message-id="{{$message.ID}}" data-ts="{{$message.Timestamp}}"{{if $message.ThreadRoot}} data-thread-root{{end}} tabindex="-1" aria-label="{{if $message.HiddenAuthor}}Message from a person you have hidden{{else}}{{if $message.Ephemeral}}Private message only visible to you{{else}}Message{{end}} from {{$message.AuthorName}}{{end}} at {{$message.ClockTime}}" aria-keyshortcuts="ArrowUp ArrowDown Home End{{if not $message.InThread}} ArrowRight T{{end}}{{if not $message.Ephemeral}} A M F{{end}}{{if $message.MarkUnreadURL}} U{{end}}{{if $message.CanEdit}} E{{end}}{{if $.CanPin}} P{{end}}{{if $.CanReact}} R{{end}}{{if $message.CanDelete}} Delete{{end}}">
+<article class="message{{if $message.HiddenAuthor}} is-hidden-author{{end}}{{if and $message.Groupable (not $message.DaySeparator)}} is-continuation{{end}}{{if $message.MentionsMe}} mentions-me{{end}}{{if $message.Pinned}} is-pinned{{end}}{{if $message.Editing}} is-editing{{end}}" id="{{$message.Anchor}}" data-message-id="{{$message.ID}}" data-ts="{{$message.Timestamp}}"{{if $message.ThreadRoot}} data-thread-root{{end}} tabindex="-1" aria-label="{{if $message.HiddenAuthor}}Message from a person you have hidden{{else}}{{if $message.Ephemeral}}Private message only visible to you{{else}}Message{{end}} from {{$message.AuthorName}}{{end}} at {{$message.ClockTime}}" aria-keyshortcuts="ArrowUp ArrowDown Home End{{if not $message.InThread}} ArrowRight T{{end}}{{if not $message.Ephemeral}} A M F{{end}}{{if $message.MarkUnreadURL}} U{{end}}{{if $message.CanEdit}} E{{end}}{{if $.CanPin}} P{{end}}{{if $.CanReact}} R{{end}}{{if $message.CanDelete}} Delete{{end}}">
   {{if $message.Pinned}}<p class="message-context pinned-label">{{template "icon-pin"}}<span>Pinned{{if $message.PinnedBy}} by {{$message.PinnedBy}}{{end}}</span></p>{{end}}
   {{if $message.BroadcastThreadURL}}<p class="message-context broadcast-context">replied to a thread: <a href="{{$message.BroadcastThreadURL}}" data-thread-link>{{if $message.BroadcastRootPreview}}{{$message.BroadcastRootPreview}}{{else}}View thread{{end}}</a></p>{{end}}
   <div class="message-gutter">
-    <div class="avatar{{if $message.AvatarEmoji}} avatar-emoji{{end}}" aria-hidden="true"{{if $message.ProfileID}} data-profile-user="{{$message.ProfileID}}"{{end}}>{{if $message.AvatarURL}}<img src="{{$message.AvatarURL}}" alt="">{{else if $message.AvatarEmoji}}{{$message.AvatarEmoji}}{{else}}{{$message.AuthorInitial}}{{end}}</div>
-    {{if $message.Continuation}}<span class="gutter-time" aria-hidden="true"><time datetime="{{$message.MachineTime}}" title="{{$message.FullTime}}" data-format="clock">{{$message.ClockTime}}</time></span>{{end}}
+    <div class="avatar{{if $message.AvatarEmoji}} avatar-emoji{{end}}" aria-hidden="true"{{if not $message.AvatarEmoji}} data-avatar="{{avatarTone $message.AuthorName}}"{{end}}{{if $message.ProfileID}} data-profile-user="{{$message.ProfileID}}"{{end}}>{{if $message.AvatarURL}}<img src="{{$message.AvatarURL}}" alt="">{{else if $message.AvatarEmoji}}{{$message.AvatarEmoji}}{{else}}{{$message.AuthorInitial}}{{end}}</div>
+    {{if $message.Groupable}}<span class="gutter-time" aria-hidden="true"><time datetime="{{$message.MachineTime}}" title="{{$message.FullTime}}" data-format="clock">{{$message.ClockTime}}</time></span>{{end}}
   </div>
   <div class="message-body">
     {{if $message.HiddenAuthor}}<details class="hidden-author-reveal"><summary>Message from a person you have hidden. <span class="hidden-author-show">Show message</span></summary></details>{{end}}
@@ -142,8 +157,8 @@ const messagesPartial = messageIcons + `{{define "thread-summary"}}<a class="thr
     </form>{{end}}
     {{if $.CanReact}}<form id="reaction-form-{{$message.ID}}" class="reaction-picker-form" method="post" action="{{$message.ReactionURL}}" hx-post="{{$message.ReactionURL}}"><input type="hidden" name="_csrf" value="{{$.CSRFToken}}"></form>{{end}}
     {{if $message.Reactions}}<div class="reactions" role="group" aria-label="Reactions">
-      {{range $reaction := $message.Reactions}}{{if $.CanReact}}<form class="reaction-pill" method="post" action="{{if $reaction.Mine}}{{$message.UnreactURL}}{{else}}{{$message.ReactionURL}}{{end}}" hx-post="{{if $reaction.Mine}}{{$message.UnreactURL}}{{else}}{{$message.ReactionURL}}{{end}}"><input type="hidden" name="_csrf" value="{{$.CSRFToken}}"><input type="hidden" name="name" value="{{$reaction.Name}}"><button class="chip" type="submit" aria-pressed="{{if $reaction.Mine}}true{{else}}false{{end}}"{{if $reaction.Tooltip}} title="{{$reaction.Tooltip}}"{{end}} aria-label="{{if $reaction.Tooltip}}{{$reaction.Tooltip}}{{else}}{{$reaction.Count}} reacted with :{{$reaction.Name}}:{{end}}. {{if $reaction.Mine}}Remove your reaction{{else}}Add this reaction{{end}}"><span class="reaction-emoji">{{$reaction.Display}}</span><span class="chip-count">{{$reaction.Count}}</span></button></form>
-      {{else}}<span class="chip" role="img"{{if $reaction.Tooltip}} title="{{$reaction.Tooltip}}"{{end}} aria-label="{{if $reaction.Tooltip}}{{$reaction.Tooltip}}{{else}}{{$reaction.Count}} reacted with :{{$reaction.Name}}:{{end}}"><span class="reaction-emoji">{{$reaction.Display}}</span><span class="chip-count">{{$reaction.Count}}</span></span>{{end}}{{end}}
+      {{range $reaction := $message.Reactions}}{{if $.CanReact}}<form class="reaction-pill" method="post" action="{{if $reaction.Mine}}{{$message.UnreactURL}}{{else}}{{$message.ReactionURL}}{{end}}" hx-post="{{if $reaction.Mine}}{{$message.UnreactURL}}{{else}}{{$message.ReactionURL}}{{end}}"><input type="hidden" name="_csrf" value="{{$.CSRFToken}}"><input type="hidden" name="name" value="{{$reaction.Name}}"><button class="chip" type="submit" aria-pressed="{{if $reaction.Mine}}true{{else}}false{{end}}"{{if $reaction.Tooltip}} title="{{$reaction.Tooltip}}"{{end}} aria-label="{{$reaction.Count}} · {{if $reaction.Tooltip}}{{$reaction.Tooltip}}{{else}}:{{$reaction.Name}}:{{end}}. {{if $reaction.Mine}}Remove your reaction{{else}}Add this reaction{{end}}"><span class="reaction-emoji">{{$reaction.Display}}</span><span class="chip-count">{{$reaction.Count}}</span></button></form>
+      {{else}}<span class="chip" role="img"{{if $reaction.Tooltip}} title="{{$reaction.Tooltip}}"{{end}} aria-label="{{$reaction.Count}} · {{if $reaction.Tooltip}}{{$reaction.Tooltip}}{{else}}:{{$reaction.Name}}:{{end}}"><span class="reaction-emoji">{{$reaction.Display}}</span><span class="chip-count">{{$reaction.Count}}</span></span>{{end}}{{end}}
       {{if $.CanReact}}<button class="chip add-reaction-chip" type="button" data-open-emoji-picker data-emoji-target="reaction" data-reaction-form="reaction-form-{{$message.ID}}" aria-haspopup="dialog" aria-label="Add reaction" title="Add reaction">{{template "icon-emoji"}}</button>{{end}}
     </div>{{end}}
     {{if $message.ReplyCount}}{{template "thread-summary" $message}}{{end}}
@@ -161,6 +176,7 @@ const messagesPartial = messageIcons + `{{define "thread-summary"}}<a class="thr
     <div class="message-menu" role="menu" aria-label="More actions">
       {{if $message.FollowURL}}<form method="post" action="{{$message.FollowURL}}" hx-post="{{$message.FollowURL}}"><input type="hidden" name="_csrf" value="{{$.CSRFToken}}"><input type="hidden" name="followed" value="{{if $message.Following}}false{{else}}true{{end}}"><button type="submit" role="menuitem"><span>{{if $message.Following}}Turn off notifications for replies{{else}}Get notified about new replies{{end}}</span></button></form>
       <div class="menu-separator" role="separator"></div>{{end}}
+      {{if $message.BroadcastURL}}<form method="post" action="{{$message.BroadcastURL}}" hx-post="{{$message.BroadcastURL}}"><input type="hidden" name="_csrf" value="{{$.CSRFToken}}"><button type="submit" role="menuitem">Send reply to this channel</button></form>{{end}}
       {{if $message.MarkUnreadURL}}<form method="post" action="{{$message.MarkUnreadURL}}" hx-post="{{$message.MarkUnreadURL}}"><input type="hidden" name="_csrf" value="{{$.CSRFToken}}"><button type="submit" role="menuitem" data-menu-key="u"><span>Mark unread</span><kbd>U</kbd></button></form>{{end}}
       <form method="post" action="{{if $message.Saved}}{{$message.UnsaveURL}}{{else}}{{$message.SaveURL}}{{end}}" hx-post="{{if $message.Saved}}{{$message.UnsaveURL}}{{else}}{{$message.SaveURL}}{{end}}"><input type="hidden" name="_csrf" value="{{$.CSRFToken}}"><button type="submit" role="menuitem"><span>{{if $message.Saved}}Remove from saved items{{else}}Add to saved{{end}}</span></button></form>
       <details class="menu-submenu" data-reminder-menu><summary role="menuitem" aria-haspopup="menu"><span>Remind me about this</span><span class="submenu-arrow" aria-hidden="true">›</span></summary>
@@ -177,6 +193,7 @@ const messagesPartial = messageIcons + `{{define "thread-summary"}}<a class="thr
         </form>
       </details>
       <div class="menu-separator" role="separator"></div>
+      {{if $message.DisplayText}}<button type="button" role="menuitem" data-copy-message-text><span>Copy text</span></button>{{end}}
       {{if $message.CopyLinkURL}}<a class="copy-link" href="{{$message.CopyLinkURL}}" data-copy-link="{{$message.CopyLinkURL}}" role="menuitem"><span>Copy link</span></a>{{end}}
       {{if $.CanPin}}<form method="post" action="{{if $message.Pinned}}{{$message.UnpinURL}}{{else}}{{$message.PinURL}}{{end}}" hx-post="{{if $message.Pinned}}{{$message.UnpinURL}}{{else}}{{$message.PinURL}}{{end}}"><input type="hidden" name="_csrf" value="{{$.CSRFToken}}"><button type="submit" role="menuitem" data-menu-key="p"><span>{{if $message.Pinned}}Un-pin from channel{{else}}Pin to channel{{end}}</span><kbd>P</kbd></button></form>{{end}}
       {{if or $message.CanEdit $message.CanDelete}}<div class="menu-separator" role="separator"></div>{{end}}
@@ -201,6 +218,21 @@ const messagesPartial = messageIcons + `{{define "thread-summary"}}<a class="thr
 // message; the page script points them at the message that opened them. A
 // no-script link renders the requested dialog open for its message instead.
 const messageDialogsPartial = `{{define "message-dialogs"}}
+<dialog class="message-dialog" id="jump-dialog" aria-labelledby="jump-title">
+  <form method="get" action="/app">
+    <input type="hidden" name="channel" value="{{.Channel}}">
+    <header class="dialog-head"><h2 id="jump-title">Jump to date</h2><button class="dialog-close" type="button" aria-label="Close" data-dialog-cancel>×</button></header>
+    <div class="jump-shortcuts">
+      <button type="button" data-jump="today">Today</button>
+      <button type="button" data-jump="yesterday">Yesterday</button>
+      <button type="button" data-jump="week">Last week</button>
+      <button type="button" data-jump="month">Last month</button>
+    </div>
+    <label for="jump-date">Choose a date</label>
+    <input id="jump-date" type="date" name="jump" min="1970-01-01" required>
+    <footer class="dialog-actions"><button type="button" class="dialog-button" data-dialog-cancel>Cancel</button><button type="submit" class="dialog-button primary">Jump</button></footer>
+  </form>
+</dialog>
 {{if or .CanPost .Timeline.CanReact}}<div class="emoji-picker" id="emoji-picker" role="dialog" aria-modal="false" aria-labelledby="emoji-picker-title" hidden>
   <h2 class="visually-hidden" id="emoji-picker-title">Emoji picker</h2>
   <div class="emoji-picker-head">
@@ -245,6 +277,14 @@ const messageDialogsPartial = `{{define "message-dialogs"}}
 <dialog class="lightbox" id="image-lightbox" aria-labelledby="lightbox-title">
   <header class="lightbox-head"><div class="lightbox-copy"><h2 id="lightbox-title" data-lightbox-title></h2><p data-lightbox-meta></p></div><div class="lightbox-actions"><a class="lightbox-button" href="#" download data-lightbox-download aria-label="Download" title="Download">{{template "icon-download"}}</a><a class="lightbox-button" href="#" target="_blank" rel="noopener" data-lightbox-open aria-label="Open in a new tab" title="Open in a new tab"><span aria-hidden="true">↗</span></a><button class="lightbox-button" type="button" data-lightbox-close aria-label="Close" title="Close">×</button></div></header>
   <div class="lightbox-stage"><img alt="" data-lightbox-image></div>
+</dialog>
+<dialog class="message-dialog" id="copy-message-dialog" aria-labelledby="copy-message-title" aria-describedby="copy-message-help">
+  <form method="dialog">
+    <header class="dialog-head"><h2 id="copy-message-title">Copy to clipboard</h2></header>
+    <p id="copy-message-help">Your browser blocked automatic copying. Use your device’s Copy command on the selected text.</p>
+    <textarea class="dialog-field" rows="4" readonly aria-label="Text to copy"></textarea>
+    <footer class="dialog-actions"><button class="dialog-button primary" type="submit">Done</button></footer>
+  </form>
 </dialog>
 <div class="toast" id="message-toast" role="status" aria-live="polite" hidden></div>
 {{end}}`

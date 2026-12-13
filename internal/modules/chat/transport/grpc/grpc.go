@@ -5434,6 +5434,9 @@ func (r Remote) RemoveBookmark(ctx context.Context, workspaceID domain.Workspace
 }
 
 func (r Remote) AddReminder(ctx context.Context, workspaceID domain.WorkspaceID, userID domain.UserID, targetID domain.UserID, text string, schedule domain.ReminderSchedule) (domain.Reminder, error) {
+	if !domain.ValidReminderWeekdays(schedule.Weekdays) {
+		return domain.Reminder{}, domain.ErrInvalidReminder
+	}
 	out, err := r.reminders.AddReminder(ctx, &chatv1.AddReminderRequest{WorkspaceId: string(workspaceID), UserId: string(userID), TargetUserId: string(targetID), Text: text, Time: schedule.Due.Unix(), Recurrence: string(schedule.Recurrence), TimeZone: schedule.TimeZone, Weekdays: reminderWeekdayNames(schedule.Weekdays), RecurrenceAnchor: unixOrZero(schedule.Anchor)})
 	if err != nil {
 		return domain.Reminder{}, err
@@ -11423,6 +11426,11 @@ func (s *Server) removeBookmarkProto(ctx context.Context, input *chatv1.Bookmark
 }
 
 func (s *Server) addReminderProto(ctx context.Context, input *chatv1.AddReminderRequest) (*chatv1.Reminder, error) {
+	for _, name := range input.GetWeekdays() {
+		if _, ok := domain.ParseReminderWeekday(name); !ok {
+			return nil, mapError(domain.ErrInvalidReminder)
+		}
+	}
 	reminder, err := s.implementation.AddReminder(ctx, domain.WorkspaceID(input.GetWorkspaceId()), domain.UserID(input.GetUserId()), domain.UserID(input.GetTargetUserId()), input.GetText(),
 		domain.ReminderSchedule{Due: time.Unix(input.GetTime(), 0).UTC(), Recurrence: domain.ReminderRecurrence(input.GetRecurrence()), TimeZone: input.GetTimeZone(), Weekdays: reminderWeekdaysFromNames(input.GetWeekdays()),
 			Anchor: timeFromUnix(input.GetRecurrenceAnchor())})

@@ -49,8 +49,11 @@ Settings tabs; it restores focus to its opener on Escape. Each tab has its own
 address, so the dialog works without script, and a change made from a tab
 (inviting or removing a member, changing visibility, archiving, retention,
 sharing) reopens it on that tab. The header beside the name carries the
-member face pile, the huddle menu and a More actions menu, above Messages,
-Canvas and Pins tabs and the channel's bookmarks. Authorized members can edit topic, description/purpose, and
+member avatars, the huddle menu, notifications, search and More actions.
+The Messages, Canvas, Pins and Files tabs sit above the channel's bookmarks.
+Files shows hosted and remote files shared in this conversation, newest first.
+A remote file opens at its source. Visiting a secondary tab leaves the unread
+cursor in place. Authorized members can edit topic, description/purpose, and
 name; invite or remove members; manage posting/notification settings; and copy
 the channel identifier/link. Unauthorized controls are absent or disabled with
 an explanation, while direct backend requests remain denied.

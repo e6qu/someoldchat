@@ -58,10 +58,18 @@ function instrument() {
     };
     window.RTCPeerConnection.prototype = NativePeer.prototype;
   }
+  const closingAudio = new WeakSet();
   if (window.AudioContext) {
     const NativeAudio = window.AudioContext;
     window.AudioContext = function (options) {
       const context = new NativeAudio(options);
+      const close = context.close.bind(context);
+      context.close = () => {
+        const closed = close();
+        closingAudio.add(context);
+        closed.catch(() => closingAudio.delete(context));
+        return closed;
+      };
       opened.contexts.push(context);
       return context;
     };
@@ -88,6 +96,7 @@ function instrument() {
         openConnections: opened.connections.filter((connection) => connection.signalingState !== 'closed').length,
         liveTracks: opened.tracks.filter((track) => track.readyState !== 'ended').length,
         runningAudio: opened.contexts.filter((context) => context.state === 'running').length,
+        unclosedAudio: opened.contexts.filter(context => context.state !== 'closed' && !closingAudio.has(context)).length,
       };
       try {
         const reports = JSON.parse(sessionStorage.getItem('teardown-reports') || '[]');
@@ -171,12 +180,15 @@ test('[NAV-05] a workspace page restored from history is live again', async ({ b
 // A joined huddle keeps one microphone and one connection while its window is
 // re-rendered by people joining, and lets go of both when the reader leaves.
 test('[HUDDLE-01 NAV-05] a huddle keeps one connection while it changes and releases it on leaving', async ({ browser, baseURL, browserName, request }) => {
-  test.skip(browserName !== 'chromium', 'Only Chromium is given a synthetic capture device in this suite');
+  test.skip(browserName === 'webkit', 'Playwright WebKit has no synthetic microphone');
   const owner = await signedIn(browser, baseURL, SESSION);
   const peer = await signedIn(browser, baseURL, PEER_SESSION);
   try {
-    await owner.context.grantPermissions(['microphone', 'camera'], { origin: baseURL });
-    await peer.context.grantPermissions(['microphone', 'camera'], { origin: baseURL });
+    // Firefox answers capture requests through its project preferences.
+    if (browserName === 'chromium') {
+      await owner.context.grantPermissions(['microphone', 'camera'], { origin: baseURL });
+      await peer.context.grantPermissions(['microphone', 'camera'], { origin: baseURL });
+    }
     const name = `teardown-huddle-${Date.now()}`;
     const created = await request.post('/api/conversations.create', {
       headers: { authorization: `Bearer ${API_TOKEN}`, 'content-type': 'application/json' },
@@ -213,11 +225,21 @@ test('[HUDDLE-01 NAV-05] a huddle keeps one connection while it changes and rele
     }));
     expect(held).toEqual({ connections: 1, liveTracks: 1, sessions: 1 });
 
+    // AudioContext.close() resolves asynchronously in Firefox. While the
+    // peer's page is still live we can observe the completed state change.
+    await expect.poll(() => peer.page.evaluate(() => window.__opened.contexts.length)).toBeGreaterThan(0);
+    await peer.page.getByRole('button', { name: 'Leave huddle' }).click();
+    await expect.poll(() => peer.page.evaluate(() => window.__opened.contexts.every(context => context.state === 'closed'))).toBe(true);
+    await expect(ownerWindow.locator('.huddle-people')).toContainText('1 person');
+
     await owner.page.goto('/app/threads');
     const left = await lastReport(owner.page, '/app');
     expect(left.openConnections).toBe(0);
     expect(left.liveTracks).toBe(0);
-    expect(left.runningAudio).toBe(0);
+    // The pagehide report is synchronous. Every context must already be
+    // closed or have received close before the document was discarded.
+    expect(left.unclosedAudio).toBe(0);
+    if (browserName === 'chromium') expect(left.runningAudio).toBe(0);
     expect(left.openStreams).toEqual([]);
   } finally {
     await owner.context.close();

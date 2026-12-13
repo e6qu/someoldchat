@@ -14,6 +14,9 @@ package web
 // place fires sameoldchat:thread-pane, and the composer script initialises the
 // reply composer the fetched pane carries.
 //
+// WebKit selects a word between pointerdown and contextmenu. Only a
+// selection that preceded the right click needs the native Copy menu.
+//
 // It listens in the capture phase on window, so a key it handles — Escape in
 // a menu, say — is not also read by the page script's conversation-wide keys.
 //
@@ -40,7 +43,7 @@ var toastNode=doc.getElementById('message-toast');var toastTimer=null;
 function toast(text){if(!toastNode||!text)return;toastNode.textContent=text;toastNode.hidden=false;if(toastTimer)window.clearTimeout(toastTimer);toastTimer=window.setTimeout(function(){toastNode.hidden=true},4500)}
 doc.addEventListener('sameoldchat:notice',function(event){toast(String(event.detail||''))});
 
-try{var zone=Intl.DateTimeFormat().resolvedOptions().timeZone;if(zone&&/^[A-Za-z0-9_+\-\/]{1,64}$/.test(zone)&&(';'+doc.cookie).indexOf(' sameoldchat_tz='+zone)<0&&(';'+doc.cookie).indexOf(';sameoldchat_tz='+zone)<0){doc.cookie='sameoldchat_tz='+zone+';path=/;max-age=31536000;samesite=lax'}}catch(error){}
+try{var zone=Intl.DateTimeFormat().resolvedOptions().timeZone;if(zone&&/^[A-Za-z0-9_+\-\/]{1,64}$/.test(zone)&&!doc.cookie.split(/;\s*/).includes('sameoldchat_tz='+zone)){doc.cookie='sameoldchat_tz='+zone+';path=/;max-age=31536000;samesite=lax'}}catch(error){}
 
 var menuPoint=null;var menuByKeyboard=false;
 function openMenus(){return Array.prototype.slice.call(doc.querySelectorAll('details[data-message-menu][open],details.file-more[open]'))}
@@ -86,20 +89,24 @@ if(details.matches('.menu-submenu')){
 if(details.open){placeSubmenu(details);var sub=details.querySelector('.message-submenu');var first=sub?itemsOf(sub)[0]:null;if(first&&details.hasAttribute('data-keyboard-open'))first.focus();details.removeAttribute('data-keyboard-open')}
 }
 },true);
+var contextSelection=null;
 doc.addEventListener('pointerdown',function(event){
 var target=event.target;
+contextSelection=window.getSelection&&!window.getSelection().isCollapsed;
 openMenus().forEach(function(details){if(!details.contains(target))details.open=false});
 if(picker&&!picker.hidden&&!picker.contains(target)&&!(pickerTrigger&&pickerTrigger.contains(target)))closePicker(false);
 },true);
 window.addEventListener('resize',function(){closeMenus();closePicker(false)});
 doc.addEventListener('contextmenu',function(event){
+var selected=contextSelection;contextSelection=null;
 var message=messageOf(event.target);
 if(!message||event.shiftKey||message.classList.contains('system-message'))return;
 if(event.target.closest('a[href],img,input,textarea,select,.message-editor,.message-actions'))return;
-if(window.getSelection&&String(window.getSelection()))return;
+if(selected)return;
 var details=message.querySelector('details[data-message-menu]');
 if(!details)return;
 event.preventDefault();
+if(window.getSelection)window.getSelection().removeAllRanges();
 closeMenus();menuPoint={x:event.clientX,y:event.clientY};
 if(details.open){place(details.querySelector('.message-menu'),null,menuPoint);menuPoint=null}else details.open=true;
 });
@@ -367,17 +374,58 @@ return true;
 }
 window.addEventListener('popstate',function(){window.location.reload()});
 
+function messageText(message){
+var source=message&&message.querySelector('.message-content>.message-text');
+if(!visible(source))return '';
+var copy=source.cloneNode(true);
+copy.querySelectorAll('.edited-label,[hidden],[aria-hidden=true]').forEach(function(node){node.remove()});
+copy.querySelectorAll('img').forEach(function(node){node.replaceWith(doc.createTextNode(node.alt))});
+copy.querySelectorAll('li').forEach(function(node){node.prepend(node.parentNode.tagName==='OL'?(Array.prototype.indexOf.call(node.parentNode.children,node)+1)+'. ':'• ')});
+copy.setAttribute('aria-hidden','true');
+source.after(copy);
+try{return copy.innerText}finally{copy.remove()}
+}
+var copyDialog=doc.getElementById('copy-message-dialog');
+if(copyDialog)copyDialog.addEventListener('close',function(){copyDialog.querySelector('textarea').value=''});
+async function copyValue(value,button,isLink){
+var owner=messageOf(button);
+closeMenus();
+if(owner)focusMessage(owner);
+try{
+await navigator.clipboard.writeText(value);
+var notice=isLink?'Link copied to clipboard':'Text copied to clipboard';
+var inDialog=button.closest('dialog[open]');
+if(inDialog){
+var feedback=inDialog.querySelector('[data-copy-status]');
+if(!feedback){feedback=doc.createElement('span');feedback.setAttribute('role','status');feedback.setAttribute('data-copy-status','');button.after(feedback)}
+feedback.textContent=notice;
+inDialog.addEventListener('close',function(){feedback.remove()},{once:true});
+}else toast(notice);
+}catch(error){
+if(!copyDialog||copyDialog.open)return;
+var area=copyDialog.querySelector('textarea');
+area.value=value;
+copyDialog.showModal();area.focus();area.select();
+}
+}
 doc.addEventListener('click',function(event){
-if(event.defaultPrevented||event.button!==0||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;
+if(event.defaultPrevented||event.button!==0||event.ctrlKey||event.metaKey||event.shiftKey)return;
 var target=event.target;
+if(event.altKey){
+if(target.closest('a,button,input,textarea,select,summary,label,form,[contenteditable],.message-actions'))return;
+var row=messageOf(target);
+var unread=row&&row.querySelector('[data-menu-key="u"]');
+if(unread){event.preventDefault();event.stopImmediatePropagation();unread.click()}
+return;
+}
 var menuItem=target.closest('details[data-message-menu] [role=menuitem]');
 if(menuItem&&menuItem.tagName!=='SUMMARY'){var menuOwner=messageOf(menuItem);window.setTimeout(function(){closeMenus();var now=doc.activeElement;if(menuOwner&&doc.contains(menuOwner)&&(!now||now===doc.body||!visible(now)))focusMessage(menuOwner)},0)}
-var copy=target.closest('[data-copy-link]');
-if(copy&&copy.getAttribute('data-copy-link')){
-event.preventDefault();event.stopImmediatePropagation();closeMenus();
-var absolute=new URL(copy.getAttribute('data-copy-link'),window.location.origin).toString();
-if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(absolute).then(function(){toast('Link copied to clipboard')}).catch(function(){toast('The link could not be copied: '+absolute)});
-else toast(absolute);
+var copy=target.closest('[data-copy-link],[data-copy-message-text]');
+if(copy){
+event.preventDefault();event.stopImmediatePropagation();
+var link=copy.getAttribute('data-copy-link');
+var value=link?new URL(link,window.location.origin).toString():messageText(messageOf(copy));
+if(value)copyValue(value,copy,!!link);
 return;
 }
 var opener=target.closest('[data-open-emoji-picker]');
@@ -443,7 +491,7 @@ submit(area.form);return}
 event.stopPropagation();return;
 }
 var menu=target.closest('[role=menu]');
-if(menu&&menuKey(event,menu)){event.stopPropagation();return}
+if(menu&&!editing(target)&&menuKey(event,menu)){event.stopPropagation();return}
 if(target.matches('details[data-message-menu]>summary')&&(event.key==='Enter'||event.key===' '||event.key==='ArrowDown')){
 var details=target.parentNode;if(!details.open){menuByKeyboard=true;if(event.key==='ArrowDown'){event.preventDefault();details.open=true}}else if(event.key==='ArrowDown'){event.preventDefault();var first=itemsOf(details.querySelector('.message-menu'))[0];if(first)first.focus()}
 event.stopPropagation();return;
@@ -453,7 +501,7 @@ if(editing(target)||event.ctrlKey||event.metaKey||event.altKey)return;
 if((target.id==='timeline'||target.id==='thread-messages')&&(event.key==='ArrowUp'||event.key==='ArrowDown'||event.key==='Home'||event.key==='End')){
 var items=messagesIn(target);if(!items.length)return;event.preventDefault();event.stopPropagation();
 focusMessage(event.key==='ArrowUp'||event.key==='End'?items[items.length-1]:items[0]);return}
-if(target.classList.contains('message')&&!target.classList.contains('is-editing')){if(messageKey(event,target))event.stopPropagation();return}
+if(target.classList.contains('message')&&!target.classList.contains('is-editing')){if(messageKey(event,target)){event.stopPropagation();return}}
 if(event.key==='Escape'&&target.closest('aside.thread')&&!doc.querySelector('dialog[open]')){var closer=doc.querySelector('[data-thread-close]');if(closer){event.preventDefault();event.stopPropagation();if(!closeThread(closer))window.location.assign(closer.getAttribute('href'))}}
 },true);
 Array.prototype.forEach.call(doc.querySelectorAll('.message.is-editing form[data-message-editor] textarea'),function(area){fit(area);area.focus();var end=area.value.length;area.setSelectionRange(end,end)});

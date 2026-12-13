@@ -9,7 +9,7 @@ import { readFileSync } from 'node:fs';
 const vectors = JSON.parse(readFileSync(new URL('../../../internal/crdt/testdata/conformance.json', import.meta.url), 'utf8'));
 
 test('[CANVAS-02] the canvas page edits text the way the server does', async ({ page, context }) => {
-  await context.addCookies([{ name: 'sameoldchat_session', value: 'browser-session', url: 'http://127.0.0.1:18080' }]);
+  await context.addCookies([{ name: 'sameoldchat_session', value: 'browser-session', url: test.info().project.use.baseURL }]);
   await page.goto('/app/canvases');
   await page.getByText('Create a canvas').click();
   await page.getByLabel('Name').fill(`Conformance ${Date.now()}`);

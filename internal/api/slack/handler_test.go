@@ -5198,28 +5198,30 @@ func TestReminderCompleteRefusesOthersAndRecurring(t *testing.T) {
 	}
 	due := time.Now().UTC().Add(time.Hour).Unix()
 
-	// The bot-token principal U1 sets a reminder for U2, which therefore belongs
-	// to U2. U1 completing it is cannot_complete_others.
-	addOther := post("/api/reminders.add", "text=call+the+vet&time="+strconv.FormatInt(due, 10)+"&user=U2")
+	if err := s.SeedUser(domain.User{ID: "U3", WorkspaceID: "T1", Name: "carol"}); err != nil {
+		t.Fatal(err)
+	}
+	// The bot-token principal U1 sets a reminder for U3, which therefore belongs
+	// to U3. U1 completing it is cannot_complete_others.
+	addOther := post("/api/reminders.add", "text=call+the+vet&time="+strconv.FormatInt(due, 10)+"&user=U3")
 	var forOther struct {
 		Reminder struct {
 			ID string `json:"id"`
 		} `json:"reminder"`
 	}
 	if err := json.Unmarshal(addOther.Body.Bytes(), &forOther); err != nil || forOther.Reminder.ID == "" {
-		t.Fatalf("add for U2 body=%s err=%v", addOther.Body, err)
+		t.Fatalf("add for U3 body=%s err=%v", addOther.Body, err)
 	}
 	if envelope := decodeEnvelope(t, post("/api/reminders.complete", "reminder="+forOther.Reminder.ID)); envelope.OK || envelope.Error != "cannot_complete_others" {
 		t.Fatalf("complete other's reminder body=%+v, want cannot_complete_others", envelope)
 	}
 
-	// A recurring reminder owned by U1 cannot be completed. AddReminder never
-	// mints one, so it is written directly into the store the fixture exposes.
-	recurring := domain.Reminder{WorkspaceID: "T1", ID: "Rm-standup", Creator: "U1", User: "U1", Text: "daily standup", Time: time.Unix(due, 0).UTC(), Recurring: true}
-	if err := s.CreateReminder(context.Background(), recurring, events.Event{ID: "E-recur", WorkspaceID: "T1", Topic: "reminder.created", CreatedAt: time.Now().UTC()}); err != nil {
-		t.Fatalf("seed recurring reminder: %v", err)
+	repeat := post("/api/reminders.add", "text=daily+standup&time=every+day")
+	var series struct{ Reminder struct{ ID string } }
+	if err := json.Unmarshal(repeat.Body.Bytes(), &series); err != nil || series.Reminder.ID == "" {
+		t.Fatalf("recurring reminder: %s", repeat.Body)
 	}
-	if envelope := decodeEnvelope(t, post("/api/reminders.complete", "reminder=Rm-standup")); envelope.OK || envelope.Error != "cannot_complete_recurring" {
+	if envelope := decodeEnvelope(t, post("/api/reminders.complete", "reminder="+series.Reminder.ID)); envelope.OK || envelope.Error != "cannot_complete_recurring" {
 		t.Fatalf("complete recurring reminder body=%+v, want cannot_complete_recurring", envelope)
 	}
 

@@ -14,17 +14,6 @@ import (
 	"github.com/sameoldchat/sameoldchat/internal/store"
 )
 
-// Threads and Unreads are the two views Slack leads its sidebar with, and
-// neither existed. Their absence was not only a missing page: it is why the two
-// navigation shortcuts Slack publishes for them could not be bound in the
-// keyboard layer, because a shortcut that goes nowhere is worse than one that
-// is missing.
-//
-// Both are read-only projections over state the product already keeps. Threads
-// reads the follow records that `thread_follows` has stored since threads were
-// built, and which nothing has ever listed. Unreads reads the per-conversation
-// read cursor that the sidebar badge already reports.
-
 // unreadConversationWindow bounds how many conversations the Unreads view
 // opens, and unreadMessageWindow how many messages it shows from each. Slack's
 // Unreads view is a triage surface, not an archive: a member with four hundred
@@ -41,6 +30,8 @@ type threadsData struct {
 	Channel   string
 	CSRFToken string
 	Threads   []followedThreadView
+	NextURL   string
+	FirstURL  string
 	Notice    string
 	Empty     bool
 	// Directories are the mention suggestions, one per conversation the
@@ -139,7 +130,7 @@ type unreadMessageView struct {
 	URL         string
 }
 
-// threadsPage lists the threads the member follows, newest reply first.
+// threadsPage lists the threads the member follows, unread first.
 func (h Handler) threadsPage(w http.ResponseWriter, r *http.Request) {
 	principal, err := h.authenticate(r, auth.ScopeChannelsHistory)
 	if err != nil {
@@ -155,7 +146,8 @@ func (h Handler) threadsPage(w http.ResponseWriter, r *http.Request) {
 	if channel == "" {
 		channel = string(h.Channel)
 	}
-	page, err := h.Messages.FollowedThreads(r.Context(), principal.WorkspaceID, principal.UserID, domain.PageRequest{Limit: 50})
+	cursor := domain.Cursor(r.URL.Query().Get("cursor"))
+	page, err := h.Messages.FollowedThreads(r.Context(), principal.WorkspaceID, principal.UserID, domain.PageRequest{Limit: 50, Cursor: cursor})
 	if err != nil {
 		if errors.Is(err, domain.ErrInvalidCursor) || errors.Is(err, store.ErrInvalidArgument) {
 			h.writePageError(w, http.StatusBadRequest, "That Threads link is not valid", "Open Threads from the workspace and try again.")
@@ -169,6 +161,13 @@ func (h Handler) threadsPage(w http.ResponseWriter, r *http.Request) {
 		Channel:   channel,
 		CSRFToken: auth.CSRFToken(sessionCookie.Value),
 		Threads:   make([]followedThreadView, 0, len(page.Threads)),
+	}
+	threadsURL := "/app/threads?" + url.Values{"channel": {channel}}.Encode()
+	if cursor != "" {
+		data.FirstURL = threadsURL
+	}
+	if page.NextCursor != "" && len(page.Threads) > 0 && page.Threads[len(page.Threads)-1].ReplyCount > 0 {
+		data.NextURL = threadsURL + "&cursor=" + url.QueryEscape(string(page.NextCursor))
 	}
 	emojiImages := map[string]string{}
 	if custom, emojiErr := h.Messages.Emojis(r.Context(), principal.WorkspaceID, principal.UserID); emojiErr == nil {
@@ -206,6 +205,7 @@ func (h Handler) threadsPage(w http.ResponseWriter, r *http.Request) {
 // no composer and links into the thread instead.
 func (h Handler) threadCardComposers(ctx context.Context, principal auth.Principal, data *threadsData) {
 	conversations := map[string]*domain.Conversation{}
+	canBroadcast := map[string]bool{}
 	canUpload := principal.HasScope(auth.ScopeFilesWrite)
 	for index := range data.Threads {
 		card := &data.Threads[index]
@@ -216,6 +216,11 @@ func (h Handler) threadCardComposers(ctx context.Context, principal auth.Princip
 			if err != nil || info.Archived {
 				continue
 			}
+			permissions, err := h.Messages.PostingPermissions(ctx, principal.WorkspaceID, principal.UserID, info.ID)
+			if err != nil || !permissions.Replies {
+				continue
+			}
+			canBroadcast[card.Conversation] = permissions.Messages
 			conversation = &info
 			conversations[card.Conversation] = conversation
 			directory, notices := h.composerDirectoryFor(ctx, principal, info)
@@ -240,6 +245,9 @@ func (h Handler) threadCardComposers(ctx context.Context, principal auth.Princip
 		if len(notices) > 0 && data.Notice == "" {
 			data.Notice = "Some saved drafts are temporarily unavailable."
 		}
+		if !canBroadcast[card.Conversation] {
+			composer.BroadcastLabel = ""
+		}
 		composer.IDPrefix = card.Anchor + "-"
 		composer.ReturnTo = card.ReplyReturn
 		composer.DirectoryID = "composer-directory-" + card.Conversation
@@ -258,8 +266,8 @@ func (h Handler) threadCardComposers(ctx context.Context, principal auth.Princip
 }
 
 // followedThreadCard reads a thread's root and latest replies for its card.
-// A thread longer than one window shows its root and the count alone, rather
-// than replies that are not its latest.
+// Replies always includes the root. When a thread exceeds the window,
+// start at its latest known reply to keep a useful preview in one read.
 func (h Handler) followedThreadCard(ctx context.Context, principal auth.Principal, thread domain.FollowedThread, names *userNames, emojiImages map[string]string, location *time.Location, now time.Time) (followedThreadView, bool) {
 	view := followedThreadView{
 		Conversation:    string(thread.Conversation),
@@ -275,7 +283,11 @@ func (h Handler) followedThreadCard(ctx context.Context, principal auth.Principa
 		view.LastReplyMachine = thread.LastReplyAt.UTC().Format(time.RFC3339Nano)
 		view.LastReplyRelative = relativeTime(thread.LastReplyAt, now)
 	}
-	page, err := h.Messages.Replies(ctx, principal.WorkspaceID, principal.UserID, thread.Conversation, thread.Root, domain.ThreadRequest{Page: domain.PageRequest{Limit: timelineWindow}})
+	request := domain.ThreadRequest{Page: domain.PageRequest{Limit: timelineWindow}}
+	if thread.ReplyCount >= timelineWindow {
+		request.Window = domain.MessageWindow{Oldest: thread.LastReplyAt, Inclusive: true}
+	}
+	page, err := h.Messages.Replies(ctx, principal.WorkspaceID, principal.UserID, thread.Conversation, thread.Root, request)
 	if err != nil || len(page.Messages) == 0 {
 		return view, false
 	}
@@ -512,8 +524,9 @@ var threadsMarkup = `{{define "title"}}Threads · SameOldChat{{end}}
 </style>{{end}}
 {{define "scripts"}}` + shellScript + searchSuggestionsScript + localTimeScript + composerScript + `{{end}}
 {{define "content"}}{{template "shell-open" .Shell}}<main class="layout">
-<div class="heading"><h1>Threads</h1><p>Threads you follow, most recently replied first.</p></div>
+<div class="heading"><h1>Threads</h1><p>Threads you follow, with unread replies first.</p></div>
 {{template "threads-list" .}}
+{{if or .FirstURL .NextURL}}<nav aria-label="Thread pages">{{if .FirstURL}}<a class="v-btn" href="{{.FirstURL}}">Back to newest threads</a>{{end}} {{if .NextURL}}<a class="v-btn" href="{{.NextURL}}" rel="next">More threads</a>{{end}}</nav>{{end}}
 {{if .Composers}}{{range .Directories}}{{template "composer-directory" .}}{{end}}{{template "composer-dialogs" .Dialogs}}{{end}}
 <p class="visually-hidden" id="live-status" role="status" aria-live="polite"></p>
 </main>{{template "shell-close" .Shell}}{{end}}
@@ -528,7 +541,7 @@ var threadsMarkup = `{{define "title"}}Threads · SameOldChat{{end}}
 // without script, the thread opens with the draft kept and the reason shown.
 const threadsListPartial = `{{define "threads-list"}}
 {{if .Notice}}<p class="notice" role="status">{{.Notice}}</p>{{end}}
-{{if .Empty}}<p class="empty">No threads yet. When you reply to a message, or are mentioned in a thread, it shows up here.</p>
+{{if .Empty}}{{if .FirstURL}}<p class="empty">No more threads.</p>{{else}}<p class="empty">No threads yet. When you reply to a message, or are mentioned in a thread, it shows up here.</p>{{end}}
 {{else}}<ul class="thread-list" aria-label="Threads">{{range .Threads}}
   <li class="thread-card" id="{{.Anchor}}">
     <header class="thread-card-head">
@@ -546,7 +559,7 @@ const threadsListPartial = `{{define "threads-list"}}
       <div class="thread-card-body"><p class="thread-card-meta"><span class="author">{{.AuthorName}}</span> <a class="time" href="{{.URL}}"><time datetime="{{.MachineTime}}" title="{{.FullTime}}" data-format="time">{{.ClockTime}}</time></a></p><div class="message-text">{{.Text}}{{if .Edited}}<span class="edited-label"> (edited)</span>{{end}}</div></div>
     </article>{{end}}
     <footer class="thread-card-foot">
-      {{if .HasComposer}}<div class="thread-card-composer" data-thread-reply-slot data-channel="{{.Conversation}}" data-thread-ts="{{.Root}}">{{template "composer" .Composer}}</div>{{else}}<a class="thread-card-open" href="{{.URL}}">Open the thread to reply</a>{{end}}
+      {{if .HasComposer}}<div class="thread-card-composer" data-thread-reply-slot data-channel="{{.Conversation}}" data-thread-ts="{{.Root}}">{{template "composer" .Composer}}</div>{{else}}<a class="thread-card-open" href="{{.URL}}">Open thread</a>{{end}}
       <span class="thread-card-summary">{{.ReplyCountLabel}}{{if .LastReplyRelative}} · Last reply <time datetime="{{.LastReplyMachine}}" data-format="relative">{{.LastReplyRelative}}</time>{{end}}</span>
     </footer>
   </li>{{end}}

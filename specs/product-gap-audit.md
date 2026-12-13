@@ -25,9 +25,9 @@ recorded in the journey document or ledger, not a row here.
 
 | Priority | Journey | Concrete gap |
 | --- | --- | --- |
-| P0 | Search depth | **Semantic relevance ranking** needs an embedding model this deployment does not host; results are lexically scored and deterministically ordered instead. **Visual baselines** of this client's own desktop and narrow result layouts are not yet captured. |
+| P0 | Search depth | **Semantic relevance ranking** needs an embedding model this deployment does not host; results are lexically scored and deterministically ordered instead. |
 | P0 | Activity depth | Activity items are not backfilled for history written before schema v107; this is an accepted data-migration limitation (a fresh store has nothing to backfill). |
-| P0 | Composer depth | Slack's video source/device controls and transcripts are absent. Slack allows 1 GB per file; this deployment caps a request at 100 MiB. |
+| P0 | Composer depth | Switching video sources mid-recording, background effects, thumbnail selection and transcripts remain open. Slack allows 1 GB per file; this deployment caps a request at 100 MiB. |
 | P1 | Workspace shell | Privacy & visibility offers Slack Connect discoverability and hidden people but no blocked-invitation list, and Language & region sets the time zone and the language, but English is the only catalog: the localization system (docs/localization.md) is in place and the Preferences dialog's tabs and Language & region panel are on it, while the rest of the web client's text is still written in its markup and moves onto the catalog surface by surface; Accessibility offers zoom, link underlining, reduced motion, and announcing incoming messages but not Slack's screen-reader message-verbosity options. Zoom scales the page with CSS `zoom`, so media queries still see the window's own width: at 150% on a narrow window the desktop layout is kept until the window itself is narrow, where browser zoom would reflow sooner. `Control+N` is reserved by browsers, so New message is reached from the compose button and the Create menu. In Playwright's WebKit a drag that starts in a custom section never fires `dragstart` (unconfirmed in Safari itself). |
 | P1 | Composer | `/giphy` needs a third-party GIF service this deployment does not host. |
 | P1 | Saved and scheduled work | Deterministic deployed-worker browser delivery. The reminder phrase `next <weekday>` is deliberately unhandled because its week semantics are ambiguous. The five deprecated app-facing `reminders.*` methods are not evidence for the first-party To-dos model. |
@@ -40,23 +40,21 @@ recorded in the journey document or ledger, not a row here.
 | P2 | Past stale-timeline CI failures are unattributed | The region refresh now keeps every want until it is served (per-region single flight, deadline and retry, focus deferral with a wake-up; see `progressiveEnhancementScript` in `internal/web/handler.go`), which removes each mechanism found that could leave a region stale, and the `[MSG-01 RESILIENCE-01]` browser journeys reproduce and guard them. The three CI occurrences, and the `[CONV-02 NAV-04]` control left disabled, were never reproduced locally, so which defect caused them is inferred rather than shown. A recurrence would show in the page's `data-refresh-timeouts` or `data-discarded-refreshes` counters in the retained trace. |
 | P2 | Huddle media forwarding can time out on CI | Once on CI (`make test-huddle-media`, PR 307), `TestRoomForwardsCameraAndScreenAsDistinctStreams` waited its full 120 s with the room holding only the receiver (`peers=1`): the publisher had joined and been removed, which the SFU does when a peer's connection fails, so the publisher's ICE never completed on the runner. The re-run passed and it does not reproduce locally. The cause, a runner network limit or a handshake race in `internal/huddlesfu`, is unproven; the room's `debugState` output is what to keep from the next occurrence. |
 | P2 | Browser-citation ceiling | Six journeys have no browser citation (APP-06, AUTH-02, AUTH-05, CONNECT-02, REMIND-04, REMIND-API-01), each for a structural reason recorded in its journey document. HUDDLE-03 and HUDDLE-04 left the list when the suite gained a second signed-in member. `browserGapCeiling` in `cmd/journeycheck` holds the count so it cannot grow silently. |
-| P2 | Client breadth | Performance budgets, visual baselines of this client's own layouts, and manual assistive-technology coverage. |
+| P2 | Client breadth | Performance budgets, visual baselines beyond channels, threads and scoped search, and manual assistive-technology coverage. |
 
 ## Web API and app-platform gaps
 
-The refreshed current reference contains 359 Web API methods, of which 340 have
-registered handlers. The 19 new methods are explicitly `unimplemented` in the
-compatibility ledger: analytics and account-access administration, Slackbot skill
-management, and administrative conversation removal. The `message.session` event
-also needs code-channel-only subscription routing. These are new feature
-contracts, not security dependency repairs; implementing them requires their
-own authorization, persistence, and real SDK/browser qualification. No existing
-method's compatibility status has been lowered. `make compatibility-report`
-lists the evidence level and known-deviation count for each. The remaining
-app-platform work, in dependency order, is tracked in
-[Slack app platform compatibility](slack-app-platform.md#measured-remaining-gaps):
-the reference-page rate-limit tiers of the 42 methods the pinned SDK tier
-table predates, manifest sections that are stored but not executed,
+Of 384 current Web API methods, 340 have registered handlers. The ledger
+marks 44 as `unimplemented`, covering 14 administration methods, nine app
+methods, 18 Slackbot methods and three To-dos methods. The deprecated
+`reminders.*` API cannot substitute for `todos.*`. The current events catalog
+adds `managed_app_deleted` and retires the `file_comment_deleted` and
+`message/file_comment` entries. The new event and code-channel routing
+for `message.session` need separate qualification.
+
+`make compatibility-report` lists evidence and deviations. Further work in
+[Slack app platform compatibility](slack-app-platform.md#measured-remaining-gaps)
+covers special rate limits, manifest sections that are stored but not executed,
 cross-app and connector workflow functions, and then assistant, Slack
 Connect, and Enterprise administration depth. The datastore query/count
 evaluator is extended only when a current Slack contract establishes

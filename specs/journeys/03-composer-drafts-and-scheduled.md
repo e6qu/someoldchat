@@ -75,9 +75,11 @@ recording and permission-failure state, stop at Slack's five-minute limit, and
 stage the resulting media without sending it. The member may add text, remove
 the clip, or send it through the same exactly-once file-share transaction as
 other staged attachments. Cancelling or closing the recorder stops every media
-track and adds no file. Slack's video source selection, camera/microphone
-controls, thumbnail selection, and optional transcript are part of this journey
-and remain gaps until implemented.
+track and adds no file. The video dialog previews a camera or a shared screen
+before recording. Device selectors follow browser permissions. Screen capture
+requires browser support and never requests camera access. The microphone can
+be muted before or during a video. Source changes during recording, background
+effects, thumbnail selection and transcripts remain open.
 
 ## COMP-02 — Format with keyboard and controls
 

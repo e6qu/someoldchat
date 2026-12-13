@@ -13,6 +13,9 @@ func icon(name string) template.HTML {
 // iconSprite is referenced by every icon() on the page. It is one hidden SVG,
 // so an icon costs a <use> element rather than a copy of its path.
 const iconSprite = `<svg class="icon-sprite" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg"><defs>
+<symbol id="i-back" viewBox="0 0 20 20"><path d="M16.5 10h-13m5.7-5.7L3.5 10l5.7 5.7"/></symbol>
+<symbol id="i-forward" viewBox="0 0 20 20"><path d="M3.5 10h13m-5.7-5.7 5.7 5.7-5.7 5.7"/></symbol>
+<symbol id="i-history" viewBox="0 0 20 20"><path d="M18 10a8 8 0 1 1-16 0 8 8 0 1 1 16 0M10 5.6V10h3.5"/></symbol>
 <symbol id="i-home" viewBox="0 0 20 20"><path d="M3.5 9 10 3.8 16.5 9v7a1 1 0 0 1-1 1h-3.3v-4.6H7.8V17H4.5a1 1 0 0 1-1-1z"/></symbol>
 <symbol id="i-dms" viewBox="0 0 20 20"><path d="M3 5.5A2.5 2.5 0 0 1 5.5 3h6A2.5 2.5 0 0 1 14 5.5v3a2.5 2.5 0 0 1-2.5 2.5H8.2L5 13.4V11A2 2 0 0 1 3 9z"/><path d="M14 7.2h.6A2.4 2.4 0 0 1 17 9.6V12a2 2 0 0 1-1.8 2v2.2L12.4 14h-1.9a2.4 2.4 0 0 1-2.1-1.3"/></symbol>
 <symbol id="i-activity" viewBox="0 0 20 20"><path d="M10 3.2a4.5 4.5 0 0 0-4.5 4.5v2.8L4 13.5h12l-1.5-3V7.7A4.5 4.5 0 0 0 10 3.2z"/><path d="M8.2 15.8a1.9 1.9 0 0 0 3.6 0"/></symbol>
@@ -32,15 +35,18 @@ const iconSprite = `<svg class="icon-sprite" aria-hidden="true" focusable="false
 <symbol id="i-threads" viewBox="0 0 20 20"><path d="M3.5 4.5h13v8.5H9.2L5.8 15.8V13H3.5z"/><path d="M6.8 7.6h6.4M6.8 10.2h4"/></symbol>
 <symbol id="i-send" viewBox="0 0 20 20"><path d="M3.5 9.6 16.5 4l-4.4 12.2-2.7-4.8z"/><path d="m9.4 11.4 7.1-7.4"/></symbol>
 <symbol id="i-unreads" viewBox="0 0 20 20"><path d="M3.5 11.2 5.6 4.5h8.8l2.1 6.7V16h-13z"/><path d="M3.5 11.2h3.6l1 1.9h3.8l1-1.9h3.6"/></symbol>
+<symbol id="i-video" viewBox="0 0 20 20"><rect x="2" y="5" width="11" height="10" rx="2"/><path d="M13 8l5-3v10l-5-3z"/></symbol>
+<symbol id="i-screen" viewBox="0 0 20 20"><rect x="2" y="3" width="16" height="12" rx="2"/><path d="M10 15v2m-3 0h6M10 12V6m-3 3 3-3 3 3"/></symbol>
 <symbol id="i-huddle" viewBox="0 0 20 20"><path d="M4 12.5V11a6 6 0 0 1 12 0v1.5"/><rect x="3.3" y="11.6" width="3.2" height="5" rx="1.2"/><rect x="13.5" y="11.6" width="3.2" height="5" rx="1.2"/></symbol>
 <symbol id="i-people" viewBox="0 0 20 20"><circle cx="8" cy="7" r="2.7"/><path d="M3.3 16a4.7 4.7 0 0 1 9.4 0"/><path d="M12.8 4.5a2.6 2.6 0 0 1 0 5M14.5 11.8A4.4 4.4 0 0 1 17 16"/></symbol>
 <symbol id="i-star" viewBox="0 0 20 20"><path d="m10 3.3 2 4.2 4.6.6-3.4 3.1.9 4.6L10 13.6l-4.1 2.2.9-4.6-3.4-3.1 4.6-.6z"/></symbol>
 <symbol id="i-mute" viewBox="0 0 20 20"><path d="M10 3.2a4.5 4.5 0 0 0-4.5 4.5v2.8L4 13.5h12l-1.5-3V7.7A4.5 4.5 0 0 0 10 3.2z"/><path d="M8.2 15.8a1.9 1.9 0 0 0 3.6 0M3.5 3.5l13 13"/></symbol>
 <symbol id="i-link" viewBox="0 0 20 20"><path d="m8.4 11.6 3.2-3.2"/><path d="m7.2 9.3-1.7 1.7a2.6 2.6 0 0 0 3.6 3.6l1.6-1.7M12.8 10.7l1.7-1.7A2.6 2.6 0 0 0 10.9 5.4L9.3 7.1"/></symbol>
 <symbol id="i-copy" viewBox="0 0 20 20"><rect x="7" y="7" width="9" height="9" rx="1.5"/><path d="M13 7V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v7a1 1 0 0 0 1 1h2"/></symbol>
-<symbol id="i-gear" viewBox="0 0 20 20"><circle cx="10" cy="10" r="2.6"/><path d="M10 2.8v2.1M10 15.1v2.1M2.8 10h2.1M15.1 10h2.1M4.9 4.9l1.5 1.5M13.6 13.6l1.5 1.5M4.9 15.1l1.5-1.5M13.6 6.4l1.5-1.5"/></symbol>
+<symbol id="i-gear" viewBox="0 0 20 20"><circle cx="10" cy="10" r="2.6"/><path d="M8.5 2h3l.5 2.1 1.1.5 2-.9 2.1 2.1-.9 2 .5 1.1 2.1.5v2.2l-2.1.5-.5 1.1.9 2-2.1 2.1-2-.9-1.1.5-.5 2.1h-3L8 16.9l-1.1-.5-2 .9-2.1-2.1.9-2-.5-1.1-2.1-.5V9.4l2.1-.5.5-1.1-.9-2 2.1-2.1 2 .9L8 4.1Z"/></symbol>
 <symbol id="i-signout" viewBox="0 0 20 20"><path d="M8 4H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/><path d="M12 6.5 15.5 10 12 13.5M15.5 10H8"/></symbol>
-<symbol id="i-files" viewBox="0 0 20 20"><path d="M6 3h5.5L15 6.5V16a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/><path d="M11 3v4h4"/></symbol>
+<symbol id="i-download" viewBox="0 0 20 20"><path d="M10 2v10m-4-4 4 4 4-4M3 13v4h14v-4"/></symbol>
+<symbol id="i-files" viewBox="0 0 20 20"><path d="M2 6l8-4 8 4-8 4zM2 10l8 4 8-4M2 14l8 4 8-4"/></symbol>
 <symbol id="i-canvas" viewBox="0 0 20 20"><rect x="4" y="3" width="12" height="14" rx="1.5"/><path d="M7 7h6M7 10h6M7 13h3.5"/></symbol>
 <symbol id="i-list" viewBox="0 0 20 20"><path d="M8 6h8M8 10h8M8 14h8"/><circle cx="4.6" cy="6" r=".9" class="fill"/><circle cx="4.6" cy="10" r=".9" class="fill"/><circle cx="4.6" cy="14" r=".9" class="fill"/></symbol>
 <symbol id="i-workflow" viewBox="0 0 20 20"><path d="M11.2 2.8 5 11h4.6L8.8 17.2 15 9h-4.6z"/></symbol>
@@ -73,12 +79,19 @@ const shellPartials = `{{define "shell-open"}}<a class="skip-link" href="#conten
 
 {{define "shell-top"}}<header class="topbar">
   <button class="nav-toggle" id="nav-toggle" type="button" aria-controls="workspace-sidebar" aria-expanded="false" aria-label="Open navigation">` + `{{icon "sidebar"}}` + `</button>
-  <form class="top-search" method="get" action="/app/search" role="search" aria-label="Search {{.WorkspaceName}}">
+  <div class="top-history" role="group" aria-label="Navigation history">
+    <button class="top-button" type="button" data-traverse="back" aria-label="Back" title="Back">{{icon "back"}}</button>
+    <button class="top-button" type="button" data-traverse="forward" aria-label="Forward" title="Forward">{{icon "forward"}}</button>
+    <button class="top-button" type="button" data-recent-conversations aria-label="Recent conversations" aria-haspopup="dialog" title="Recent conversations">{{icon "history"}}</button>
+  </div>
+  {{if .CanSearch}}<form class="top-search" method="get" action="/app/search" role="search" aria-label="Search {{.WorkspaceName}}">
     {{icon "search"}}
-    <label class="visually-hidden" for="workspace-search">Search {{.WorkspaceName}}</label>
-    <input id="workspace-search" type="search" name="q" maxlength="500" value="{{.SearchQuery}}" placeholder="Search {{.WorkspaceName}}" role="combobox" {{ariaKeyshortcuts "Search the workspace"}} autocomplete="off" aria-autocomplete="list" aria-haspopup="listbox" aria-expanded="false" required>
+    <label class="visually-hidden" for="workspace-search">Search {{if .SearchType}}the workspace{{else}}{{.WorkspaceName}}{{end}}</label>
+    {{if .ScopeName}}<span class="scope-chip"><span>in: {{.ScopeName}}</span><a href="{{.WorkspaceScopeURL}}" aria-label="Remove in: {{.ScopeName}}, search the whole workspace"><span aria-hidden="true">×</span></a></span><input type="hidden" name="scope" value="channel">{{end}}
+    {{if .SearchType}}<input type="hidden" name="type" value="{{.SearchType}}">{{end}}
+    <input id="workspace-search" type="search" name="q" maxlength="500" value="{{.SearchQuery}}" placeholder="Search {{if .ScopeName}}{{.ScopeName}}{{else}}{{.WorkspaceName}}{{end}}" role="combobox" {{ariaKeyshortcuts "Search the workspace"}} autocomplete="off" aria-autocomplete="list" aria-haspopup="listbox" aria-expanded="false" required{{if .SearchType}} autofocus{{end}}>
     <input type="hidden" name="channel" value="{{.Channel}}">
-  </form>
+  </form>{{end}}
   <div class="top-actions">
     <details class="menu help-menu" data-menu>
       <summary class="top-button" role="button" aria-haspopup="menu" aria-expanded="false" aria-label="Help">{{icon "help"}}</summary>
@@ -141,7 +154,7 @@ const shellPartials = `{{define "shell-open"}}<a class="skip-link" href="#conten
   <form class="menu-form" method="post" action="/app/session/revoke" role="none"><input type="hidden" name="_csrf" value="{{.CSRFToken}}"><button type="submit" role="menuitem" data-shauth-sign-out>{{icon "signout"}}<span>Sign out of {{.WorkspaceName}}</span></button></form>
 </div>{{end}}
 
-{{define "self-avatar"}}<span class="self-avatar" aria-hidden="true">{{if .AvatarURL}}<img src="{{.AvatarURL}}" alt="">{{else}}{{.UserInitial}}{{end}}<span class="presence-dot{{if .Away}} away{{end}}"></span></span>{{end}}
+{{define "self-avatar"}}<span class="self-avatar" data-avatar="{{avatarTone .Username}}" aria-hidden="true">{{if .AvatarURL}}<img src="{{.AvatarURL}}" alt="">{{else}}{{.UserInitial}}{{end}}<span class="presence-dot{{if .Away}} away{{end}}"></span></span>{{end}}
 
 {{define "shell-rail"}}<nav class="rail" id="workspace-rail" aria-label="Workspace">
   <details class="menu rail-workspace" data-menu>
@@ -151,16 +164,16 @@ const shellPartials = `{{define "shell-open"}}<a class="skip-link" href="#conten
   <a class="rail-item" href="{{.HomeURL}}"{{if eq .Destination "home"}} aria-current="page"{{end}}>{{icon "home"}}<span class="rail-label">Home</span></a>
   <a class="rail-item" data-rail="dms" href="{{.With "/app/dms"}}"{{if eq .Destination "dms"}} aria-current="page"{{end}} {{ariaKeyshortcuts "Direct messages"}}>{{icon "dms"}}<span class="rail-label">DMs</span></a>
   <a class="rail-item" data-rail="activity" id="activity-link" href="{{.With "/app/activity"}}"{{if eq .Destination "activity"}} aria-current="page"{{end}} aria-label="Activity{{if .ReminderUnread}}, reminder due{{end}}" {{ariaKeyshortcuts "Activity"}}>{{icon "activity"}}<span class="rail-label">Activity</span>{{if .ReminderUnread}}<span class="rail-dot" aria-hidden="true"></span>{{end}}</a>
+  {{if .CanReadFiles}}<a class="rail-item" data-rail="files" href="{{.With "/app/files"}}"{{if eq .Destination "files"}} aria-current="page"{{end}}>{{icon "files"}}<span class="rail-label">Files</span></a>{{end}}
   <a class="rail-item" data-rail="todos" id="todos-link" href="{{.With "/app/todos"}}"{{if eq .Destination "todos"}} aria-current="page"{{end}} aria-label="To-dos{{if .ReminderUnread}}, reminder due{{end}}">{{icon "todos"}}<span class="rail-label">To-dos</span>{{if .ReminderUnread}}<span class="rail-dot" aria-hidden="true"></span>{{end}}</a>
   {{if and .ReminderUnread .CSRFToken}}<form id="reminder-acknowledge" method="post" action="/app/todos/acknowledge" hidden><input type="hidden" name="_csrf" value="{{.CSRFToken}}"></form>{{end}}
-  <a class="rail-item" data-rail="files" href="{{.With "/app/files"}}">{{icon "files"}}<span class="rail-label">Files</span></a>
   <details class="menu rail-more" data-menu>
     <summary class="rail-item" role="button" aria-haspopup="menu" aria-expanded="false"{{if eq .Destination "more"}} aria-current="page"{{end}}>{{icon "more"}}<span class="rail-label">More</span></summary>
     <div class="menu-list" role="menu" aria-label="More">
       <a role="menuitem" data-more-tab="dms" href="{{.With "/app/dms"}}">{{icon "dms"}}<span>DMs</span></a>
       <a role="menuitem" data-more-tab="activity" href="{{.With "/app/activity"}}">{{icon "activity"}}<span>Activity</span></a>
       <a role="menuitem" data-more-tab="todos" href="{{.With "/app/todos"}}">{{icon "todos"}}<span>To-dos</span></a>
-      <a role="menuitem" data-more-tab="files" href="{{.With "/app/files"}}">{{icon "files"}}<span>Files</span></a>
+      {{if .CanReadFiles}}<a role="menuitem" data-more-tab="files" href="{{.With "/app/files"}}">{{icon "files"}}<span>Files</span></a>{{end}}
       <a role="menuitem" href="{{.With "/app/canvases"}}">{{icon "canvas"}}<span>Canvases</span></a>
       <a role="menuitem" href="{{.With "/app/lists"}}">{{icon "list"}}<span>Lists</span></a>
       <a role="menuitem" href="{{.With "/app/workflows"}}">{{icon "workflow"}}<span>Workflows</span></a>
@@ -333,6 +346,7 @@ const shellPartials = `{{define "shell-open"}}<a class="skip-link" href="#conten
         <label><input type="checkbox" data-preference="sidebar-unreads"> Unreads</label>
         <label><input type="checkbox" data-preference="sidebar-threads" data-default="true"> Threads</label>
         <label><input type="checkbox" data-preference="sidebar-drafts" data-default="true"> Drafts &amp; sent</label>
+        <label><input type="checkbox" data-preference="sidebar-directory" data-default="true"> Directories</label>
         <label><input type="checkbox" data-preference="sidebar-saved" data-default="true"> Saved</label>
         <label><input type="checkbox" data-preference="sidebar-apps" data-default="true"> Apps</label>
       </fieldset>
@@ -382,7 +396,7 @@ const shellPartials = `{{define "shell-open"}}<a class="skip-link" href="#conten
         <label><input type="checkbox" data-preference="nav-dms" data-default="true"> DMs</label>
         <label><input type="checkbox" data-preference="nav-activity" data-default="true"> Activity</label>
         <label><input type="checkbox" data-preference="nav-todos" data-default="true"> To-dos</label>
-        <label><input type="checkbox" data-preference="nav-files"> Files</label>
+        <label><input type="checkbox" data-preference="nav-files" data-default="true"> Files</label>
       </fieldset>
       <label><input type="checkbox" data-preference="nav-labels" data-default="true"> Show tab names</label>
       <p class="dialog-note">A tab you hide stays in More, and its keyboard shortcut still opens it.</p>

@@ -11,11 +11,11 @@ entries:
     kind: go-module
     canonical: github.com/aws/aws-sdk-go-v2
     source: https://github.com/aws/aws-sdk-go-v2
-    version: v1.42.1
-    revision: b4784c17b51e7f4dff48ac6016a09e21eeb683a8
-    published_at: 2026-07-01T18:16:50Z
-    evidence: https://proxy.golang.org/github.com/aws/aws-sdk-go-v2/@v/v1.42.1.info
-    checksum: h1:9eOTgu1z/dVtYpNZ3/8/XbbaX0x/BqE3HUzAzs6K0ek=
+    version: v1.49.1
+    revision: ad1da9d2c4b8a9bf11bb160295204da8dfef65f0
+    published_at: 2026-12-08T19:14:35Z
+    evidence: https://proxy.golang.org/github.com/aws/aws-sdk-go-v2/@v/v1.49.1.info
+    checksum: h1:JzGbKNAFBhJKsO0zT6XjHwOGtKpWU2WoQBA9frs/8Qg=
     provenance: vcs-tag
     license: Apache-2.0
     purpose: Amazon Web Services client base
@@ -24,11 +24,11 @@ entries:
     kind: go-module
     canonical: github.com/aws/aws-sdk-go-v2/config
     source: https://github.com/aws/aws-sdk-go-v2
-    version: v1.32.29
-    revision: ed75d3d097568d903f639876299d03241605fd7c
-    published_at: 2026-07-08T23:19:12Z
-    evidence: https://proxy.golang.org/github.com/aws/aws-sdk-go-v2/config/@v/v1.32.29.info
-    checksum: h1:BcMHHnpiWKogf+gGfpj3K1w+Sktz29XDo/cPSAPO3FU=
+    version: v1.33.30
+    revision: 69047b977c7acff605b90d8932593cdc8f474337
+    published_at: 2026-12-10T19:15:21Z
+    evidence: https://proxy.golang.org/github.com/aws/aws-sdk-go-v2/config/@v/v1.33.30.info
+    checksum: h1:7a/WHrM6V1o+0VtuIfbXk7CxynbEfCwiuNp9R/mQAuk=
     provenance: vcs-tag
     license: Apache-2.0
     purpose: Amazon Web Services configuration loading
@@ -37,11 +37,11 @@ entries:
     kind: go-module
     canonical: github.com/aws/aws-sdk-go-v2/service/dynamodb
     source: https://github.com/aws/aws-sdk-go-v2
-    version: v1.60.0
-    revision: fc087ca9c93f355ac25ad7d78cd1f60170424e0c
-    published_at: 2026-07-06T18:20:27Z
-    evidence: https://proxy.golang.org/github.com/aws/aws-sdk-go-v2/service/dynamodb/@v/v1.60.0.info
-    checksum: h1:wnyC01GGkqvRvVI73+xRTr8qDyIZMzqjHlsFqWUUVSo=
+    version: v1.75.1
+    revision: 69047b977c7acff605b90d8932593cdc8f474337
+    published_at: 2026-12-10T19:15:21Z
+    evidence: https://proxy.golang.org/github.com/aws/aws-sdk-go-v2/service/dynamodb/@v/v1.75.1.info
+    checksum: h1:Km3vqqLTPhWO51gExpGKvt+tYinmwliG3HcdzlYMgWw=
     provenance: vcs-tag
     license: Apache-2.0
     purpose: lifecycle metadata storage
@@ -50,11 +50,11 @@ entries:
     kind: go-module
     canonical: github.com/aws/aws-sdk-go-v2/service/ecs
     source: https://github.com/aws/aws-sdk-go-v2
-    version: v1.88.0
-    revision: cb69824f6c68e6fe0144def8e757be46ad4cfcbb
-    published_at: 2026-07-08T18:19:57Z
-    evidence: https://proxy.golang.org/github.com/aws/aws-sdk-go-v2/service/ecs/@v/v1.88.0.info
-    checksum: h1:6DHfk708kwLjbyxxAMFYUUX6dOSQK4biuuWP0DqxQ7w=
+    version: v1.107.1
+    revision: 69047b977c7acff605b90d8932593cdc8f474337
+    published_at: 2026-12-10T19:15:21Z
+    evidence: https://proxy.golang.org/github.com/aws/aws-sdk-go-v2/service/ecs/@v/v1.107.1.info
+    checksum: h1:yyezbpR0vLfbhAw715RSqcT+cGebF1l4QJbPgZY7RE0=
     provenance: vcs-tag
     license: Apache-2.0
     purpose: Amazon Elastic Container Service lifecycle control
@@ -63,11 +63,11 @@ entries:
     kind: go-module
     canonical: github.com/aws/aws-sdk-go-v2/service/s3
     source: https://github.com/aws/aws-sdk-go-v2
-    version: v1.105.2
-    revision: 0ffbcb97471596ba81b4df82a95b7d7d12b261b1
-    published_at: 2026-07-16T18:16:22Z
-    evidence: https://proxy.golang.org/github.com/aws/aws-sdk-go-v2/service/s3/@v/v1.105.2.info
-    checksum: h1:5C00eQYpTrgQXnp6V3P6P7zPElna3AXvlukbANE6nJI=
+    version: v1.118.1
+    revision: 69047b977c7acff605b90d8932593cdc8f474337
+    published_at: 2026-12-10T19:15:21Z
+    evidence: https://proxy.golang.org/github.com/aws/aws-sdk-go-v2/service/s3/@v/v1.118.1.info
+    checksum: h1:R0Xnivzu7mXHaadWNKV356uX3dEjmIVrMMGDtSKifu0=
     provenance: vcs-tag
     license: Apache-2.0
     purpose: object storage for files and snapshots
@@ -76,11 +76,11 @@ entries:
     kind: go-module
     canonical: github.com/aws/smithy-go
     source: https://github.com/aws/smithy-go
-    version: v1.27.3
-    revision: 94459270154bbf890f0e45c69bab7d401dc41170
-    published_at: 2026-06-26T23:04:56Z
-    evidence: https://proxy.golang.org/github.com/aws/smithy-go/@v/v1.27.3.info
-    checksum: h1:F3Zb497UhhskkfpJmfkXswyo+t0sh9OTBnIHjogWbVY=
+    version: v1.30.0
+    revision: a69c83ba92361198f80fe0f5ebc21f32a824377f
+    published_at: 2026-12-11T22:37:17Z
+    evidence: https://proxy.golang.org/github.com/aws/smithy-go/@v/v1.30.0.info
+    checksum: h1:D9Simm8hcDgzOd7Ai/IQxv3AUCEgFq6Ntfch56WNbOk=
     provenance: vcs-tag
     license: Apache-2.0
     purpose: Amazon Web Services protocol support
@@ -102,11 +102,11 @@ entries:
     kind: go-module
     canonical: github.com/coreos/go-oidc/v3
     source: https://github.com/coreos/go-oidc
-    version: v3.17.0
-    revision: 35b8e031bcac7fed73b96b09d42e6e233a6e6562
-    published_at: 2025-11-21T03:32:42Z
-    evidence: https://proxy.golang.org/github.com/coreos/go-oidc/v3/@v/v3.17.0.info
-    checksum: h1:hWBGaQfbi0iVviX4ibC7bk8OKT5qNr4klBaCHVNvehc=
+    version: v3.22.0
+    revision: 6b5e2102c9c183910b7647644a6a8c9780a42fc7
+    published_at: 2026-12-03T17:42:48Z
+    evidence: https://proxy.golang.org/github.com/coreos/go-oidc/v3/@v/v3.22.0.info
+    checksum: h1:y8M77qLxyngarwgF2GyM8BNksxlcvofh5o/47cZNA+s=
     provenance: vcs-tag
     license: Apache-2.0
     purpose: OpenID Connect identity verification
@@ -141,11 +141,11 @@ entries:
     kind: go-module
     canonical: github.com/pion/webrtc/v4
     source: https://github.com/pion/webrtc
-    version: v4.2.18
-    revision: a08347acf9d5353163d4db2ed597ab23ba358ce3
-    published_at: 2026-07-27T09:13:32Z
-    evidence: https://proxy.golang.org/github.com/pion/webrtc/v4/@v/v4.2.18.info
-    checksum: h1:smA/3g6Gy4RohM0VIZ5KKY/12TQbxv3XFgpUMyb2EUI=
+    version: v4.2.29
+    revision: 96acb16fcd2d00ec0c8a3ac372b078d73ae4722f
+    published_at: 2026-11-22T02:04:23Z
+    evidence: https://proxy.golang.org/github.com/pion/webrtc/v4/@v/v4.2.29.info
+    checksum: h1:uL1F7paed+teOlkBKaO2GO3H70paTa22FeJLy5iOG74=
     provenance: vcs-tag
     license: MIT
     purpose: In-process WebRTC selective forwarding unit for huddle media
@@ -154,11 +154,11 @@ entries:
     kind: go-module
     canonical: github.com/pion/interceptor
     source: https://github.com/pion/interceptor
-    version: v0.1.47
-    revision: 341ec2dc11b25b0fc705cc453336678e811992f8
-    published_at: 2026-07-24T20:04:27Z
-    evidence: https://proxy.golang.org/github.com/pion/interceptor/@v/v0.1.47.info
-    checksum: h1:yw8t5pJ2f8t78NgU+8EmxhaqYLXS7uFCC/tAGOaSDBo=
+    version: v0.1.53
+    revision: 05c4ddbd0d85d732535262287ebf9a400c787d7a
+    published_at: 2026-12-03T13:22:47Z
+    evidence: https://proxy.golang.org/github.com/pion/interceptor/@v/v0.1.53.info
+    checksum: h1:W00SNb3dy49iduRTFcXm5uy9nSF3nNp+QiHjWQOAEjA=
     provenance: vcs-tag
     license: MIT
     purpose: WebRTC RTCP/NACK/report interceptors for the huddle SFU
@@ -167,11 +167,11 @@ entries:
     kind: go-module
     canonical: github.com/jackc/pgx/v5
     source: https://github.com/jackc/pgx
-    version: v5.10.0
-    revision: 7293fb11125be0373a92f716683f2d494f6fd4b0
-    published_at: 2026-06-03T00:41:58Z
-    evidence: https://proxy.golang.org/github.com/jackc/pgx/v5/@v/v5.10.0.info
-    checksum: h1:VhSvgU2jSli8o3AqIEOTJr7rZwAEUVo4E4XhR94Zfr0=
+    version: v5.13.0
+    revision: 1e38d71d74e94fd3b35cbe5b3415109a870d5b91
+    published_at: 2026-11-11T18:26:18Z
+    evidence: https://proxy.golang.org/github.com/jackc/pgx/v5/@v/v5.13.0.info
+    checksum: h1:Hl08k64maU0nrRyVUEbwCnK6/gT0EhMrtAqBHz9/gA4=
     provenance: vcs-tag
     license: MIT
     purpose: PostgreSQL storage adapter
@@ -180,11 +180,11 @@ entries:
     kind: go-module
     canonical: golang.org/x/net
     source: https://go.googlesource.com/net
-    version: v0.63.0
-    revision: e573c118f8a9bddf68306f814cd38dbe11bf7b10
-    published_at: 2026-11-17T18:09:36Z
-    evidence: https://proxy.golang.org/golang.org/x/net/@v/v0.63.0.info
-    checksum: h1:HCoTmNh9EpD1PpK8gBNFY4gcTY4N+KQEO8ylfIKqFJ0=
+    version: v0.65.0
+    revision: 58ee280cb858adbec19a82a7ed60523faa49953b
+    published_at: 2026-12-09T17:49:23Z
+    evidence: https://proxy.golang.org/golang.org/x/net/@v/v0.65.0.info
+    checksum: h1:NiZK95UyWpPSIeZVsl5H2z+a8qIkbdgqW0FklA2Bpmw=
     security_advisory: GO-2026-6617
     provenance: vcs-tag
     license: BSD-3-Clause
@@ -194,11 +194,11 @@ entries:
     kind: go-module
     canonical: google.golang.org/grpc
     source: https://github.com/grpc/grpc-go
-    version: v1.83.2
-    revision: 030ee8becb20ce4315d6bf2dfa26bdd876169dc4
-    published_at: 2026-08-25T15:47:16Z
-    evidence: https://proxy.golang.org/google.golang.org/grpc/@v/v1.83.2.info
-    checksum: h1:EManeRomTObA0BU7I8vXgg/78uE5MJ9M8B39EX2WscU=
+    version: v1.86.0
+    revision: a25e0fe9530f67e361a17bf95fcdbb62c5af1d9a
+    published_at: 2026-12-11T09:00:37Z
+    evidence: https://proxy.golang.org/google.golang.org/grpc/@v/v1.86.0.info
+    checksum: h1:6fjQ2dP70r1tBE0hu+9JwTqJQFM4DtwWP/nh21yt97k=
     provenance: vcs-tag
     license: Apache-2.0
     purpose: distributed module transport
@@ -207,11 +207,11 @@ entries:
     kind: go-module
     canonical: google.golang.org/protobuf
     source: https://go.googlesource.com/protobuf
-    version: v1.36.11
-    revision: 96a179180f0ad6bba9b1e7b6e38d0affb0168e9a
-    published_at: 2025-12-12T08:48:31Z
-    evidence: https://proxy.golang.org/google.golang.org/protobuf/@v/v1.36.11.info
-    checksum: h1:fV6ZwhNocDyBLK0dj+fg8ektcVegBBuEolpbTQyBNVE=
+    version: v1.36.12
+    revision: cdd4c5f7406e82462949c7a65defa9f3029c162d
+    published_at: 2026-08-10T13:29:45Z
+    evidence: https://proxy.golang.org/google.golang.org/protobuf/@v/v1.36.12.info
+    checksum: h1:pJOKDDOyeXErUroCihFAd5LQuwXBSpVnKGrj5o/fwxc=
     provenance: vcs-tag
     license: BSD-3-Clause
     purpose: generated protocol transport
@@ -233,11 +233,11 @@ entries:
     kind: go-module
     canonical: modernc.org/sqlite
     source: https://gitlab.com/cznic/sqlite
-    version: v1.53.0
-    revision: 6b32d1ee965dfe59bf2e50baeb6f451b67d6a71e
-    published_at: 2026-06-21T10:19:42Z
-    evidence: https://proxy.golang.org/modernc.org/sqlite/@v/v1.53.0.info
-    checksum: h1:20WG8N9q4ji/dEqGk4uiI0c6OPjSeLTNYGFCc3+7c1M=
+    version: v1.64.0
+    revision: 6a88625bbbb68b6e93f486ee2a6b04e00126e683
+    published_at: 2026-12-01T02:31:14Z
+    evidence: https://proxy.golang.org/modernc.org/sqlite/@v/v1.64.0.info
+    checksum: h1:xCoLcRc2g33gLkmaRrcsJLitr4TRMQGGb3H4HYs3mbM=
     provenance: vcs-tag
     license: BSD-3-Clause
     purpose: SQLite storage adapter
@@ -405,11 +405,11 @@ entries:
     kind: container-image
     canonical: mirror.gcr.io/library/golang
     source: https://github.com/docker-library/golang
-    version: 1.27.4-bookworm
-    revision: sha256:ce59b41415e2524ae99926fe1f37ce48ba8c194dcbd2a56a65436cdcefa2bd34
-    published_at: 2026-11-24T19:23:34.102246Z
-    evidence: https://hub.docker.com/layers/library/golang/1.27.4-bookworm/images/sha256-ce59b41415e2524ae99926fe1f37ce48ba8c194dcbd2a56a65436cdcefa2bd34
-    checksum: sha256:ce59b41415e2524ae99926fe1f37ce48ba8c194dcbd2a56a65436cdcefa2bd34
+    version: 1.27.5-bookworm
+    revision: sha256:d4287285014a0f2664e06158c254c19ac707abbdc2120e66cf6a5b6b6d29ed8f
+    published_at: 2026-12-08T19:25:07.632438Z
+    evidence: https://hub.docker.com/layers/library/golang/1.27.5-bookworm/images/sha256-d4287285014a0f2664e06158c254c19ac707abbdc2120e66cf6a5b6b6d29ed8f
+    checksum: sha256:d4287285014a0f2664e06158c254c19ac707abbdc2120e66cf6a5b6b6d29ed8f
     provenance: registry-digest
     license: BSD-3-Clause AND GPL-2.0-or-later
     purpose: Go toolchain that compiles every shipped binary
@@ -460,10 +460,10 @@ entries:
     canonical: mirror.gcr.io/library/postgres
     source: https://github.com/docker-library/postgres
     version: 18.7-alpine
-    revision: sha256:0115267ab5a509022df9319c77be365cef335adb71556c75f60f5360ee247e71
-    published_at: 2026-11-21T16:08:09.446184Z
+    revision: sha256:160c9d77c84f677c94b26bd4756374f9e5a482a2d225b727776e4d8ad864bf58
+    published_at: 2026-12-10T16:08:15.869329Z
     evidence: https://hub.docker.com/v2/repositories/library/postgres/tags/18.7-alpine
-    checksum: sha256:0115267ab5a509022df9319c77be365cef335adb71556c75f60f5360ee247e71
+    checksum: sha256:160c9d77c84f677c94b26bd4756374f9e5a482a2d225b727776e4d8ad864bf58
     provenance: registry-digest
     license: PostgreSQL
     purpose: PostgreSQL service used by the Shauth integration qualification
@@ -486,10 +486,10 @@ entries:
     canonical: mirror.gcr.io/moby/buildkit
     source: https://github.com/moby/buildkit
     version: buildx-stable-1
-    revision: sha256:baf6138eb8c37644800c7c913fba051e840ebb9ba13eaf92d92ef9a1712d0b4c
-    published_at: 2026-11-20T09:26:15Z
-    evidence: https://hub.docker.com/layers/moby/buildkit/buildx-stable-1/images/sha256-baf6138eb8c37644800c7c913fba051e840ebb9ba13eaf92d92ef9a1712d0b4c
-    checksum: sha256:baf6138eb8c37644800c7c913fba051e840ebb9ba13eaf92d92ef9a1712d0b4c
+    revision: sha256:806a47f64ca083ba5729962932a9a5221cce2caf09948e20e671161835091f0c
+    published_at: 2026-12-10T16:06:18.649042Z
+    evidence: https://hub.docker.com/layers/moby/buildkit/buildx-stable-1/images/sha256-806a47f64ca083ba5729962932a9a5221cce2caf09948e20e671161835091f0c
+    checksum: sha256:806a47f64ca083ba5729962932a9a5221cce2caf09948e20e671161835091f0c
     provenance: registry-digest
     license: Apache-2.0
     purpose: BuildKit daemon that docker/setup-buildx-action starts in CI
@@ -602,11 +602,11 @@ entries:
     kind: npm-package
     canonical: "@playwright/test"
     source: https://github.com/microsoft/playwright
-    version: 1.61.1
-    revision: 39e3553a4f283a41134d75d7e404484bd9e6865a
-    published_at: 2026-06-23T19:49:12Z
-    evidence: https://registry.npmjs.org/@playwright%2ftest/1.61.1
-    checksum: sha512-8nKv6+0RJSL9FE4jYOEGXnPeM/Hg12qZpmqzZjRh3qM0Y7c3z1mrOTfFLids72RDQYVh9WpLEfR5WdpNX4fkig==
+    version: 1.66.0
+    revision: 3c14ce782706e0a5c474a7034e5eafbd4fe0b7a4
+    published_at: 2026-12-10T19:55:20.615Z
+    evidence: https://registry.npmjs.org/@playwright%2ftest/1.66.0
+    checksum: sha512-P+EWb/ZNUIcVi5ohPAEZaNk1udV7Q+aW+AuQ4P2QKKOrU90AGjBL4TV0zZKNTON7KkEX6i7OQJisgwIqfozbAw==
     provenance: npm-registry-and-vcs-tag
     license: Apache-2.0
     purpose: Chromium, Firefox, and WebKit browser qualification
@@ -615,11 +615,11 @@ entries:
     kind: npm-package
     canonical: "@axe-core/playwright"
     source: https://github.com/dequelabs/axe-core-npm
-    version: 4.12.1
-    revision: 5f587f3a6a8aebfd1ca1bfdde5d93d6b4e1abe8f
-    published_at: 2026-06-23T15:31:17Z
-    evidence: https://registry.npmjs.org/@axe-core%2fplaywright/4.12.1
-    checksum: sha512-rMd7xriptqKpP+w5265i4Hdkv2X5kbu6uiBi/B2I7uf3hieRBM3qDCfaKPtxfiYb2mKXfF+yLODJwIx+Jv1GDw==
+    version: 4.14.1
+    revision: 722c21c130c574ad0aa52b27dc8eef12f03c89cd
+    published_at: 2026-11-24T15:59:38.852Z
+    evidence: https://registry.npmjs.org/@axe-core%2fplaywright/4.14.1
+    checksum: sha512-cSN1ijrWLnlOof22sPN4RtWGSoPpt7GzOVyOKomyhnPsy1fPNoRdBiJAUziuCRs8KoK50kKufiMUFt7itAuwOg==
     provenance: npm-registry-attestation-and-vcs-commit
     license: MPL-2.0
     purpose: automated WCAG checks in the three-engine browser qualification

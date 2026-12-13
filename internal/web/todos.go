@@ -536,11 +536,7 @@ func messageSourceURL(source domain.TodoSource) string {
 	if err != nil {
 		return appURL(string(source.Conversation), "", "", messageAnchor(source.MessageID), "")
 	}
-	before := ""
-	if cursor, cursorErr := domain.NewMessageCursor(domain.Message{ID: source.MessageID, CreatedAt: sourceTime.Add(time.Nanosecond)}); cursorErr == nil {
-		before = string(cursor)
-	}
-	return appURL(string(source.Conversation), "", before, messageAnchor(source.MessageID), "")
+	return messageLocation(source.Conversation, domain.Message{ID: source.MessageID, CreatedAt: sourceTime})
 }
 
 func (h Handler) channelReminderRow(r *http.Request, principal auth.Principal, filter todosFilter, reminder domain.ChannelReminder) channelReminderView {
@@ -938,15 +934,7 @@ func (h Handler) savedItemRow(r *http.Request, principal auth.Principal, channel
 	view.MarkUnreadURL = "/app/read/unread?" + url.Values{"channel": {string(item.Conversation)}, "ts": {string(timestamp)}}.Encode()
 	view.MachineTime = item.Message.CreatedAt.UTC().Format(time.RFC3339Nano)
 	view.DisplayTime = formatTime(item.Message.CreatedAt)
-	boundary := item.Message
-	boundary.CreatedAt = boundary.CreatedAt.Add(time.Nanosecond)
-	before := ""
-	if cursor, cursorErr := domain.NewMessageCursor(boundary); cursorErr == nil {
-		before = string(cursor)
-	}
-	// Open in Home shows the rest of the conversation or thread the item was
-	// shared in, scrolled to it.
-	view.SourceURL = appURL(string(item.Conversation), string(item.Message.ThreadTimestamp), before, messageAnchor(item.Message.ID), "")
+	view.SourceURL = messageLocation(item.Conversation, item.Message)
 	if author, authorErr := h.Messages.UserInfo(r.Context(), principal.WorkspaceID, principal.UserID, item.Message.AuthorID); authorErr == nil {
 		view.AuthorName = displayName(author)
 	}

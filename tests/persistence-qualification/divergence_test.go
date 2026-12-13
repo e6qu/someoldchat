@@ -260,9 +260,6 @@ func batchReadCursorsAgreeWithTheNewestMessage(t *testing.T, open opener) {
 	// longer has a shape.
 }
 
-// The Threads view is the first read of thread_follows there has ever been:
-// the table has stored follows since threads were built and nothing listed
-// them, so the two profiles had no opportunity to disagree until now.
 func followedThreadsAgreeAcrossProfiles(t *testing.T, open opener) {
 	ctx := context.Background()
 	f, closeRepository := newFixture(t, ctx, open)
@@ -316,6 +313,33 @@ func followedThreadsAgreeAcrossProfiles(t *testing.T, open opener) {
 		t.Fatalf("threads = %+v err = %v, want one unread reply after the cursor moved", page.Threads, err)
 	}
 
+	// The root author follows it on creation. Someone else's new reply
+	// must respect an explicit opt-out, including in the activity feed.
+	if err := f.repository.SetThreadFollowed(ctx, f.workspaceID, f.userID, f.channelID, rootTimestamp, false,
+		f.event("unfollow", "thread.unfollowed", string(f.channelID))); err != nil {
+		t.Fatal(err)
+	}
+	unfollowed := f.replyFrom(t, ctx, other, "after-unfollow", rootTimestamp, base.Add(3*time.Second))
+	page, err = f.repository.ListFollowedThreads(ctx, f.workspaceID, f.userID, domain.PageRequest{Limit: 10})
+	if err != nil || len(page.Threads) != 0 {
+		t.Fatalf("new reply restored an unfollowed thread: %+v, err=%v", page, err)
+	}
+	activity, err := f.repository.ListActivity(ctx, f.workspaceID, f.userID, domain.ActivityQuery{
+		Kinds: []domain.ActivityKind{domain.ActivityThread}, Page: domain.PageRequest{Limit: 10},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, item := range activity.Items {
+		if item.MessageID == unfollowed.ID {
+			t.Fatal("unfollowed reply generated thread activity")
+		}
+	}
+	if err := f.repository.SetThreadFollowed(ctx, f.workspaceID, f.userID, f.channelID, rootTimestamp, true,
+		f.event("refollow", "thread.followed", string(f.channelID))); err != nil {
+		t.Fatal(err)
+	}
+
 	// A deleted root leaves the view rather than becoming a row that opens onto
 	// nothing.
 	root.Deleted = true
@@ -356,6 +380,11 @@ func followedThreadsSurviveMoreRootsThanOneChunk(t *testing.T, open opener) {
 	if len(page.Threads) != 200 || !page.HasMore {
 		t.Fatalf("threads = %d hasMore = %v, want a full page of 200 and more to come", len(page.Threads), page.HasMore)
 	}
+	last, err := f.repository.ListFollowedThreads(ctx, f.workspaceID, f.userID, domain.PageRequest{Limit: 200, Cursor: page.NextCursor})
+	if err != nil || len(last.Threads) != roots-200 || last.HasMore || last.NextCursor != "" {
+		t.Fatalf("last page: %d rows, hasMore=%v, cursor=%q, err=%v", len(last.Threads), last.HasMore, last.NextCursor, err)
+	}
+	page.Threads = append(page.Threads, last.Threads...)
 	// Every row is distinct and carries the root it names: a chunk boundary
 	// that repeated or dropped a batch would still fill the page.
 	seen := make(map[domain.MessageTimestamp]struct{}, len(page.Threads))

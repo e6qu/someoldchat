@@ -816,7 +816,7 @@ func TestReminderTimeAcceptsTheRelativeFormAndNamesWhatItCannotParse(t *testing.
 	if envelope := decodeEnvelope(t, callAPI(t, handler, http.MethodPost, "/api/reminders.add", "text=standup&time=in+15+minutes")); !envelope.OK {
 		t.Fatalf("natural language time: body=%+v", envelope)
 	}
-	for _, phrase := range []string{"whenever", "in 15 fortnights", "every blue moon", "yesterday"} {
+	for _, phrase := range []string{"whenever", "in 15 fortnights", "every blue moon", "yesterday", "in 18446744073709551617 minutes", "in 5124096 hours", "in 9223372036854775807 years", "9223372036854775807"} {
 		if envelope := decodeEnvelope(t, callAPI(t, handler, http.MethodPost, "/api/reminders.add", "text=standup&time="+url.QueryEscape(phrase))); envelope.Error != "cannot_parse" {
 			t.Fatalf("time=%q: body=%+v, want cannot_parse", phrase, envelope)
 		}
@@ -1357,9 +1357,48 @@ func TestReminderRecurrenceObjectSetsHowItRepeats(t *testing.T) {
 	if daily["ok"] != true || daily["reminder"].(map[string]any)["recurring"] != true {
 		t.Fatalf("daily recurrence in a JSON body = %v", daily)
 	}
-	for _, bad := range []string{`{"frequency":"weekly"}`, `{"frequency":"hourly"}`, `{"frequency":"daily","weekdays":["monday"]}`, `{"frequency":"weekly","weekdays":["someday"]}`, `weekly`} {
+	weekly := add(`{"text":"sync","time":"next week","recurrence":{"frequency":"weekly"}}`, "application/json")
+	if weekly["ok"] != true || weekly["reminder"].(map[string]any)["recurring"] != true {
+		t.Fatalf("weekly without weekdays = %v", weekly)
+	}
+	for _, bad := range []string{`{"frequency":"hourly"}`, `{"frequency":"daily","weekdays":["monday"]}`, `{"frequency":"weekly","weekdays":["someday"]}`, `weekly`} {
 		if refused := add(url.Values{"text": {"x"}, "time": {"300"}, "recurrence": {bad}}.Encode(), "application/x-www-form-urlencoded"); refused["error"] != "cannot_parse" {
 			t.Errorf("recurrence %s = %v, want cannot_parse", bad, refused)
+		}
+	}
+}
+
+func TestReminderAddNextWeekUsesProfileZone(t *testing.T) {
+	handler, repository := testHandlerWithStore()
+	zone, err := time.LoadLocation("Asia/Kathmandu")
+	if err != nil {
+		t.Fatal(err)
+	}
+	messages := service.Messages{Store: repository}
+	if _, err := messages.SetUserProfile(context.Background(), "T1", "U1", "U1", domain.UserProfile{Timezone: zone.String()}); err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now().In(zone)
+	response := callAPI(t, handler, http.MethodPost, "/api/reminders.add", "text=sync&time=next+week+at+3%3A30+pm")
+	var result struct {
+		OK       bool
+		Reminder struct{ Time int64 }
+	}
+	if err := json.Unmarshal(response.Body.Bytes(), &result); err != nil || !result.OK {
+		t.Fatal(response.Body.String())
+	}
+	got := time.Unix(result.Reminder.Time, 0).In(zone)
+	if got.Weekday() != time.Monday || got.Hour() != 15 || got.Minute() != 30 || !got.After(now) || got.After(now.AddDate(0, 0, 8)) {
+		t.Fatalf("next week in %v = %s", zone, got)
+	}
+}
+
+func TestReminderAddRejectsBotRecipients(t *testing.T) {
+	handler, _ := testHandlerWithStore()
+	for id, want := range map[string]string{"USLACKBOT": "cannot_add_slackbot", "U2": "cannot_add_bot"} {
+		response := callAPI(t, handler, http.MethodPost, "/api/reminders.add", "text=sync&time=300&user="+id)
+		if got := decodeEnvelope(t, response); got.OK || got.Error != want {
+			t.Errorf("%s: %s, want %s", id, response.Body, want)
 		}
 	}
 }

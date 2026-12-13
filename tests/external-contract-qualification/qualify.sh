@@ -89,6 +89,8 @@ keep_changed_page() {
 assertions=0
 failures=0
 sign_in_url='https://slack.com/help/articles/212681477-Sign-in-to-Slack'
+threads_url='https://slack.com/help/articles/115000769927-Use-threads-to-organize-discussions'
+edit_message_url='https://slack.com/help/articles/202395258-Edit-or-delete-messages'
 keyboard_url='https://slack.com/help/articles/201374536-Slack-keyboard-shortcuts-and-commands'
 keyboard_navigation_url='https://slack.com/help/articles/115003340723-Navigate-Slack-with-your-keyboard'
 dm_url='https://slack.com/help/articles/212281468-Understand-direct-messages'
@@ -149,6 +151,8 @@ team_preferences_url='https://docs.slack.dev/reference/methods/team.preferences.
 auth_teams_url='https://docs.slack.dev/reference/methods/auth.teams.list/'
 
 fetch "$sign_in_url" "$work/sign-in.html"
+fetch "$threads_url" "$work/threads.html"
+fetch "$edit_message_url" "$work/edit-message.html"
 fetch "$keyboard_url" "$work/keyboard.html"
 fetch "$keyboard_navigation_url" "$work/keyboard-navigation.html"
 fetch "$dm_url" "$work/dm.html"
@@ -210,6 +214,20 @@ fetch "$auth_teams_url" "$work/auth-teams.html"
 
 assert_contains "$work/sign-in.html" 'Sign in to your workspace' \
 	'[AUTH-01] workspace sign-in is an explicit first-party journey' "$sign_in_url"
+assert_contains "$work/keyboard.html" 'Mark a message as unread' \
+	'[MSG-02] a modifier click marks a message unread' "$keyboard_url"
+assert_contains "$work/keyboard-navigation.html" 'to move focus to the first unread message' \
+	'[MSG-02] a shortcut focuses the first unread message' "$keyboard_navigation_url"
+assert_contains "$work/keyboard-navigation.html" 'To open the Message Actions menu' \
+	'[ACT-01] keyboard users can open message actions' "$keyboard_navigation_url"
+assert_contains "$work/edit-message.html" 'any member can edit their messages' \
+	'[MSG-03] authors can edit by default' "$edit_message_url"
+assert_contains "$work/edit-message.html" 'Delete a message' \
+	'[MSG-04] Slack supports deleting messages' "$edit_message_url"
+assert_contains "$work/threads.html" 'Threads with unread replies will appear at the top' \
+	'[THREAD-01] unread threads come first' "$threads_url"
+assert_contains "$work/threads.html" 'Send reply to this channel' \
+	'[THREAD-02] a reply can be sent to the channel after posting' "$threads_url"
 assert_contains "$work/keyboard.html" 'Start a search' \
 	'[SEARCH-01] global search has an official keyboard shortcut' "$keyboard_url"
 assert_contains "$work/keyboard.html" 'Search in the current conversation' \

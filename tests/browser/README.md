@@ -5,7 +5,8 @@ This suite runs the seeded journeys in Chromium, Firefox, and WebKit.
 
 ## Running
 
-From the repository root:
+Use Node.js 22.12.0 or later for the pinned accessibility scanner. CI uses
+Node.js 24.7.0. Run these commands from the repository root.
 
 ```sh
 make browser-qualification        # npm ci, install browsers, run the suite
@@ -72,7 +73,9 @@ The suite exercises behavior that server-side tests cannot observe:
   screen-share controls with synthetic devices, and, as two signed-in members
   in two browsers, an invitation found in the invitee's Activity, joining,
   leaving while the huddle goes on, and ending for everyone, followed live by
-  the other member's header and window.
+  the other member's header and window. In Chromium and Firefox, one member
+  leaves and the other navigates away. The suite checks that the microphone,
+  peer connection, audio context and live streams are released.
 - **Sign-out:** signing out through the UI, a signed-out destination that stays
   terminal across reload, no invented sign-in route when the fixture has no
   provider, and a revoked session that cannot reopen a protected page.
@@ -86,11 +89,10 @@ Every test title carries one or more stable IDs from the normative
 Accessibility scans run `@axe-core/playwright` with the WCAG 2.0/2.1 A/AA and
 WCAG 2.2 AA tags across many surfaces, including the desktop workspace, the
 conversation switcher, Browse channels, the status dialog, bookmarks and Pins,
-and the workflow builder and run views, and fail on serious or critical
-violations. The suite also checks that the shell reflows without sideways
-scrolling at 320 CSS pixels and at 200% zoom. These automated checks
-complement, but do not replace, manual screen-reader, keyboard, and zoom
-evidence.
+and the workflow builder and run views, and fail on every violation
+reported under those tags. The suite also checks reduced motion, selection
+and focus in forced colors where supported, and reflow at 320 CSS pixels
+and 200% zoom. Manual screen-reader, keyboard and zoom checks remain necessary.
 
 The [`probes/`](probes/README.md) directory holds standalone reproductions
 that the suite never runs.
@@ -115,3 +117,26 @@ The official Slack SDK suites are separate; see
 [`../official-sdk-qualification`](../official-sdk-qualification/README.md).
 Repository build and release checks are listed in the
 [repository overview](../../README.md#development-commands).
+
+## Visual comparisons
+
+Run `npm run test:visual --prefix tests/browser` after installing the pinned
+Chromium build. This separate suite starts an isolated memory server on
+127.0.0.1 port 18284. It compares the start of a channel, a busy conversation
+with the formatting bar hidden, a thread and scoped search results at
+1196 × 800 and 320 × 640 in light and dark mode. It also checks horizontal
+overflow and applies the same automated WCAG rules as the functional suite.
+
+| View | Desktop | Phone |
+|---|---|---|
+| Channel start | [Light](visual/baselines/darwin/desktop-channel-light.png) · [Dark](visual/baselines/darwin/desktop-channel-dark.png) | [Light](visual/baselines/darwin/phone-channel-light.png) · [Dark](visual/baselines/darwin/phone-channel-dark.png) |
+| Conversation history | [Light](visual/baselines/darwin/desktop-history-light.png) · [Dark](visual/baselines/darwin/desktop-history-dark.png) | [Light](visual/baselines/darwin/phone-history-light.png) · [Dark](visual/baselines/darwin/phone-history-dark.png) |
+| Thread | [Light](visual/baselines/darwin/desktop-thread-light.png) · [Dark](visual/baselines/darwin/desktop-thread-dark.png) | [Light](visual/baselines/darwin/phone-thread-light.png) · [Dark](visual/baselines/darwin/phone-thread-dark.png) |
+| Scoped search | [Light](visual/baselines/darwin/desktop-search-light.png) · [Dark](visual/baselines/darwin/desktop-search-dark.png) | [Light](visual/baselines/darwin/phone-search-light.png) · [Dark](visual/baselines/darwin/phone-search-dark.png) |
+
+The checked-in [reference screenshots](visual/baselines/darwin) use macOS.
+Playwright keeps each platform separate because system fonts and rendering
+differ. The fixture normalizes visible clock labels and uses two member
+sessions, real messages, replies and reactions. To review an intentional design
+change, inspect the diffs, run `npm run test:visual --prefix tests/browser -- --update-snapshots`,
+review the resulting images and run the comparison again.

@@ -21,7 +21,7 @@ const (
 	composerIconVideo     = `<svg viewBox="0 0 20 20" aria-hidden="true" focusable="false"><rect x="2.5" y="5" width="10.5" height="10" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="m13 8.5 4.5-2.5v8L13 11.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>`
 	composerIconAudio     = `<svg viewBox="0 0 20 20" aria-hidden="true" focusable="false"><rect x="7.5" y="2.5" width="5" height="9" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M4.5 9.5a5.5 5.5 0 0 0 11 0M10 15v2.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>`
 	composerIconSlash     = `<svg viewBox="0 0 20 20" aria-hidden="true" focusable="false"><rect x="2.5" y="2.5" width="15" height="15" rx="3" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="m12.5 6-5 8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>`
-	composerIconSend      = `<svg viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M3 10 17 3.5 13 17l-3.2-5.3zM9.8 11.7 17 3.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>`
+	composerIconSend      = `<svg viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M2 2.5 18.5 10 2 17.5V12l9-2-9-2z" fill="currentColor"/></svg>`
 	composerIconChevron   = `<svg viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="m6 8 4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`
 )
 
@@ -65,12 +65,14 @@ const composerPartial = `{{define "composer"}}  {{if .CanUpload}}<form class="up
     <textarea id="{{.IDPrefix}}text" class="composer-input" name="text" rows="2"{{if .Autofocus}} autofocus{{end}} role="combobox" aria-describedby="{{.IDPrefix}}composer-hint {{.IDPrefix}}composer-count" aria-autocomplete="list" aria-haspopup="listbox" aria-controls="{{.IDPrefix}}composer-suggestions" aria-expanded="false" {{ariaKeyshortcuts "Send the message"}} placeholder="{{.Label}}">{{.Draft}}</textarea>
     <div class="composer-suggestions" id="{{.IDPrefix}}composer-suggestions" role="listbox" aria-label="Suggestions" hidden></div>
     <div class="composer-attachments" id="{{.IDPrefix}}upload-preview" role="group" aria-label="Attachments">{{range .DraftAttachments}}<span class="staged-file">{{.Name}}</span>{{end}}</div>
-    {{if .Thread}}<label class="composer-broadcast"><input type="checkbox" name="reply_broadcast" value="true"{{if .Broadcast}} checked{{end}}> {{.BroadcastLabel}}</label>{{end}}
+    {{if .BroadcastLabel}}<label class="composer-broadcast"><input type="checkbox" name="reply_broadcast" value="true"{{if .Broadcast}} checked{{end}}> {{.BroadcastLabel}}</label>{{end}}
     <div class="composer-footer">
       <div class="composer-toolbar" role="toolbar" aria-label="Composer actions">
         <details class="composer-menu composer-plus"><summary class="composer-tool composer-plus-button" role="button" aria-expanded="false" aria-label="Attach" aria-haspopup="menu" data-tip="Attach">` + composerIconPlus + `</summary>
           <div class="composer-popover" role="menu" aria-label="Attach">
-            {{if .CanUpload}}<button type="button" role="menuitem" data-composer-action="upload" {{ariaKeyshortcuts "Attach a file"}}>Upload from your computer</button>{{end}}
+            {{if .CanUpload}}<button type="button" role="menuitem" data-composer-action="upload" {{ariaKeyshortcuts "Attach a file"}}>Upload from your computer</button>
+            <button type="button" role="menuitem" data-record-clip="video" aria-haspopup="dialog" aria-controls="clip-recorder">Record video clip</button>
+            <button type="button" role="menuitem" data-record-clip="audio" aria-haspopup="dialog" aria-controls="clip-recorder">Record audio clip</button>{{end}}
             <a role="menuitem" href="/app/canvases?channel={{.Channel}}">Canvas</a>
             <a role="menuitem" href="/app/lists?channel={{.Channel}}">List</a>
             <a role="menuitem" href="/app/workflows?channel={{.Channel}}">Workflow</a>
@@ -127,9 +129,23 @@ const composerPartial = `{{define "composer"}}  {{if .CanUpload}}<form class="up
   </dialog>{{end}}
   {{if .CanUpload}}<dialog class="clip-recorder" id="clip-recorder" aria-labelledby="clip-recorder-title" aria-describedby="clip-recorder-status">
     <h2 id="clip-recorder-title">Record a clip</h2>
-    <p id="clip-recorder-status" role="status" aria-live="polite">Choose an audio or video clip from the composer.</p>
-    <video id="clip-recorder-preview" autoplay muted playsinline hidden></video>
-    <div class="clip-recorder-actions"><button type="button" id="clip-recorder-cancel">Cancel</button><button class="clip-stop" type="button" id="clip-recorder-stop" disabled>Stop recording</button></div>
+    <p id="clip-recorder-status" role="status">Choose what to record.</p>
+    <div class="clip-sources" id="clip-sources">
+      <button type="button" id="clip-camera" aria-pressed="false">{{icon "video"}}Camera</button>
+      <button type="button" id="clip-screen" aria-pressed="false">{{icon "screen"}}Share screen</button>
+    </div>
+    <video id="clip-recorder-preview" aria-label="Video preview" autoplay muted playsinline hidden></video>
+    <div class="clip-devices" id="clip-devices">
+      <label>Camera<select id="clip-video-input"><option value="">Default camera</option></select></label>
+      <label>Microphone<select id="clip-audio-input"><option value="">Default microphone</option></select></label>
+    </div>
+    <div class="clip-recorder-actions">
+      <button type="button" id="clip-recorder-cancel">Cancel</button>
+      <span role="timer" id="clip-time" hidden></span>
+      <button type="button" id="clip-mute" aria-label="Mute microphone">Mute</button>
+      <button type="button" id="clip-record" class="clip-record" disabled>Record</button>
+      <button type="button" id="clip-recorder-stop" class="clip-stop" hidden>Stop recording</button>
+    </div>
   </dialog>
   <dialog class="composer-dialog" id="composer-snippet-dialog" aria-labelledby="composer-snippet-title">
     <form method="dialog" class="composer-dialog-form" data-snippet-form>
@@ -188,9 +204,9 @@ const composerStyle = `<style>
 .composer-wrap{grid-area:composer;padding:6px 20px 4px;background:var(--panel-strong);min-width:0}
 .thread:has(.thread-composer-wrap){display:flex;flex-direction:column;overflow:hidden}
 .thread:has(.thread-composer-wrap)>#thread-messages{flex:1 1 auto;min-height:0;overflow:auto}
-.thread-composer-wrap{grid-area:auto;flex:0 0 auto;padding:8px 16px 12px;background:var(--panel)}
-.composer{position:relative;border:1px solid var(--field-line);border-radius:9px;background:var(--panel-strong);padding:0;min-width:0}
-.composer:focus-within{border-color:var(--focus);box-shadow:0 0 0 1px var(--focus)}
+.thread-composer-wrap{grid-area:auto;flex:0 0 auto;padding:8px 16px 12px;background:var(--panel-strong)}
+.composer{position:relative;border:1px solid var(--field-line);border-radius:8px;box-shadow:0 1px 3px #00000014;background:var(--panel-strong);padding:0;min-width:0}
+.composer:focus-within{border-color:var(--text);box-shadow:0 0 0 1px var(--text)}
 .composer.is-error{border-color:var(--danger)}
 .composer.is-dragging{border-color:var(--action);box-shadow:0 0 0 3px color-mix(in srgb,var(--action) 25%,transparent)}
 .composer>.form-error{margin:8px 8px 0}
@@ -214,6 +230,8 @@ const composerStyle = `<style>
 .composer-tool::-webkit-details-marker{display:none}
 .composer-tool svg{width:18px;height:18px}
 .composer-tool:hover,.composer-tool:focus-visible,.composer-menu[open]>.composer-tool{background:var(--hover);color:var(--text)}
+.composer-tool[data-format-toggle][aria-pressed=true]:not(:hover){background:transparent}
+.composer-tool[data-format-toggle][aria-pressed=true] svg{border-bottom:1px solid currentColor}
 .composer-tool[aria-pressed=true]{background:color-mix(in srgb,var(--action) 18%,transparent);color:var(--text)}
 .composer-plus-button{border-radius:50%;background:var(--hover)}
 .composer-separator{width:1px;height:18px;margin:0 4px;background:var(--line)}
@@ -222,6 +240,7 @@ const composerStyle = `<style>
 [data-tip]:hover::after,[data-tip]:focus-visible::after{content:attr(data-tip);position:absolute;z-index:20;bottom:calc(100% + 6px);left:50%;transform:translateX(-50%);padding:4px 8px;border-radius:5px;background:var(--text);color:var(--bg);font-size:12px;font-weight:700;white-space:nowrap;pointer-events:none}
 .composer-menu{position:relative}
 .composer-menu>summary{list-style:none}
+.composer-popover,.schedule-popover{max-height:calc(100dvh / var(--zoom, 1) - 174px);overflow:auto}
 .composer-popover{position:absolute;z-index:12;left:0;bottom:calc(100% + 6px);display:grid;min-width:230px;max-width:min(320px,calc(100vw / var(--zoom, 1) - 32px));border:1px solid var(--line);border-radius:8px;background:var(--panel-strong);box-shadow:var(--shadow);padding:6px}
 .composer-popover button,.composer-popover a{display:flex;width:100%;min-height:32px;align-items:center;border:0;border-radius:5px;background:transparent;color:var(--text);padding:6px 10px;text-align:left;text-decoration:none;font:inherit;cursor:pointer}
 .composer-popover button:hover,.composer-popover button:focus-visible,.composer-popover a:hover,.composer-popover a:focus-visible{background:var(--action);color:var(--on-strong)}
@@ -303,5 +322,20 @@ const composerStyle = `<style>
 .composer-hint{display:none}
 .composer-toolbar .composer-separator{display:none}
 .composer-tool{width:32px;height:32px}
+}
+@media(max-width:380px){
+.composer-toolbar,.composer-format,.composer-footer{gap:1px}
+.composer-format .composer-separator{display:none}
+.composer-tool,.thread-composer-wrap .composer-tool{width:29px;height:34px}
+.thread-composer-wrap{padding:6px 8px 4px}
+.composer-format .composer-tool{height:30px}
+}
+@media(max-height:520px){
+.composer-input,.composer-editor{max-height:calc(22dvh / var(--zoom, 1))}
+.composer-below:has(.composer-hint:only-child){display:none}
+.thread:has(.thread-composer-wrap)>#thread-messages{min-height:84px}
+.thread:has(.thread-composer-wrap){overflow-y:auto}
+.channel-composer-wrap{max-height:calc(45dvh / var(--zoom, 1));overflow-y:auto}
+.composer-wrap:has(details[open]){overflow:visible}
 }
 </style>`

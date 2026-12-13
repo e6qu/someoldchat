@@ -252,8 +252,9 @@ func nextRecurrence(recurrence domain.ReminderRecurrence, weekdays []time.Weekda
 	afterLocal := after.In(location)
 	next := due.In(location)
 	for !next.After(afterLocal) {
-		next = domain.AdvanceReminder(recurrence, weekdays, anchorLocal, next, location)
-		if next.IsZero() {
+		previous := next
+		next = domain.AdvanceReminder(recurrence, weekdays, anchorLocal, previous, location)
+		if next.IsZero() || !next.After(previous) {
 			return time.Time{}, store.InvalidArgument("reminder recurrence is invalid")
 		}
 	}

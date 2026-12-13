@@ -998,10 +998,8 @@ type Store interface {
 	SetConversationNotificationPreferences(context.Context, domain.ConversationNotificationPreferences, events.Event) error
 	IsThreadFollowed(context.Context, domain.WorkspaceID, domain.UserID, domain.ConversationID, domain.MessageTimestamp) (bool, error)
 	SetThreadFollowed(context.Context, domain.WorkspaceID, domain.UserID, domain.ConversationID, domain.MessageTimestamp, bool, events.Event) error
-	// ListFollowedThreads is the Threads view. It answers newest-reply-first,
-	// because a threads view ordered by anything else is a list of threads the
-	// member has already dealt with. A followed thread whose root has been
-	// deleted is omitted rather than shown as an empty row.
+	// ListFollowedThreads puts threads with unread replies first, then
+	// orders each group by latest reply. Deleted roots are omitted.
 	ListFollowedThreads(context.Context, domain.WorkspaceID, domain.UserID, domain.PageRequest) (domain.FollowedThreadPage, error)
 	// DueWorkflowDelays lists the delay steps whose wake time has passed. A
 	// workspace of "" asks across every workspace, which is what the global

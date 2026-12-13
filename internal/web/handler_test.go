@@ -1290,7 +1290,7 @@ func TestTimelineRendersTheNewestMessagesWithWorkingPagination(t *testing.T) {
 	}
 	body := response.Body.String()
 	requireContains(t, "latest timeline", body, "note-130", "note-081", "Show older messages")
-	requireMissing(t, "latest timeline", body, "note-001", "note-080", "Jump to the latest messages")
+	requireMissing(t, "latest timeline", body, "note-001", "note-080", "Jump to the latest messages", `class="channel-start"`)
 
 	older := regexp.MustCompile(`<a href="(/app\?before=[^"]+)">Show older messages</a>`).FindStringSubmatch(body)
 	if older == nil {
@@ -1301,7 +1301,7 @@ func TestTimelineRendersTheNewestMessagesWithWorkingPagination(t *testing.T) {
 		t.Fatalf("older history status=%d body=%s", previous.Code, previous.Body)
 	}
 	requireContains(t, "older history", previous.Body.String(), "note-031", "note-080", "Jump to the latest messages", "Show older messages", "Show newer messages")
-	requireMissing(t, "older history", previous.Body.String(), "note-130", "note-081")
+	requireMissing(t, "older history", previous.Body.String(), "note-130", "note-081", `class="channel-start"`)
 
 	// The jumped-back window is not the latest, so it pages forward as well as
 	// back. "Show newer messages" returns a screen toward the present, beginning
@@ -1352,8 +1352,8 @@ func TestWorkspaceShellNamesConversationsAndAuthors(t *testing.T) {
 		`aria-label="Mention someone"`,
 		`data-kind="person" data-id="U1" data-name="Ada Developer"`,
 		`data-profile-user="U1">Ada Developer</a>`,
-		`<div class="avatar" aria-hidden="true" data-profile-user="U1">A</div>`,
-		`<span class="self-avatar" aria-hidden="true">A<span class="presence-dot">`,
+		`data-profile-user="U1">A</div>`,
+		`aria-hidden="true">A<span class="presence-dot">`,
 		// Slack's header carries the member count as a face pile that opens the
 		// member list, and the topic beside the conversation's name.
 		`aria-label="1 member — open the member list"`,
@@ -1371,13 +1371,14 @@ func TestWorkspaceShellNamesConversationsAndAuthors(t *testing.T) {
 // the status prose as its tooltip.
 func TestTimelineProjectsAuthorStatusBesideTheName(t *testing.T) {
 	s, mux := browserWorkspace(t, []string{string(auth.ScopeChannelsHistory)})
-	if _, err := s.UpdateUserProfile(context.Background(), "T1", "U1", domain.UserProfile{StatusEmoji: ":tada:", StatusText: "Shipping"},
+	if _, err := s.UpdateUserProfile(context.Background(), "T1", "U1", domain.UserProfile{StatusEmoji: ":tada:", StatusText: "Shipping", Image72: "https://example.com/ada.png"},
 		events.Event{ID: "EP1", WorkspaceID: "T1", Topic: "user_change", Payload: "U1", CreatedAt: time.Unix(1700000000, 0).UTC()}); err != nil {
 		t.Fatal(err)
 	}
 	seedMessage(t, s, "M1", "hello", time.Unix(1700000000, 0).UTC())
 	body := get(t, mux, "/app?channel=Cdev").Body.String()
 	requireContains(t, "author status projection", body,
+		`data-profile-user="U1"><img src="https://example.com/ada.png" alt="">`,
 		`data-profile-user="U1">Ada Developer</a><span class="author-status" title="Shipping"><span class="standard-emoji" role="img" aria-label=":tada:">`,
 	)
 }
@@ -1387,7 +1388,7 @@ func TestTimelineProjectsAuthorStatusBesideTheName(t *testing.T) {
 // onto it even when the recorded author id carries one.
 func TestAppMessageDoesNotProjectAHumanStatus(t *testing.T) {
 	s, mux := browserWorkspace(t, []string{string(auth.ScopeChannelsHistory)})
-	if _, err := s.UpdateUserProfile(context.Background(), "T1", "U1", domain.UserProfile{StatusEmoji: ":tada:", StatusText: "Shipping"},
+	if _, err := s.UpdateUserProfile(context.Background(), "T1", "U1", domain.UserProfile{StatusEmoji: ":tada:", StatusText: "Shipping", Image72: "https://example.com/ada.png"},
 		events.Event{ID: "EP1", WorkspaceID: "T1", Topic: "user_change", Payload: "U1", CreatedAt: time.Unix(1700000000, 0).UTC()}); err != nil {
 		t.Fatal(err)
 	}
@@ -1399,6 +1400,9 @@ func TestAppMessageDoesNotProjectAHumanStatus(t *testing.T) {
 	body := get(t, mux, "/app?channel=Cdev").Body.String()
 	requireContains(t, "app message renders", body, "deploy done")
 	requireMissing(t, "no human status on an app message", body, `class="author-status"`)
+	timeline := get(t, mux, "/app/timeline?channel=Cdev").Body.String()
+	requireContains(t, "app message fragment", timeline, "deploy done")
+	requireMissing(t, "app avatar", timeline, "ada.png")
 }
 
 // TestPeopleDirectoryRendersStatusEmojiAsAGlyph covers the Boy Scout fix: the
@@ -2485,7 +2489,7 @@ func TestComposerAndMessagesUseWorkspaceEmojiAndVisibleChannelReferences(t *test
 	}
 	reactionBody := get(t, mux, "/app?channel=Cdev").Body.String()
 	requireContains(t, "custom reaction", reactionBody,
-		`aria-label="You reacted with :party_parrot:. Remove your reaction"`,
+		`aria-label="1 · You reacted with :party_parrot:. Remove your reaction"`,
 		`src="https://cdn.example/party.png" alt=":party_parrot:"`,
 	)
 
@@ -2714,6 +2718,11 @@ func TestTimelineFragmentServesTheLiveRegion(t *testing.T) {
 		requireMissing(t, "fragment "+target, response.Body.String(), "<html", "<body")
 		if strings.HasPrefix(target, "/app/timeline") {
 			requireContains(t, "fragment "+target, response.Body.String(), `class="message"`, "hello")
+			if strings.Contains(target, "thread=") {
+				requireMissing(t, "thread", response.Body.String(), `class="channel-start"`)
+			} else {
+				requireContains(t, "timeline", response.Body.String(), "Welcome to #general!")
+			}
 		}
 	}
 	if !strings.Contains(page, `data-live="true"`) {
@@ -3771,7 +3780,7 @@ func TestReactionChipsAreNotControlsForAReaderWhoCannotReact(t *testing.T) {
 		t.Fatal(err)
 	}
 	body := get(t, mux, "/app?channel=Cdev").Body.String()
-	requireContains(t, "read-only chip", body, `<span class="chip" role="img" title="You reacted with :wave:" aria-label="You reacted with :wave:">`)
+	requireContains(t, "read-only chip", body, `<span class="chip" role="img" title="You reacted with :wave:" aria-label="1 · You reacted with :wave:">`)
 	requireMissing(t, "read-only chip", body, `<button class="chip"`, `aria-label="Add reaction"`)
 }
 
@@ -4085,7 +4094,7 @@ func TestThemeIsResolvedBeforeTheFirstPaint(t *testing.T) {
 }
 
 func TestHTMXPostMessage(t *testing.T) {
-	s, mux := browserWorkspace(t, []string{string(auth.ScopeChatWrite), string(auth.ScopeChannelsHistory)})
+	s, mux := browserWorkspace(t, []string{string(auth.ScopeChatWrite), string(auth.ScopeChannelsHistory), string(auth.ScopeSearchRead)})
 	var form bytes.Buffer
 	writer := multipart.NewWriter(&form)
 	if err := writer.WriteField("text", "hello"); err != nil {
@@ -4837,6 +4846,14 @@ func TestSearchPageSupportsTypedResultsFiltersAndConversationScope(t *testing.T)
 		t.Fatal(err)
 	}
 
+	filesTab := get(t, mux, "/app?channel=Cdev&tab=files")
+	requireContains(t, "conversation files", filesTab.Body.String(), `id="channel-files"`, "Needle notes", "/app/files/Fneedle/view?channel=Cdev")
+	requireMissing(t, "conversation files", filesTab.Body.String(), "Needle elsewhere", `id="composer"`, `id="timeline"`)
+	for _, kind := range []string{"files", "messages"} {
+		conflict := get(t, mux, "/app/search?scope=channel&channel=Cdev&q=needle+in%3Aother&type="+kind)
+		requireContains(t, kind+" scope conflict", conflict.Body.String(), "0 results for")
+		requireMissing(t, kind+" scope conflict", conflict.Body.String(), "<mark>needle</mark> elsewhere", "<mark>Needle</mark> elsewhere")
+	}
 	blankScope := get(t, mux, "/app/search?type=messages&scope=channel&channel=Cdev")
 	requireContains(t, "blank scoped search", blankScope.Body.String(), "Searching only this conversation", `name="scope" value="channel"`)
 
@@ -4854,8 +4871,11 @@ func TestSearchPageSupportsTypedResultsFiltersAndConversationScope(t *testing.T)
 	requireContains(t, "file search", files.Body.String(), "<mark>Needle</mark> notes", "<mark>Needle</mark> elsewhere", "text/plain", "/app/files/Fneedle/view", "/app/files/Fneedle\"", "2 results for “needle”")
 	scopedFiles := get(t, mux, "/app/search?q=needle&type=files&scope=channel&channel=Cdev")
 	// One result is "1 result", not "1 results", and the scope is a named chip.
-	requireContains(t, "scoped file search", scopedFiles.Body.String(), "<mark>Needle</mark> notes", "1 result for “needle”", `class="scope-chip">in: #general`)
+	requireContains(t, "scoped file search", scopedFiles.Body.String(), "<mark>Needle</mark> notes", "1 result for “needle”", `class="scope-chip"><span>in: #general`, `id="workspace-search"`, `name="type" value="files"`, `name="scope" value="channel"`)
 	requireMissing(t, "scoped file search", scopedFiles.Body.String(), "<mark>Needle</mark> elsewhere")
+	if fields := strings.Count(scopedFiles.Body.String(), `type="search" name="q"`); fields != 1 {
+		t.Errorf("workspace search fields = %d, want one", fields)
+	}
 
 	// The results region, not the page: the frame around it links to the
 	// reader's own profile from the avatar menu on every page.
@@ -5322,12 +5342,12 @@ func TestMembersPageRendersDurableProfiles(t *testing.T) {
 	}
 	// The form mirrors the limits the service enforces without exposing the
 	// seven size-specific image fields in Slack's API model.
-	requireContains(t, "profile form", res.Body.String(), `maxlength="80"`, `maxlength="100"`, `name="avatar_url"`, `type="url" maxlength="2048"`, `name="status_expiration" value="4102444800"`, `action="/app/presence"`, "Active (automatic)", "bob, away. Open profile", "💬 Heads down", "Schedule a status", "No scheduled statuses.")
+	requireContains(t, "profile form", res.Body.String(), `maxlength="80"`, `maxlength="100"`, `name="avatar_url"`, `type="url" maxlength="2048"`, `name="status_expiration" value="4102444800"`, `action="/app/presence"`, "Active (automatic)", `data-profile-user="U2" aria-description="Away. Open profile"`, "💬 Heads down", "Schedule a status", "No scheduled statuses.")
 	// A member is active only while one of their clients is connected.
 	if _, err := (service.Messages{Store: s}).OpenClientConnection(context.Background(), "T1", "U2"); err != nil {
 		t.Fatal(err)
 	}
-	requireContains(t, "a connected member", get(t, mux, "/app/members").Body.String(), "bob, active. Open profile")
+	requireContains(t, "a connected member", get(t, mux, "/app/members").Body.String(), `data-profile-user="U2" aria-description="Active. Open profile"`)
 	requireMissing(t, "profile form", res.Body.String(), `name="image_24"`, `name="image_1024"`)
 	updateResult := postForm(t, mux, "/app/profile", "display_name=updated&status_text=Ready&status_emoji=%3Aok%3A&status_expiration=4102444800&avatar_url=https%3A%2F%2Fexample.test%2Favatar.png", false)
 	if updateResult.Code != http.StatusSeeOther {
@@ -5984,7 +6004,9 @@ func TestRemoteFilesAreVisibleAndNeverClaimToBeHosted(t *testing.T) {
 		"The contents stay with the app that hosts them",
 	)
 	// It must not offer a download: this deployment does not have the bytes.
-	requireMissing(t, "remote files", body, "/app/files/", "download")
+	main := regexp.MustCompile(`(?s)<main\b.*?</main>`).FindString(body)
+	requireContains(t, "remote listing", main, "Quarterly plan")
+	requireMissing(t, "remote files", strings.ToLower(main), "/app/files/", "download")
 
 	shared := postForm(t, mux, "/app/remote-files/share?file=ext-1&channel=Cdev", url.Values{
 		"_csrf": {auth.CSRFToken("session")}, "destination": {"Cdev"},
@@ -5993,6 +6015,9 @@ func TestRemoteFilesAreVisibleAndNeverClaimToBeHosted(t *testing.T) {
 		t.Fatalf("share=%d: %s", shared.Code, shared.Body)
 	}
 	requireContains(t, "shared remote file", get(t, mux, "/app/remote-files?channel=Cdev").Body.String(), "Shared in", "#general")
+	tab := regexp.MustCompile(`(?s)<section id="channel-files".*?</section>`).FindString(get(t, mux, "/app?channel=Cdev&tab=files").Body.String())
+	requireContains(t, "channel remote file", tab, "Quarterly plan", "https://files.example.test/quarterly")
+	requireMissing(t, "channel remote file", strings.ToLower(tab), "/app/files/", "download")
 }
 
 // HUDDLE-01 and HUDDLE-03: the huddle bar offers a real lifecycle and says, in

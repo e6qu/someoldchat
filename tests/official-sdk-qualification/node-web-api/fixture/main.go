@@ -188,11 +188,10 @@ func main() {
 	}
 	store.SeedToken(context.Background(), "xoxb-test", domain.TokenRecord{WorkspaceID: "T1", UserID: "U1", AppID: "A1", BotID: "B1", TokenType: "bot", Scopes: auth.AllScopes()})
 	store.SeedToken(context.Background(), "xoxb-workflow-qualification", domain.TokenRecord{WorkspaceID: "T1", UserID: "U1", AppID: "A3", BotID: "B3", TokenType: "bot", Scopes: auth.AllScopes()})
-	// Reminder methods are documented as a user-token surface. Keeping a real
-	// user credential beside the broad bot fixture prevents the SDK suites from
-	// "qualifying" reminders with an identity Slack does not advertise for the
-	// method.
-	store.SeedToken(context.Background(), "xoxp-reminder-qualification", domain.TokenRecord{WorkspaceID: "T1", UserID: "U1", AppID: "A1", TokenType: "user", Scopes: auth.AllScopes()})
+	store.SeedToken(context.Background(), "xoxp-user-qualification", domain.TokenRecord{WorkspaceID: "T1", UserID: "U1", AppID: "A1", TokenType: "user", Scopes: auth.AllScopes()})
+	// U1 also backs the apps' bots. Qualify reminders with a human
+	// recipient and just the scopes the reminder methods require.
+	store.SeedToken(context.Background(), "xoxp-reminder-qualification", domain.TokenRecord{WorkspaceID: "T1", UserID: "U3", AppID: "A1", TokenType: "user", Scopes: []string{string(auth.ScopeRemindersRead), string(auth.ScopeRemindersWrite)}})
 	// Admin methods are a user-token surface: Slack grants admin scopes to an
 	// administrator's user token only. U1 is the workspace owner.
 	store.SeedToken(context.Background(), "xoxp-admin-qualification", domain.TokenRecord{WorkspaceID: "T1", UserID: "U1", AppID: "A1", TokenType: "user", Scopes: auth.AllScopes()})

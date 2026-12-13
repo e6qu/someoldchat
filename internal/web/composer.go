@@ -418,12 +418,7 @@ func presetLocalTimeAt(preset string, now time.Time, location *time.Location, cl
 	case "tomorrow":
 		return atClock(local.AddDate(0, 0, 1)), true
 	case "monday", "nextweek":
-		// Slack's "Next week" is the coming Monday at 9:00 AM.
-		days := (int(time.Monday) - int(local.Weekday()) + 7) % 7
-		if days == 0 {
-			days = 7
-		}
-		return atClock(local.AddDate(0, 0, days)), true
+		return atClock(local.AddDate(0, 0, domain.DaysToNextMonday(local))), true
 	}
 	return time.Time{}, false
 }

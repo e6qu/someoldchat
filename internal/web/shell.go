@@ -88,6 +88,10 @@ type shellView struct {
 	// reminder notifications".
 	ReminderTimes  []reminderTimeOption
 	ShowIdentity   bool
+	CanSearch      bool
+	CanStar        bool
+	CanReadFiles   bool
+	CanReadPins    bool
 	CanCreate      bool
 	CanSchedule    bool
 	CanSetStatus   bool
@@ -101,8 +105,12 @@ type shellView struct {
 	CanCreatePrivate bool
 	// Directs is the member's DMs, newest activity first, for the DMs pane.
 	Directs []conversationView
-	// SearchQuery pre-fills the top bar's search field on the search page.
-	SearchQuery string
+	// The search page uses the same combobox as the rest of the workspace.
+	// Keep its result type and conversation scope when refining the query.
+	SearchType        string
+	SearchQuery       string
+	ScopeName         string
+	WorkspaceScopeURL string
 	// ReturnTo is this page's own address, so a form in the frame (status,
 	// away, pause) can bring the member back to where they were instead of to
 	// the page that happens to own the mutation.
@@ -181,7 +189,6 @@ type shellRequest struct {
 	// Conversations is the sidebar the page already built, when it built one;
 	// otherwise the shell reads it for the switcher.
 	Conversations *sidebarView
-	SearchQuery   string
 }
 
 // newShell fills the frame. Every read here is decoration around a page that
@@ -210,11 +217,14 @@ func (h Handler) newShell(r *http.Request, principal auth.Principal, request she
 		Workspaces:    h.workspaceChoices(r, principal),
 		ShowIdentity:  h.canShowIdentity(),
 		ShowAdmin:     h.canShowWorkspaceAdmin(ctx, principal),
+		CanSearch:     principal.HasScope(auth.ScopeSearchRead),
+		CanStar:       principal.HasScope(auth.ScopeStarsWrite),
+		CanReadFiles:  principal.HasScope(auth.ScopeFilesRead),
+		CanReadPins:   principal.HasScope(auth.ScopePinsRead) || principal.HasScope(auth.ScopePinsWrite),
 		CanCreate:     principal.HasScope(auth.ScopeChannelsManage),
 		CanMessage:    principal.HasScope(auth.ScopeChannelsManage),
 		CanSchedule:   principal.HasScope(auth.ScopeChatWrite),
 		CanSetStatus:  principal.HasScope(auth.ScopeUsersWrite),
-		SearchQuery:   request.SearchQuery,
 		WorkspaceName: "SameOldChat",
 	}
 	view.ShowAuthAdmin = h.Login != nil && view.ShowAdmin

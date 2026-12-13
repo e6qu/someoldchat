@@ -4,6 +4,12 @@ SameOldChat is a self-hostable, Slack-compatible chat system with a Go
 backend, an HTMX interface, SQLite, PostgreSQL, or dqlite persistence, and explicit
 request-triggered restoration for deployments that support scale-to-zero.
 
+Preview a [desktop conversation](tests/browser/visual/baselines/darwin/desktop-history-light.png),
+a [thread in dark mode](tests/browser/visual/baselines/darwin/desktop-thread-dark.png)
+or [search on a phone](tests/browser/visual/baselines/darwin/phone-search-light.png).
+The [visual comparison suite](tests/browser/README.md#visual-comparisons)
+generates these views from a local workspace with two members.
+
 ## Documents
 
 - [Project status and planned work](PLAN.md)
@@ -67,6 +73,11 @@ module interfaces support direct Go calls in local composition
 | `sameoldchat-ecs-ws-activator` | `cmd/ecs-ws-activator` | WebSocket edge for `deploy/ecs-scale-zero` |
 
 ## Development commands
+
+Use the Go version in [go.mod](go.mod). The pre-push dependency check runs
+with `GOTOOLCHAIN=local`. If Go automatically downloaded the selected release,
+run `export PATH="$(go env GOROOT)/bin:$PATH"` in the project directory to
+make it available to the hook in that shell.
 
 ```sh
 make check                  # every offline gate, including go vet and the activator tests

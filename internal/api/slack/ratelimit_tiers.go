@@ -303,92 +303,110 @@ var publishedMethodTiers = map[string]rateTier{
 	"workflows.updateStep":                                     tier2,
 }
 
-// referenceMethodTiers is the tier each method's Slack reference page names,
-// for ledger methods the pinned table predates.
+// referenceMethodTiers covers methods absent from the pinned SDK table.
+// admin.analytics.messages.metadata and oauth.v2.user.access name special
+// limits without numbers. They retain the default budget pending evidence.
 var referenceMethodTiers = map[string]rateTier{
-	"admin.analytics.members.activity":        tier2, // https://docs.slack.dev/reference/methods/admin.analytics.members.activity
-	"admin.analytics.members.metadata":        tier2, // https://docs.slack.dev/reference/methods/admin.analytics.members.metadata
-	"admin.analytics.slackbot.skills":         tier3, // https://docs.slack.dev/reference/methods/admin.analytics.slackbot.skills
-	"admin.analytics.slackbot.tools":          tier3, // https://docs.slack.dev/reference/methods/admin.analytics.slackbot.tools
-	"admin.conversations.kick":                tier2, // https://docs.slack.dev/reference/methods/admin.conversations.kick
-	"admin.slackbot.skills.list":              tier2, // https://docs.slack.dev/reference/methods/admin.slackbot.skills.list
-	"admin.slackbot.skills.publish":           tier2, // https://docs.slack.dev/reference/methods/admin.slackbot.skills.publish
-	"admin.slackbot.skills.setAutoEnabled":    tier2, // https://docs.slack.dev/reference/methods/admin.slackbot.skills.setAutoEnabled
-	"admin.slackbot.skills.unpublish":         tier2, // https://docs.slack.dev/reference/methods/admin.slackbot.skills.unpublish
-	"admin.users.access.pause":                tier2, // https://docs.slack.dev/reference/methods/admin.users.access.pause
-	"admin.users.access.resume":               tier2, // https://docs.slack.dev/reference/methods/admin.users.access.resume
-	"admin.users.deactivate":                  tier2, // https://docs.slack.dev/reference/methods/admin.users.deactivate
-	"apps.user.connection.bulkUpdate":         tier2, // https://docs.slack.dev/reference/methods/apps.user.connection.bulkUpdate
-	"apps.user.connection.requestAuth":        tier2, // https://docs.slack.dev/reference/methods/apps.user.connection.requestAuth
-	"slackbot.skills.create":                  tier2, // https://docs.slack.dev/reference/methods/slackbot.skills.create
-	"slackbot.skills.delete":                  tier2, // https://docs.slack.dev/reference/methods/slackbot.skills.delete
-	"slackbot.skills.info":                    tier3, // https://docs.slack.dev/reference/methods/slackbot.skills.info
-	"slackbot.skills.library.add":             tier3, // https://docs.slack.dev/reference/methods/slackbot.skills.library.add
-	"slackbot.skills.library.remove":          tier3, // https://docs.slack.dev/reference/methods/slackbot.skills.library.remove
-	"slackbot.skills.list":                    tier3, // https://docs.slack.dev/reference/methods/slackbot.skills.list
-	"slackbot.skills.update":                  tier3, // https://docs.slack.dev/reference/methods/slackbot.skills.update
-	"admin.apps.mcp.servers.list":             tier3,
-	"admin.apps.mcp.servers.permissions.list": tier3,
-	"admin.apps.mcp.servers.permissions.set":  tier3,
-	"admin.apps.permissions.add":              tier2,
-	"admin.apps.permissions.list":             tier3,
-	"admin.apps.permissions.remove":           tier2,
-	"admin.apps.permissions.set":              tier2,
-	"admin.usergroups.addUsers":               tier2,
-	"admin.usergroups.create":                 tier1,
-	"admin.usergroups.fetch":                  tier1,
-	"admin.usergroups.removeTeams":            tier2,
-	"admin.usergroups.removeUsers":            tier2,
-	"admin.usergroups.update":                 tier1,
-	"admin.usergroups.uploadUsers":            tier2,
-	"apps.managed.permissions.set":            tier2,
-	"functions.workflows.steps.list":          tier3,
-}
-
-// uncitedTierMethods are ledger methods the pinned table predates and whose
-// reference page tier is not yet cited here. They are held to Tier 4's floor,
-// the laxest documented tier, until it is (rate-limit-tiers decision).
-var uncitedTierMethods = map[string]struct{}{
-	"admin.analytics.messages.activity":                 {},
-	"admin.analytics.messages.metadata":                 {},
-	"admin.audit.anomaly.allow.getItem":                 {},
-	"admin.audit.anomaly.allow.updateItem":              {},
-	"admin.conversations.bulkSetExcludeFromSlackAi":     {},
-	"admin.conversations.bulkSetProperties":             {},
-	"admin.conversations.createForObjects":              {},
-	"admin.conversations.linkObjects":                   {},
-	"admin.conversations.unlinkObjects":                 {},
-	"admin.workflows.triggers.types.permissions.lookup": {},
-	"admin.workflows.triggers.types.permissions.set":    {},
-	"apps.activities.list":                              {},
-	"apps.auth.external.delete":                         {},
-	"apps.auth.external.get":                            {},
-	"apps.datastore.bulkDelete":                         {},
-	"apps.datastore.bulkGet":                            {},
-	"apps.datastore.bulkPut":                            {},
-	"apps.datastore.count":                              {},
-	"apps.datastore.delete":                             {},
-	"apps.datastore.get":                                {},
-	"apps.datastore.put":                                {},
-	"apps.datastore.query":                              {},
-	"apps.datastore.update":                             {},
-	"apps.icon.set":                                     {},
-	"assistant.search.context":                          {},
-	"assistant.search.info":                             {},
-	"canvases.getContent":                               {},
-	"entity.acknowledgeCommentAction":                   {},
-	"entity.presentComments":                            {},
-	"entity.presentDetails":                             {},
-	"functions.distributions.permissions.add":           {},
-	"functions.distributions.permissions.list":          {},
-	"functions.distributions.permissions.remove":        {},
-	"functions.distributions.permissions.set":           {},
-	"functions.workflows.steps.responses.export":        {},
-	"oauth.v2.beginShortTokenRotation":                  {},
-	"oauth.v2.completeShortTokenRotation":               {},
-	"oauth.v2.user.access":                              {},
-	"workflows.triggers.permissions.add":                {},
-	"workflows.triggers.permissions.list":               {},
-	"workflows.triggers.permissions.remove":             {},
-	"workflows.triggers.permissions.set":                {},
+	"admin.analytics.channels.activity":                 tier2,               // https://docs.slack.dev/reference/methods/admin.analytics.channels.activity/
+	"admin.analytics.channels.metadata":                 tier2,               // https://docs.slack.dev/reference/methods/admin.analytics.channels.metadata/
+	"admin.analytics.members.activity":                  tier2,               // https://docs.slack.dev/reference/methods/admin.analytics.members.activity/
+	"admin.analytics.members.metadata":                  tier2,               // https://docs.slack.dev/reference/methods/admin.analytics.members.metadata/
+	"admin.analytics.messages.activity":                 tier2,               // https://docs.slack.dev/reference/methods/admin.analytics.messages.activity/
+	"admin.analytics.messages.metadata":                 tier4,               // https://docs.slack.dev/reference/methods/admin.analytics.messages.metadata/
+	"admin.analytics.slackbot.skills":                   tier3,               // https://docs.slack.dev/reference/methods/admin.analytics.slackbot.skills/
+	"admin.analytics.slackbot.tools":                    tier3,               // https://docs.slack.dev/reference/methods/admin.analytics.slackbot.tools/
+	"admin.apps.mcp.servers.list":                       tier3,               // https://docs.slack.dev/reference/methods/admin.apps.mcp.servers.list/
+	"admin.apps.mcp.servers.permissions.list":           tier3,               // https://docs.slack.dev/reference/methods/admin.apps.mcp.servers.permissions.list/
+	"admin.apps.mcp.servers.permissions.set":            tier3,               // https://docs.slack.dev/reference/methods/admin.apps.mcp.servers.permissions.set/
+	"admin.apps.permissions.add":                        tier2,               // https://docs.slack.dev/reference/methods/admin.apps.permissions.add/
+	"admin.apps.permissions.list":                       tier3,               // https://docs.slack.dev/reference/methods/admin.apps.permissions.list/
+	"admin.apps.permissions.remove":                     tier2,               // https://docs.slack.dev/reference/methods/admin.apps.permissions.remove/
+	"admin.apps.permissions.set":                        tier2,               // https://docs.slack.dev/reference/methods/admin.apps.permissions.set/
+	"admin.audit.anomaly.allow.getItem":                 tier2,               // https://docs.slack.dev/reference/methods/admin.audit.anomaly.allow.getItem/
+	"admin.audit.anomaly.allow.updateItem":              tier2,               // https://docs.slack.dev/reference/methods/admin.audit.anomaly.allow.updateItem/
+	"admin.conversations.bulkSetExcludeFromSlackAi":     tier2,               // https://docs.slack.dev/reference/methods/admin.conversations.bulkSetExcludeFromSlackAi/
+	"admin.conversations.bulkSetProperties":             tier2,               // https://docs.slack.dev/reference/methods/admin.conversations.bulkSetProperties/
+	"admin.conversations.createForObjects":              tier2,               // https://docs.slack.dev/reference/methods/admin.conversations.createForObjects/
+	"admin.conversations.kick":                          tier2,               // https://docs.slack.dev/reference/methods/admin.conversations.kick/
+	"admin.conversations.linkObjects":                   tier2,               // https://docs.slack.dev/reference/methods/admin.conversations.linkObjects/
+	"admin.conversations.unlinkObjects":                 tier2,               // https://docs.slack.dev/reference/methods/admin.conversations.unlinkObjects/
+	"admin.slackbot.skills.list":                        tier2,               // https://docs.slack.dev/reference/methods/admin.slackbot.skills.list/
+	"admin.slackbot.skills.publish":                     tier2,               // https://docs.slack.dev/reference/methods/admin.slackbot.skills.publish/
+	"admin.slackbot.skills.setAutoEnabled":              tier2,               // https://docs.slack.dev/reference/methods/admin.slackbot.skills.setAutoEnabled/
+	"admin.slackbot.skills.unpublish":                   tier2,               // https://docs.slack.dev/reference/methods/admin.slackbot.skills.unpublish/
+	"admin.usergroups.addUsers":                         tier2,               // https://docs.slack.dev/reference/methods/admin.usergroups.addUsers/
+	"admin.usergroups.create":                           tier1,               // https://docs.slack.dev/reference/methods/admin.usergroups.create/
+	"admin.usergroups.fetch":                            tier1,               // https://docs.slack.dev/reference/methods/admin.usergroups.fetch/
+	"admin.usergroups.removeTeams":                      tier2,               // https://docs.slack.dev/reference/methods/admin.usergroups.removeTeams/
+	"admin.usergroups.removeUsers":                      tier2,               // https://docs.slack.dev/reference/methods/admin.usergroups.removeUsers/
+	"admin.usergroups.update":                           tier1,               // https://docs.slack.dev/reference/methods/admin.usergroups.update/
+	"admin.usergroups.uploadUsers":                      tier2,               // https://docs.slack.dev/reference/methods/admin.usergroups.uploadUsers/
+	"admin.users.access.pause":                          tier2,               // https://docs.slack.dev/reference/methods/admin.users.access.pause/
+	"admin.users.access.resume":                         tier2,               // https://docs.slack.dev/reference/methods/admin.users.access.resume/
+	"admin.users.deactivate":                            tier2,               // https://docs.slack.dev/reference/methods/admin.users.deactivate/
+	"admin.workflows.triggers.types.permissions.lookup": tier2,               // https://docs.slack.dev/reference/methods/admin.workflows.triggers.types.permissions.lookup/
+	"admin.workflows.triggers.types.permissions.set":    tier3,               // https://docs.slack.dev/reference/methods/admin.workflows.triggers.types.permissions.set/
+	"apps.activities.list":                              tier3,               // https://docs.slack.dev/reference/methods/apps.activities.list/
+	"apps.auth.external.delete":                         tier4,               // https://docs.slack.dev/reference/methods/apps.auth.external.delete/
+	"apps.auth.external.get":                            tier3,               // https://docs.slack.dev/reference/methods/apps.auth.external.get/
+	"apps.collaborators.add":                            tier2,               // https://docs.slack.dev/reference/methods/apps.collaborators.add/
+	"apps.collaborators.list":                           tier2,               // https://docs.slack.dev/reference/methods/apps.collaborators.list/
+	"apps.collaborators.remove":                         tier1,               // https://docs.slack.dev/reference/methods/apps.collaborators.remove/
+	"apps.connectManager":                               tier1,               // https://docs.slack.dev/reference/methods/apps.connectManager/
+	"apps.datastore.bulkDelete":                         tier3,               // https://docs.slack.dev/reference/methods/apps.datastore.bulkDelete/
+	"apps.datastore.bulkGet":                            tier3,               // https://docs.slack.dev/reference/methods/apps.datastore.bulkGet/
+	"apps.datastore.bulkPut":                            tier3,               // https://docs.slack.dev/reference/methods/apps.datastore.bulkPut/
+	"apps.datastore.count":                              tier3,               // https://docs.slack.dev/reference/methods/apps.datastore.count/
+	"apps.datastore.delete":                             tier4,               // https://docs.slack.dev/reference/methods/apps.datastore.delete/
+	"apps.datastore.get":                                tier4,               // https://docs.slack.dev/reference/methods/apps.datastore.get/
+	"apps.datastore.put":                                tier4,               // https://docs.slack.dev/reference/methods/apps.datastore.put/
+	"apps.datastore.query":                              tier4,               // https://docs.slack.dev/reference/methods/apps.datastore.query/
+	"apps.datastore.update":                             tier4,               // https://docs.slack.dev/reference/methods/apps.datastore.update/
+	"apps.disconnectManager":                            tier1,               // https://docs.slack.dev/reference/methods/apps.disconnectManager/
+	"apps.icon.set":                                     tier2,               // https://docs.slack.dev/reference/methods/apps.icon.set/
+	"apps.managed.permissions.set":                      tier2,               // https://docs.slack.dev/reference/methods/apps.managed.permissions.set/
+	"apps.managed.teamAccess.revoke":                    tier2,               // https://docs.slack.dev/reference/methods/apps.managed.teamAccess.revoke/
+	"apps.managedInstall":                               tier2,               // https://docs.slack.dev/reference/methods/apps.managedInstall/
+	"apps.user.connection.bulkUpdate":                   tier2,               // https://docs.slack.dev/reference/methods/apps.user.connection.bulkUpdate/
+	"apps.user.connection.requestAuth":                  tier2,               // https://docs.slack.dev/reference/methods/apps.user.connection.requestAuth/
+	"assistant.search.context":                          tierAssistantSearch, // https://docs.slack.dev/reference/methods/assistant.search.context/
+	"assistant.search.info":                             tier2,               // https://docs.slack.dev/reference/methods/assistant.search.info/
+	"canvases.getContent":                               tier3,               // https://docs.slack.dev/reference/methods/canvases.getContent/
+	"entity.acknowledgeCommentAction":                   tier3,               // https://docs.slack.dev/reference/methods/entity.acknowledgeCommentAction/
+	"entity.presentComments":                            tier3,               // https://docs.slack.dev/reference/methods/entity.presentComments/
+	"entity.presentDetails":                             tier3,               // https://docs.slack.dev/reference/methods/entity.presentDetails/
+	"functions.distributions.permissions.add":           tier3,               // https://docs.slack.dev/reference/methods/functions.distributions.permissions.add/
+	"functions.distributions.permissions.list":          tier3,               // https://docs.slack.dev/reference/methods/functions.distributions.permissions.list/
+	"functions.distributions.permissions.remove":        tier3,               // https://docs.slack.dev/reference/methods/functions.distributions.permissions.remove/
+	"functions.distributions.permissions.set":           tier3,               // https://docs.slack.dev/reference/methods/functions.distributions.permissions.set/
+	"functions.workflows.steps.list":                    tier3,               // https://docs.slack.dev/reference/methods/functions.workflows.steps.list/
+	"functions.workflows.steps.responses.export":        tier3,               // https://docs.slack.dev/reference/methods/functions.workflows.steps.responses.export/
+	"oauth.v2.beginShortTokenRotation":                  tier2,               // https://docs.slack.dev/reference/methods/oauth.v2.beginShortTokenRotation/
+	"oauth.v2.completeShortTokenRotation":               tier2,               // https://docs.slack.dev/reference/methods/oauth.v2.completeShortTokenRotation/
+	"oauth.v2.user.access":                              tier4,               // https://docs.slack.dev/reference/methods/oauth.v2.user.access/
+	"slackbot.feedback.list":                            tier2,               // https://docs.slack.dev/reference/methods/slackbot.feedback.list/
+	"slackbot.skillSets.create":                         tier2,               // https://docs.slack.dev/reference/methods/slackbot.skillSets.create/
+	"slackbot.skillSets.delete":                         tier2,               // https://docs.slack.dev/reference/methods/slackbot.skillSets.delete/
+	"slackbot.skillSets.info":                           tier3,               // https://docs.slack.dev/reference/methods/slackbot.skillSets.info/
+	"slackbot.skillSets.items.add":                      tier3,               // https://docs.slack.dev/reference/methods/slackbot.skillSets.items.add/
+	"slackbot.skillSets.items.remove":                   tier3,               // https://docs.slack.dev/reference/methods/slackbot.skillSets.items.remove/
+	"slackbot.skillSets.library.add":                    tier3,               // https://docs.slack.dev/reference/methods/slackbot.skillSets.library.add/
+	"slackbot.skillSets.library.remove":                 tier3,               // https://docs.slack.dev/reference/methods/slackbot.skillSets.library.remove/
+	"slackbot.skillSets.list":                           tier3,               // https://docs.slack.dev/reference/methods/slackbot.skillSets.list/
+	"slackbot.skillSets.update":                         tier3,               // https://docs.slack.dev/reference/methods/slackbot.skillSets.update/
+	"slackbot.skills.create":                            tier2,               // https://docs.slack.dev/reference/methods/slackbot.skills.create/
+	"slackbot.skills.delete":                            tier2,               // https://docs.slack.dev/reference/methods/slackbot.skills.delete/
+	"slackbot.skills.info":                              tier3,               // https://docs.slack.dev/reference/methods/slackbot.skills.info/
+	"slackbot.skills.library.add":                       tier3,               // https://docs.slack.dev/reference/methods/slackbot.skills.library.add/
+	"slackbot.skills.library.remove":                    tier3,               // https://docs.slack.dev/reference/methods/slackbot.skills.library.remove/
+	"slackbot.skills.list":                              tier3,               // https://docs.slack.dev/reference/methods/slackbot.skills.list/
+	"slackbot.skills.update":                            tier3,               // https://docs.slack.dev/reference/methods/slackbot.skills.update/
+	"slackbot.traces.list":                              tier3,               // https://docs.slack.dev/reference/methods/slackbot.traces.list/
+	"todos.create":                                      tier2,               // https://docs.slack.dev/reference/methods/todos.create/
+	"todos.list":                                        tier3,               // https://docs.slack.dev/reference/methods/todos.list/
+	"todos.update":                                      tier3,               // https://docs.slack.dev/reference/methods/todos.update/
+	"workflows.triggers.permissions.add":                tier3,               // https://docs.slack.dev/reference/methods/workflows.triggers.permissions.add/
+	"workflows.triggers.permissions.list":               tier3,               // https://docs.slack.dev/reference/methods/workflows.triggers.permissions.list/
+	"workflows.triggers.permissions.remove":             tier3,               // https://docs.slack.dev/reference/methods/workflows.triggers.permissions.remove/
+	"workflows.triggers.permissions.set":                tier3,               // https://docs.slack.dev/reference/methods/workflows.triggers.permissions.set/
 }

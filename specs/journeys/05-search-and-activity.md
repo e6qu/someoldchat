@@ -81,6 +81,8 @@ display name. Searching from a thread follows Slack's current thread versus
 parent-conversation scope and labels that choice.
 
 Only authorized messages/files in that destination contribute hits and totals.
+A typed `in:` modifier narrows the selected scope. Conflicting conversations
+produce zero matches for both messages and files.
 All SEARCH-02 refinements and failure states still apply. A clearly named
 control broadens the same query to the workspace without losing text or
 applicable filters. Opening a hit positions and marks the exact message while
@@ -249,9 +251,11 @@ Implemented evidence:
   results, match projection detail, and full tier rate limiting. Slack
   publishes the `highlight` argument and its U+E000/U+E001 markers but not
   which file fields carry them, so file results are returned unmarked, a
-  product choice;
-- visual baselines of this client's desktop and narrow result layouts are not
-  yet captured.
+  product choice.
+
+[Visual comparisons](../../tests/browser/README.md#visual-comparisons) cover
+the scoped result page at desktop and phone widths in both themes.
+
 ## Journey-source map
 
 | Journey | Official source | Behavior established |

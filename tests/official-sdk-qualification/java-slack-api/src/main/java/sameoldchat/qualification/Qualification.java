@@ -63,6 +63,7 @@ public final class Qualification {
             // every admin method, so those calls carry the owner's user token.
             MethodsClient adminMethods = slack.methods(env("SAMEOLDCHAT_ADMIN_TOKEN", "xoxp-admin-qualification"));
             MethodsClient appMethods = slack.methods(appToken);
+            MethodsClient userMethods = slack.methods("xoxp-user-qualification");
             MethodsClient reminderMethods = slack.methods("xoxp-reminder-qualification");
 
             ApiTestResponse api = methods.apiTest(com.slack.api.methods.request.api.ApiTestRequest.builder().build());
@@ -745,13 +746,13 @@ public final class Qualification {
             com.slack.api.methods.response.dnd.DndInfoResponse dndInfo = methods.dndInfo(
                     com.slack.api.methods.request.dnd.DndInfoRequest.builder().build());
             require(dndInfo.isOk() && !dndInfo.isDndEnabled(), "dnd.info failed: " + dndInfo.getError());
-            com.slack.api.methods.response.dnd.DndSetSnoozeResponse dndSnooze = reminderMethods.dndSetSnooze(
+            com.slack.api.methods.response.dnd.DndSetSnoozeResponse dndSnooze = userMethods.dndSetSnooze(
                     com.slack.api.methods.request.dnd.DndSetSnoozeRequest.builder().numMinutes(5).build());
             require(dndSnooze.isOk() && dndSnooze.isSnoozeEnabled(), "dnd.setSnooze failed: " + dndSnooze.getError());
-            com.slack.api.methods.response.dnd.DndEndSnoozeResponse dndEndSnooze = reminderMethods.dndEndSnooze(
+            com.slack.api.methods.response.dnd.DndEndSnoozeResponse dndEndSnooze = userMethods.dndEndSnooze(
                     com.slack.api.methods.request.dnd.DndEndSnoozeRequest.builder().build());
             require(dndEndSnooze.isOk(), "dnd.endSnooze failed: " + dndEndSnooze.getError());
-            com.slack.api.methods.response.dnd.DndEndDndResponse dndEnd = reminderMethods.dndEndDnd(
+            com.slack.api.methods.response.dnd.DndEndDndResponse dndEnd = userMethods.dndEndDnd(
                     com.slack.api.methods.request.dnd.DndEndDndRequest.builder().build());
             require(dndEnd.isOk(), "dnd.endDnd failed: " + dndEnd.getError());
             com.slack.api.methods.response.dnd.DndTeamInfoResponse dndTeam = methods.dndTeamInfo(
@@ -769,8 +770,8 @@ public final class Qualification {
                             .build());
             require(reminder.isOk() && reminder.getReminder() != null && reminder.getReminder().getId() != null,
                     "reminders.add failed: " + reminder.getError());
-            require("U1".equals(reminder.getReminder().getCreator())
-                            && "U1".equals(reminder.getReminder().getUser())
+            require("U3".equals(reminder.getReminder().getCreator())
+                            && "U3".equals(reminder.getReminder().getUser())
                             && !reminder.getReminder().isRecurring()
                             && reminder.getReminder().getCompleteTs() == 0L,
                     "reminders.add returned a non-Slack reminder shape");
@@ -881,13 +882,13 @@ public final class Qualification {
             // the bytes and refuses a stream that is not the image it claims to be.
             java.nio.file.Files.write(image.toPath(), java.util.Base64.getDecoder().decode(
                     "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg=="));
-            com.slack.api.methods.response.users.UsersSetPhotoResponse photo = reminderMethods.usersSetPhoto(
+            com.slack.api.methods.response.users.UsersSetPhotoResponse photo = userMethods.usersSetPhoto(
                     com.slack.api.methods.request.users.UsersSetPhotoRequest.builder().image(image).build());
             if (!image.delete()) {
                 throw new IllegalStateException("could not delete temporary qualification image");
             }
             require(photo.isOk(), "users.setPhoto failed: " + photo.getError());
-            com.slack.api.methods.response.users.UsersDeletePhotoResponse deletedPhoto = reminderMethods.usersDeletePhoto(
+            com.slack.api.methods.response.users.UsersDeletePhotoResponse deletedPhoto = userMethods.usersDeletePhoto(
                     com.slack.api.methods.request.users.UsersDeletePhotoRequest.builder().build());
             require(deletedPhoto.isOk(), "users.deletePhoto failed: " + deletedPhoto.getError());
 
@@ -1017,15 +1018,15 @@ public final class Qualification {
                             .channel("C1").user("U1").text("ephemeral qualification").build());
             require(ephemeral.isOk() && ephemeral.getMessageTs() != null,
                     "chat.postEphemeral failed: " + ephemeral.getError());
-            com.slack.api.methods.response.stars.StarsAddResponse starred = reminderMethods.starsAdd(
+            com.slack.api.methods.response.stars.StarsAddResponse starred = userMethods.starsAdd(
                     com.slack.api.methods.request.stars.StarsAddRequest.builder()
                             .channel("C1").timestamp(root.getTs()).build());
             require(starred.isOk(), "stars.add failed: " + starred.getError());
-            com.slack.api.methods.response.stars.StarsListResponse stars = reminderMethods.starsList(
+            com.slack.api.methods.response.stars.StarsListResponse stars = userMethods.starsList(
                     com.slack.api.methods.request.stars.StarsListRequest.builder().limit(10).build());
             require(stars.isOk() && stars.getItems() != null && stars.getItems().size() == 1,
                     "stars.list failed: " + stars.getError());
-            com.slack.api.methods.response.stars.StarsRemoveResponse unstarred = reminderMethods.starsRemove(
+            com.slack.api.methods.response.stars.StarsRemoveResponse unstarred = userMethods.starsRemove(
                     com.slack.api.methods.request.stars.StarsRemoveRequest.builder()
                             .channel("C1").timestamp(root.getTs()).build());
             require(unstarred.isOk(), "stars.remove failed: " + unstarred.getError());
@@ -1063,7 +1064,7 @@ public final class Qualification {
                                     "Smileys & Emotion".equals(category.getName())
                                             && category.getEmojiNames().contains("grinning")),
                     "emoji.list categories failed: " + emoji.getError());
-            UsersIdentityResponse identityResult = reminderMethods.usersIdentity(
+            UsersIdentityResponse identityResult = userMethods.usersIdentity(
                     com.slack.api.methods.request.users.UsersIdentityRequest.builder().build());
             require(identityResult.isOk() && identityResult.getUser() != null
                             && "U1".equals(identityResult.getUser().getId()), "users.identity failed");
@@ -1151,20 +1152,20 @@ public final class Qualification {
             require(history.getMessages() != null && history.getMessages().size() >= 3, "history page mismatch");
             require(history.getMessages().stream().noneMatch(message -> posted.getTs().equals(message.getTs())),
                     "deleted message remained in history");
-            com.slack.api.methods.response.search.SearchMessagesResponse search = reminderMethods.searchMessages(
+            com.slack.api.methods.response.search.SearchMessagesResponse search = userMethods.searchMessages(
                     com.slack.api.methods.request.search.SearchMessagesRequest.builder().query("thread").build());
             require(search.isOk() && search.getMessages() != null
                             && search.getMessages().getMatches() != null
                             && search.getMessages().getMatches().size() >= 2,
                     "search.messages failed: " + search.getError());
-            com.slack.api.methods.response.search.SearchFilesResponse fileSearch = reminderMethods.searchFiles(
+            com.slack.api.methods.response.search.SearchFilesResponse fileSearch = userMethods.searchFiles(
                     com.slack.api.methods.request.search.SearchFilesRequest.builder().query("qualification").build());
             require(fileSearch.isOk() && fileSearch.getFiles() != null
                             && fileSearch.getFiles().getMatches() != null
                             && fileSearch.getFiles().getMatches().stream()
                                     .anyMatch(file -> "qualification.txt".equals(file.getName())),
                     "search.files failed: " + fileSearch.getError());
-            com.slack.api.methods.response.search.SearchAllResponse allSearch = reminderMethods.searchAll(
+            com.slack.api.methods.response.search.SearchAllResponse allSearch = userMethods.searchAll(
                     com.slack.api.methods.request.search.SearchAllRequest.builder().query("thread").build());
             require(allSearch.isOk() && allSearch.getMessages() != null
                             && allSearch.getMessages().getMatches() != null

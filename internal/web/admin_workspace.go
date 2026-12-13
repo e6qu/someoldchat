@@ -281,7 +281,7 @@ const analyticsMarkup = `{{define "title"}}Workspace analytics · SameOldChat{{e
 <div class="figure"><dt>Files recently</dt><dd>{{.RecentFiles}}<span class="qualifier">last {{.Days}} days</span></dd></div>
 </dl>
 <h3>Busiest channels</h3>
-<div class="table-scroll"><table><thead><tr><th scope="col">Channel</th><th scope="col">Messages</th></tr></thead><tbody>{{range .Busiest}}<tr><td>#{{.Name}}</td><td>{{.Messages}}</td></tr>{{else}}<tr><td colspan="2"><p class="empty">Nothing was posted in this window.</p></td></tr>{{end}}</tbody></table></div>
+<div class="table-scroll" tabindex="0" role="region" aria-label="Busiest channels"><table><thead><tr><th scope="col">Channel</th><th scope="col">Messages</th></tr></thead><tbody>{{range .Busiest}}<tr><td>#{{.Name}}</td><td>{{.Messages}}</td></tr>{{else}}<tr><td colspan="2"><p class="empty">Nothing was posted in this window.</p></td></tr>{{end}}</tbody></table></div>
 </section>
 <p><a href="/app/admin/settings">Workspace settings</a> · <a href="/app/admin/audit">Audit</a></p>
 </main>{{end}}`

@@ -2,12 +2,24 @@ package web
 
 import (
 	"context"
+	"hash/crc32"
 	"strings"
 	"time"
 
 	"github.com/sameoldchat/sameoldchat/internal/auth"
 	"github.com/sameoldchat/sameoldchat/internal/domain"
 )
+
+// avatarTone gives a member the same fallback colour on every surface, even
+// in the sidebar where a DM has a display name but no member identifier.
+func avatarTone(name string) uint32 {
+	return crc32.ChecksumIEEE([]byte(name)) % 6
+}
+
+func faceFor(user domain.User) memberFace {
+	name := displayName(user)
+	return memberFace{Name: name, AvatarURL: profileImageURL(user.Profile), Initial: initial(name)}
+}
 
 // homeSectionView is one section of the Home pane as it is drawn. Built-in and
 // custom sections share it, so every section has the same header, menu,
@@ -140,10 +152,10 @@ func (c conversationView) AccessibleName() string {
 	return strings.Join(parts, ", ")
 }
 
-// faceInitials is up to three members' initials for the header's face pile. A
+// memberFaces supplies up to three members' avatars for the header's face pile. A
 // DM's header is the person, so it has none; a failed read shows no faces
 // rather than failing the page for a decoration.
-func (h Handler) faceInitials(ctx context.Context, principal auth.Principal, conversation domain.Conversation) []string {
+func (h Handler) memberFaces(ctx context.Context, principal auth.Principal, conversation domain.Conversation) []memberFace {
 	if conversation.Kind == domain.ConversationTypeIM {
 		return nil
 	}
@@ -151,17 +163,17 @@ func (h Handler) faceInitials(ctx context.Context, principal auth.Principal, con
 	if err != nil {
 		return nil
 	}
-	initials := make([]string, 0, len(page.Users))
+	faces := make([]memberFace, 0, len(page.Users))
 	for _, user := range page.Users {
-		if len(initials) == 3 {
+		if len(faces) == 3 {
 			break
 		}
-		initials = append(initials, initial(displayName(user)))
+		faces = append(faces, faceFor(user))
 	}
-	return initials
+	return faces
 }
 
-// kindTextFor is the header's spoken type for a conversation kind.
+// kindNounFor is the header's spoken type for a conversation kind.
 func kindNounFor(kind string) string {
 	return conversationView{Kind: kind}.KindNoun()
 }
