@@ -233,17 +233,19 @@ func validateRepository(root string, value inventory, evaluationTime time.Time) 
 			return fmt.Errorf("dependency inventory entry for Go module %q does not match go.mod version %q", module.path, module.version)
 		}
 	}
-	npmModules, err := directNPMPackages(root + "/tests/browser/package-lock.json")
-	if err != nil {
-		return err
-	}
-	for _, module := range npmModules {
-		item, ok := byID["npm/"+module.name]
-		if !ok {
-			return fmt.Errorf("direct npm package %q is absent from dependency inventory", module.name)
+	for _, directory := range []string{"tests/browser", "docs/storybook"} {
+		npmModules, err := directNPMPackages(root + "/" + directory + "/package-lock.json")
+		if err != nil {
+			return fmt.Errorf("%s: %w", directory, err)
 		}
-		if item.Kind != "npm-package" || item.Version != module.version || item.Checksum != module.integrity {
-			return fmt.Errorf("dependency inventory entry for npm package %q does not match package-lock.json version %q and integrity %q", module.name, module.version, module.integrity)
+		for _, module := range npmModules {
+			item, ok := byID["npm/"+module.name]
+			if !ok {
+				return fmt.Errorf("direct npm package %q is absent from dependency inventory", module.name)
+			}
+			if item.Kind != "npm-package" || item.Version != module.version || item.Checksum != module.integrity {
+				return fmt.Errorf("dependency inventory entry for npm package %q does not match package-lock.json version %q and integrity %q", module.name, module.version, module.integrity)
+			}
 		}
 	}
 	workflowFiles, err := workflowPaths(root)

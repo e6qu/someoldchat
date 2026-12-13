@@ -10,6 +10,9 @@ or [search on a phone](tests/browser/visual/baselines/darwin/phone-search-light.
 The [visual comparison suite](tests/browser/README.md#visual-comparisons)
 generates these views from a local workspace with two members.
 
+Explore the [Storybook design catalog](https://e6qu.github.io/someoldchat/storybook/)
+or [run it locally](docs/storybook/README.md).
+
 ## Documents
 
 - [Project status and planned work](PLAN.md)

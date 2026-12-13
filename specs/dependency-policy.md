@@ -118,7 +118,8 @@ the selected direct inputs and their evidence. Every module declared in
 checksums in `go.sum`; this is an integrity check, not a substitute for
 provenance evidence.
 
-The inventory covers Go modules, npm packages, CI actions, container images,
+The inventory covers Go modules, direct npm packages for browser qualification
+and Storybook, CI actions, container images,
 Terraform providers, pinned tools (`terraform`, `buf`, `protoc-gen-go-grpc`,
 `govulncheck`), and the third-party source checkout the Shauth qualification
 executes. Known gaps in that coverage:
