@@ -37,7 +37,6 @@ entity_details_requested
 external_org_migration_finished
 external_org_migration_started
 file_change
-file_comment_deleted
 file_created
 file_deleted
 file_public
@@ -65,6 +64,7 @@ im_marked
 im_open
 invite_requested
 link_shared
+managed_app_deleted
 manual_presence_change
 member_joined_channel
 member_left_channel
@@ -89,7 +89,6 @@ message/channel_topic
 message/channel_unarchive
 message/document_mention
 message/ekm_access_denied
-message/file_comment
 message/file_mention
 message/file_share
 message/group_archive

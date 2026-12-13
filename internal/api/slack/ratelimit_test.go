@@ -359,15 +359,8 @@ func TestEveryLedgerMethodIsEnforcedAtItsPublishedTier(t *testing.T) {
 	for method := range ledger {
 		_, fromTable := publishedMethodTiers[method]
 		_, fromReference := referenceMethodTiers[method]
-		_, uncited := uncitedTierMethods[method]
-		sources := 0
-		for _, named := range []bool{fromTable, fromReference, uncited} {
-			if named {
-				sources++
-			}
-		}
-		if sources != 1 {
-			t.Errorf("%s has %d tier sources (table %v, reference %v, uncited %v), want exactly one", method, sources, fromTable, fromReference, uncited)
+		if fromTable == fromReference {
+			t.Errorf("%s must have exactly one tier source (table %v, reference %v)", method, fromTable, fromReference)
 			continue
 		}
 		tier, listed := published[method]
@@ -391,10 +384,8 @@ func TestEveryLedgerMethodIsEnforcedAtItsPublishedTier(t *testing.T) {
 			}
 		case fromTable:
 			t.Errorf("%s: publishedMethodTiers names it, but the pinned table does not list it", method)
-		case uncited:
-			if got := methodTier(method); got != tier4 {
-				t.Errorf("%s: its reference tier is uncited, so it must hold Tier 4's floor, enforced at %+v", method, got)
-			}
+		case methodTier(method) != referenceMethodTiers[method]:
+			t.Errorf("%s does not enforce its reference budget", method)
 		}
 	}
 	for name, table := range map[string]map[string]rateTier{"publishedMethodTiers": publishedMethodTiers, "referenceMethodTiers": referenceMethodTiers} {
@@ -404,9 +395,13 @@ func TestEveryLedgerMethodIsEnforcedAtItsPublishedTier(t *testing.T) {
 			}
 		}
 	}
-	for method := range uncitedTierMethods {
-		if _, ok := ledger[method]; !ok {
-			t.Errorf("uncitedTierMethods names %s, which the compatibility ledger does not", method)
+	for method, expected := range map[string]rateTier{
+		"apps.collaborators.remove": tier1, "todos.create": tier2,
+		"apps.datastore.bulkPut": tier3, "apps.datastore.put": tier4,
+		"assistant.search.context": {perMinute: 10, burst: 10},
+	} {
+		if got := methodTier(method); got != expected {
+			t.Errorf("%s budget = %+v, want %+v", method, got, expected)
 		}
 	}
 }

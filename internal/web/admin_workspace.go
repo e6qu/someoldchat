@@ -242,7 +242,7 @@ type analyticsData struct {
 
 const analyticsMarkup = `{{define "title"}}Workspace analytics · SameOldChat{{end}}
 {{define "styles"}}` + authAdminStyle + `<style>
-.figures{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px;margin:0}
+.figures{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:14px;margin:0}
 .figure{padding:14px;border:1px solid var(--line);border-radius:10px}
 .figure dt{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.04em}
 .figure dd{margin:4px 0 0;font-size:26px;font-weight:800}
@@ -281,7 +281,7 @@ const analyticsMarkup = `{{define "title"}}Workspace analytics · SameOldChat{{e
 <div class="figure"><dt>Files recently</dt><dd>{{.RecentFiles}}<span class="qualifier">last {{.Days}} days</span></dd></div>
 </dl>
 <h3>Busiest channels</h3>
-<div class="table-scroll"><table><thead><tr><th scope="col">Channel</th><th scope="col">Messages</th></tr></thead><tbody>{{range .Busiest}}<tr><td>#{{.Name}}</td><td>{{.Messages}}</td></tr>{{else}}<tr><td colspan="2"><p class="empty">Nothing was posted in this window.</p></td></tr>{{end}}</tbody></table></div>
+<div class="table-scroll" tabindex="0" role="region" aria-label="Busiest channels"><table><thead><tr><th scope="col">Channel</th><th scope="col">Messages</th></tr></thead><tbody>{{range .Busiest}}<tr><td>#{{.Name}}</td><td>{{.Messages}}</td></tr>{{else}}<tr><td colspan="2"><p class="empty">Nothing was posted in this window.</p></td></tr>{{end}}</tbody></table></div>
 </section>
 <p><a href="/app/admin/settings">Workspace settings</a> · <a href="/app/admin/audit">Audit</a></p>
 </main>{{end}}`

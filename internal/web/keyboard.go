@@ -85,7 +85,8 @@ func keyboardSections() []keyboardSection {
 			{Action: "Move between messages", Apple: "ArrowUp ArrowDown Home End", Other: "ArrowUp ArrowDown Home End"},
 			{Action: "Open the thread on the focused message", Apple: "T ArrowRight", Other: "T ArrowRight"},
 			{Action: "Return to the conversation from a thread", Apple: "ArrowLeft", Other: "ArrowLeft"},
-			{Action: "Mark unread from the focused message", Apple: "U", Other: "U"},
+			{Action: "Jump to the first unread message", Apple: "Meta+J", Other: "Control+J"},
+			{Action: "Mark unread from the focused message", Apple: "U", Other: "U", Note: "You can also Option-click a message on Mac or Alt-click on Windows or Linux."},
 		}},
 		{Title: "Message actions", Shortcuts: []keyboardShortcut{
 			{Action: "React to the focused message", Apple: "R", Other: "R"},

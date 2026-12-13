@@ -12,7 +12,7 @@ import (
 // ("every Thursday", "every day at 9am"), a month and day, or a time today.
 // Each pattern's first group is the reminder text before the phrase.
 var remindInPattern = regexp.MustCompile(`(?i)^(.*?)\s+in\s+(a|an|[1-9][0-9]*)\s+(minute|minutes|hour|hours|day|days|week|weeks|month|months|year|years)$`)
-var remindTomorrowPattern = regexp.MustCompile(`(?i)^(.*?)\s+tomorrow(?:\s+at\s+(.+))?$`)
+var remindDayPattern = regexp.MustCompile(`(?i)^(.*?)\s+(tomorrow|next\s+week)(?:\s+at\s+(.+))?$`)
 var remindDatePattern = regexp.MustCompile(`(?i)^(.*?)\s+on\s+([0-9]{4}-[0-9]{2}-[0-9]{2})(?:\s+at\s+(.+))?$`)
 var remindWeekdayPattern = regexp.MustCompile(`(?i)^(.*?)\s+every\s+(sunday|monday|tuesday|wednesday|thursday|friday|saturday)(?:\s+at\s+(.+))?$`)
 var remindRecurringPattern = regexp.MustCompile(`(?i)^(.*?)\s+every\s+(day|week|month|year)(?:\s+at\s+(.+))?$`)
@@ -56,7 +56,11 @@ func ParseReminderExpressionAt(expression string, now time.Time, location *time.
 		// "a" and "an" are the spoken form of one: "in an hour" means "in 1 hour".
 		count := 1
 		if quantity := strings.ToLower(match[2]); quantity != "a" && quantity != "an" {
-			count, _ = strconv.Atoi(quantity)
+			var err error
+			count, err = strconv.Atoi(quantity)
+			if err != nil {
+				return "", ReminderOccurrence{}, ErrInvalidReminderRequest
+			}
 		}
 		unit := strings.ToLower(match[3])
 		// A month and a year are calendar steps, not fixed spans: "in 2 months"
@@ -65,30 +69,45 @@ func ParseReminderExpressionAt(expression string, now time.Time, location *time.
 		// "in a month" on January 31st is February 28th (29th in a leap year)
 		// rather than AddDate's March 3rd, as "every month" clamps
 		// (AdvanceReminder). The fixed units stay an absolute duration.
-		switch {
-		case strings.HasPrefix(unit, "month"):
-			return strings.TrimSpace(match[1]), once(AddCalendarMonths(localNow, count)), nil
-		case strings.HasPrefix(unit, "year"):
-			return strings.TrimSpace(match[1]), once(AddCalendarMonths(localNow, 12*count)), nil
+		var unitDuration time.Duration
+		switch strings.TrimSuffix(unit, "s") {
+		case "month", "year":
+			// Bound calendar arithmetic before multiplying or constructing a
+			// time outside the four-digit years supported by the wire format.
+			months := (9999-localNow.Year())*12 + 12 - int(localNow.Month())
+			step := 1
+			if strings.HasPrefix(unit, "year") {
+				step = 12
+			}
+			if count > months/step {
+				return "", ReminderOccurrence{}, ErrInvalidReminderRequest
+			}
+			return strings.TrimSpace(match[1]), once(AddCalendarMonths(localNow, count*step)), nil
+		case "minute":
+			unitDuration = time.Minute
+		case "hour":
+			unitDuration = time.Hour
+		case "day":
+			unitDuration = 24 * time.Hour
+		case "week":
+			unitDuration = 7 * 24 * time.Hour
 		}
-		duration := time.Duration(count) * time.Minute
-		switch {
-		case strings.HasPrefix(unit, "hour"):
-			duration = time.Duration(count) * time.Hour
-		case strings.HasPrefix(unit, "day"):
-			duration = time.Duration(count) * 24 * time.Hour
-		case strings.HasPrefix(unit, "week"):
-			duration = time.Duration(count) * 7 * 24 * time.Hour
+		if unitDuration == 0 || int64(count) > int64((1<<63-1)/unitDuration) {
+			return "", ReminderOccurrence{}, ErrInvalidReminderRequest
 		}
-		return strings.TrimSpace(match[1]), once(now.Add(duration)), nil
+		return strings.TrimSpace(match[1]), once(now.Add(time.Duration(count) * unitDuration)), nil
 	}
-	if match := remindTomorrowPattern.FindStringSubmatch(expression); match != nil {
-		hour, minute, err := parseReminderClock(match[2], clock.Hour, clock.Minute)
+	if match := remindDayPattern.FindStringSubmatch(expression); match != nil {
+		hour, minute, err := parseReminderClock(match[3], clock.Hour, clock.Minute)
 		if err != nil {
 			return "", ReminderOccurrence{}, ErrInvalidReminderRequest
 		}
-		tomorrow := localNow.AddDate(0, 0, 1)
-		due, err := reminderLocalTime(tomorrow.Year(), tomorrow.Month(), tomorrow.Day(), hour, minute, location)
+		days := 1
+		if !strings.EqualFold(match[2], "tomorrow") {
+			days = DaysToNextMonday(localNow)
+		}
+		day := localNow.AddDate(0, 0, days)
+		due, err := reminderLocalTime(day.Year(), day.Month(), day.Day(), hour, minute, location)
 		return strings.TrimSpace(match[1]), once(due), err
 	}
 	if match := remindDatePattern.FindStringSubmatch(expression); match != nil {
@@ -194,11 +213,10 @@ func ParseReminderExpressionAt(expression string, now time.Time, location *time.
 // passed. Both "every <weekday>" and "on <weekday>" position their first
 // delivery this way.
 func comingWeekday(name string, hour, minute int, localNow, now time.Time, location *time.Location) (time.Time, error) {
-	weekday := map[string]time.Weekday{
-		"sunday": time.Sunday, "monday": time.Monday, "tuesday": time.Tuesday,
-		"wednesday": time.Wednesday, "thursday": time.Thursday,
-		"friday": time.Friday, "saturday": time.Saturday,
-	}[strings.ToLower(name)]
+	weekday, ok := ParseReminderWeekday(name)
+	if !ok {
+		return time.Time{}, ErrInvalidReminderRequest
+	}
 	days := (int(weekday) - int(localNow.Weekday()) + 7) % 7
 	date := localNow.AddDate(0, 0, days)
 	due, err := reminderLocalTime(date.Year(), date.Month(), date.Day(), hour, minute, location)
@@ -250,7 +268,7 @@ func parseReminderClock(value string, defaultHour, defaultMinute int) (int, int,
 	if value == "" {
 		return defaultHour, defaultMinute, nil
 	}
-	for _, layout := range []string{"15:04", "3pm", "3:04pm"} {
+	for _, layout := range []string{"15:04", "3pm", "3:04pm", "3 pm", "3:04 pm"} {
 		parsed, err := time.Parse(layout, value)
 		if err == nil {
 			return parsed.Hour(), parsed.Minute(), nil

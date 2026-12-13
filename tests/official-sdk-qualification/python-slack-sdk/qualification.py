@@ -38,8 +38,11 @@ admin_client = WebClient(
     token=os.environ.get("SAMEOLDCHAT_ADMIN_TOKEN", "xoxp-admin-qualification"),
     base_url=os.environ.get("SAMEOLDCHAT_API_URL", "http://127.0.0.1:18080/api/"),
 )
-# The user token: reminders, snooze, identity, photo and stars are methods
-# Slack serves to user tokens only.
+# Keep reminder recipients separate from the owner who also backs the bots.
+user_client = WebClient(
+    token="xoxp-user-qualification",
+    base_url=os.environ.get("SAMEOLDCHAT_API_URL", "http://127.0.0.1:18080/api/"),
+)
 reminder_client = WebClient(
     token="xoxp-reminder-qualification",
     base_url=os.environ.get("SAMEOLDCHAT_API_URL", "http://127.0.0.1:18080/api/"),
@@ -715,13 +718,13 @@ assert client.chat_delete(channel="C1", ts=scheduled_root["ts"])["ok"] is True
 dnd_info = client.dnd_info()
 assert dnd_info["ok"] is True
 assert dnd_info["dnd_enabled"] is False
-dnd_snooze = reminder_client.dnd_setSnooze(num_minutes=5)
+dnd_snooze = user_client.dnd_setSnooze(num_minutes=5)
 assert dnd_snooze["ok"] is True
 assert dnd_snooze["snooze_enabled"] is True
-dnd_end_snooze = reminder_client.dnd_endSnooze()
+dnd_end_snooze = user_client.dnd_endSnooze()
 assert dnd_end_snooze["ok"] is True
 assert dnd_end_snooze["snooze_enabled"] is False
-dnd_end = reminder_client.dnd_endDnd()
+dnd_end = user_client.dnd_endDnd()
 assert dnd_end["ok"] is True
 dnd_team = client.dnd_teamInfo(users="U1")
 assert dnd_team["ok"] is True
@@ -733,8 +736,8 @@ assert rtm["self"]["id"] == "U1"
 reminder = reminder_client.reminders_add(text="reminder qualification", time=int(time.time()) + 3600)
 assert reminder["ok"] is True
 assert isinstance(reminder["reminder"]["id"], str)
-assert reminder["reminder"]["creator"] == "U1"
-assert reminder["reminder"]["user"] == "U1"
+assert reminder["reminder"]["creator"] == "U3"
+assert reminder["reminder"]["user"] == "U3"
 assert reminder["reminder"]["recurring"] is False
 assert reminder["reminder"]["complete_ts"] == 0
 try:
@@ -826,9 +829,9 @@ assert profile["profile"]["display_name"] == "alice"
 # bytes and refuses a stream that is not the image it claims to be.
 image = io.BytesIO(base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg=="))
 image.name = "qualification.png"
-photo = reminder_client.users_setPhoto(image=image)
+photo = user_client.users_setPhoto(image=image)
 assert photo["ok"] is True
-deleted_photo = reminder_client.users_deletePhoto()
+deleted_photo = user_client.users_deletePhoto()
 assert deleted_photo["ok"] is True
 
 root = client.chat_postMessage(channel="C1", text="thread root <https://example.com/qualification>")
@@ -936,12 +939,12 @@ assert me_message["ok"] is True
 ephemeral = client.chat_postEphemeral(channel="C1", user="U1", text="ephemeral qualification")
 assert ephemeral["ok"] is True
 assert isinstance(ephemeral["message_ts"], str)
-starred = reminder_client.stars_add(channel="C1", timestamp=root["ts"])
+starred = user_client.stars_add(channel="C1", timestamp=root["ts"])
 assert starred["ok"] is True
-stars = reminder_client.stars_list(limit=10)
+stars = user_client.stars_list(limit=10)
 assert stars["ok"] is True
 assert len(stars["items"]) == 1
-unstarred = reminder_client.stars_remove(channel="C1", timestamp=root["ts"])
+unstarred = user_client.stars_remove(channel="C1", timestamp=root["ts"])
 assert unstarred["ok"] is True
 permalink = client.chat_getPermalink(channel="C1", message_ts=root["ts"])
 assert permalink["ok"] is True
@@ -967,7 +970,7 @@ emoji = client.emoji_list(include_categories=True)
 assert emoji["ok"] is True
 assert emoji["categories_version"] == "097705020bcf82331c9ef10df3425aad15f5043c"
 assert any(category["name"] == "Smileys & Emotion" and "grinning" in category["emoji_names"] for category in emoji["categories"])
-identity_result = reminder_client.users_identity()
+identity_result = user_client.users_identity()
 assert identity_result["ok"] is True
 assert identity_result["user"]["id"] == "U1"
 by_email = client.users_lookupByEmail(email="alice@example.com")
@@ -1013,7 +1016,7 @@ assert history["ok"] is True
 assert len(history["messages"]) >= 3
 assert all(message["ts"] != posted["ts"] for message in history["messages"])
 assert history["has_more"] is False
-search = reminder_client.search_messages(query="thread", count=999, cursor="*")
+search = user_client.search_messages(query="thread", count=999, cursor="*")
 assert search["ok"] is True
 assert len(search["messages"]["matches"]) >= 2
 assert search["messages"]["total"] >= 2
@@ -1024,10 +1027,10 @@ assert search["messages"]["matches"][0]["channel"]["name"] == "general"
 assert search["messages"]["matches"][0]["team"] == "T1"
 assert search["messages"]["matches"][0]["username"] == "alice"
 assert isinstance(search["messages"]["matches"][0]["permalink"], str)
-file_search = reminder_client.search_files(query="qualification", count=10, page=1)
+file_search = user_client.search_files(query="qualification", count=10, page=1)
 assert file_search["ok"] is True
 assert any(file["name"] == "qualification.txt" for file in file_search["files"]["matches"])
-all_search = reminder_client.search_all(query="thread", count=10, page=1)
+all_search = user_client.search_all(query="thread", count=10, page=1)
 assert all_search["ok"] is True
 assert len(all_search["messages"]["matches"]) >= 2
 assert isinstance(all_search["files"]["matches"], list)

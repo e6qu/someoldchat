@@ -777,42 +777,7 @@ if(shortcutQuery)shortcutQuery.addEventListener('input',filterShortcuts);
 if(shortcutClose)shortcutClose.addEventListener('click',function(){shortcutBrowser.close()});
 if(shortcutResults)shortcutResults.addEventListener('click',function(event){var choice=event.target.closest('[data-browser-command]');if(!choice)return;var owner=active||composers[0];shortcutTrigger=null;shortcutBrowser.close();if(owner)owner.insertCommand(choice.getAttribute('data-browser-command'))});
 if(shortcutBrowser){shortcutBrowser.addEventListener('click',function(event){if(event.target===shortcutBrowser)shortcutBrowser.close()});shortcutBrowser.addEventListener('close',function(){if(shortcutTrigger&&doc.contains(shortcutTrigger))shortcutTrigger.focus();shortcutTrigger=null})}
-var clipDialog=doc.getElementById('clip-recorder');var clipTitle=doc.getElementById('clip-recorder-title');var clipStatus=doc.getElementById('clip-recorder-status');var clipPreview=doc.getElementById('clip-recorder-preview');var clipStop=doc.getElementById('clip-recorder-stop');var clipCancel=doc.getElementById('clip-recorder-cancel');
-var clipRecorder=null,clipStream=null,clipChunks=[],clipCancelled=false,clipLimit=null,clipElapsed=null,clipStartedAt=0,clipTrigger=null,clipGeneration=0,clipOwner=null;
-function clearClipTimers(){if(clipLimit)window.clearTimeout(clipLimit);if(clipElapsed)window.clearInterval(clipElapsed);clipLimit=null;clipElapsed=null}
-function releaseClipStream(){if(clipStream){clipStream.getTracks().forEach(function(track){track.stop()});clipStream=null}if(clipPreview){clipPreview.pause();clipPreview.srcObject=null}}
-function clipClock(seconds){return Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0')}
-function updateClipElapsed(kind){if(!clipStatus||!clipStartedAt)return;var elapsed=Math.min(300,Math.floor((Date.now()-clipStartedAt)/1000));clipStatus.textContent='Recording '+kind+' \u00b7 '+clipClock(elapsed)+' / 5:00'}
-function supportedClipMime(kind){var choices=kind==='video'?['video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/mp4']:['audio/webm;codecs=opus','audio/webm','audio/mp4','audio/ogg;codecs=opus'];for(var index=0;index<choices.length;index++)if(!MediaRecorder.isTypeSupported||MediaRecorder.isTypeSupported(choices[index]))return choices[index];return ''}
-function clipExtension(type){if(type.indexOf('mp4')!==-1)return 'mp4';if(type.indexOf('ogg')!==-1)return 'ogg';return 'webm'}
-function closeClipDialog(){if(clipDialog&&clipDialog.open)clipDialog.close()}
-function cancelClip(){clipGeneration++;clipCancelled=true;clearClipTimers();if(clipRecorder&&clipRecorder.state!=='inactive'){clipRecorder.stop();return}releaseClipStream();closeClipDialog()}
-function clipError(message){var owner=clipOwner||active;if(owner)owner.showError(message);else announce(message)}
-function startClip(kind,trigger,owner){
-if(!clipDialog)return;clipOwner=owner;
-if(!window.MediaRecorder||!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){clipError('This browser cannot record clips. Attach an audio or video file instead.');return}
-var generation=++clipGeneration;clipTrigger=trigger;clipCancelled=false;clipChunks=[];clipRecorder=null;
-if(clipTitle)clipTitle.textContent=kind==='video'?'Record a video clip':'Record an audio clip';
-if(clipStatus)clipStatus.textContent=kind==='video'?'Requesting camera and microphone access\u2026':'Requesting microphone access\u2026';
-if(clipPreview){clipPreview.hidden=kind!=='video';clipPreview.srcObject=null}
-if(clipStop)clipStop.disabled=true;
-clipDialog.showModal();
-navigator.mediaDevices.getUserMedia(kind==='video'?{audio:true,video:true}:{audio:true}).then(function(stream){
-if(generation!==clipGeneration){stream.getTracks().forEach(function(track){track.stop()});return}
-clipStream=stream;if(kind==='video'&&clipPreview){clipPreview.srcObject=stream;clipPreview.play().catch(function(){})}
-var mime=supportedClipMime(kind);var options=mime?{mimeType:mime}:undefined;
-try{clipRecorder=new MediaRecorder(stream,options)}catch(error){releaseClipStream();closeClipDialog();clipError('Recording could not start in this browser. Attach an audio or video file instead.');return}
-clipRecorder.addEventListener('dataavailable',function(event){if(event.data&&event.data.size)clipChunks.push(event.data)});
-clipRecorder.addEventListener('error',function(){clipCancelled=true;clipError('The clip recording failed. No attachment was added.')});
-clipRecorder.addEventListener('stop',function(){clearClipTimers();releaseClipStream();var recorderType=clipRecorder&&clipRecorder.mimeType?clipRecorder.mimeType:mime;clipRecorder=null;closeClipDialog();if(clipCancelled||!clipChunks.length)return;var blob=new Blob(clipChunks,{type:recorderType});var stamp=new Date().toISOString().replace(/[:.]/g,'-');var file=new File([blob],kind+'-clip-'+stamp+'.'+clipExtension(recorderType),{type:recorderType,lastModified:Date.now()});if(clipOwner&&clipOwner.stageFiles([file]))announce((kind==='video'?'Video':'Audio')+' clip staged. Add a message or send when ready.');else clipError('The recorded clip could not be staged. Attach an audio or video file instead.')});
-clipRecorder.start(1000);clipStartedAt=Date.now();if(clipStop)clipStop.disabled=false;updateClipElapsed(kind);
-clipElapsed=window.setInterval(function(){updateClipElapsed(kind)},1000);
-clipLimit=window.setTimeout(function(){if(clipRecorder&&clipRecorder.state!=='inactive'){announce('Five-minute clip limit reached.');clipRecorder.stop()}},300000);
-}).catch(function(error){if(generation!==clipGeneration)return;releaseClipStream();closeClipDialog();var denied=error&&(error.name==='NotAllowedError'||error.name==='SecurityError');clipError(denied?'Microphone or camera permission was denied. Allow access or attach a file instead.':'The microphone or camera is unavailable. Attach an audio or video file instead.')});
-}
-if(clipStop)clipStop.addEventListener('click',function(){if(clipRecorder&&clipRecorder.state!=='inactive')clipRecorder.stop()});
-if(clipCancel)clipCancel.addEventListener('click',cancelClip);
-if(clipDialog){clipDialog.addEventListener('cancel',function(event){event.preventDefault();cancelClip()});clipDialog.addEventListener('click',function(event){if(event.target===clipDialog)cancelClip()});clipDialog.addEventListener('close',function(){if(clipTrigger&&doc.contains(clipTrigger))clipTrigger.focus();clipTrigger=null})}
+` + clipRecorderScript + `
 function chordLabel(chord){var keys=chord.split('+');if(apple)return '\u2318'+keys.map(function(key){return key==='Shift'?'\u21e7':key==='Alt'?'\u2325':key}).join('');return 'Ctrl+'+chord}
 function adopt(root){
 labelSchedules(root);

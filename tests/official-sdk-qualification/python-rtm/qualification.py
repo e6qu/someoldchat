@@ -22,7 +22,7 @@ from slack_sdk.rtm_v2 import RTMClient
 
 api_url = os.environ.get("SAMEOLDCHAT_API_URL", "http://127.0.0.1:18080/api/")
 bot_token = os.environ.get("SAMEOLDCHAT_API_TOKEN", "xoxb-test")
-user_token = os.environ.get("SAMEOLDCHAT_USER_TOKEN", "xoxp-reminder-qualification")
+user_token = os.environ.get("SAMEOLDCHAT_USER_TOKEN", "xoxp-user-qualification")
 
 received = threading.Event()
 hello = threading.Event()

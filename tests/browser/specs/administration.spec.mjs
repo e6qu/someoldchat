@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import AxeBuilder from '@axe-core/playwright';
+import { expectAccessible } from '../accessibility.mjs';
 
 // Administration journeys run against a server started with -session-admin, on
 // its own port, because the escalation is the whole point: the shared
@@ -11,22 +11,11 @@ import AxeBuilder from '@axe-core/playwright';
 const SESSION = 'browser-session';
 const API_TOKEN = 'xoxb-browser';
 
-async function signIn(context) {
-  await context.addCookies([{ name: 'sameoldchat_session', value: SESSION, url: 'http://127.0.0.1:18083' }]);
-}
+test.beforeEach(async ({ context, baseURL }) => {
+  await context.addCookies([{ name: 'sameoldchat_session', value: SESSION, url: baseURL }]);
+});
 
-async function expectNoSeriousAccessibilityViolations(page, selector) {
-  let builder = new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']);
-  if (selector) {
-    builder = builder.include(selector);
-  }
-  const results = await builder.analyze();
-  const violations = results.violations.filter(({ impact }) => impact === 'serious' || impact === 'critical');
-  expect(violations, JSON.stringify(violations, null, 2)).toEqual([]);
-}
-
-test('[ADMIN-01] an administrator reaches member administration and the surface identifies who it acts on', async ({ page, context }) => {
-  await signIn(context);
+test('[ADMIN-01] an administrator reaches member administration and the surface identifies who it acts on', async ({ page }) => {
   await page.goto('/app');
 
   // The workspace menu leads there, under Tools & settings as in Slack, which
@@ -41,11 +30,10 @@ test('[ADMIN-01] an administrator reaches member administration and the surface 
   // The identity being administered is named, so an administrator cannot act on
   // a workspace they did not mean to.
   await expect(page.locator('body')).toContainText('SameOldChat');
-  await expectNoSeriousAccessibilityViolations(page);
+  await expectAccessible(page);
 });
 
-test('[ADMIN-02 ADMIN-05] workspace policy writes through and retention states its own terms', async ({ page, context }) => {
-  await signIn(context);
+test('[ADMIN-02 ADMIN-05] workspace policy writes through and retention states its own terms', async ({ page }) => {
   await page.goto('/app/admin/settings');
 
   // ADMIN-05: the control has to say, before it is used, that deletion is
@@ -74,15 +62,14 @@ test('[ADMIN-02 ADMIN-05] workspace policy writes through and retention states i
   await page.goto('/app/admin/settings');
   await expect(page.locator('form[action="/app/admin/settings/retention"] [name="message_days"]')).toHaveValue('90');
 
-  await expectNoSeriousAccessibilityViolations(page);
+  await expectAccessible(page);
 });
 
 // The permissions Slack lets owners and admins set — the @channel warning and
 // who may create private channels — are switches only if something follows
 // them. The composer and the create-channel dialog read them from the page, so
 // this journey changes both and then looks where they are applied.
-test('[ADMIN-02 COMP-01 DM-05] workspace permissions write through to the composer and the create-channel dialog', async ({ page, context, browser }) => {
-  await signIn(context);
+test('[ADMIN-02 COMP-01 DM-05] workspace permissions write through to the composer and the create-channel dialog', async ({ page, baseURL, browser }) => {
   await page.goto('/app/admin/settings');
 
   const permissions = page.locator('form[action="/app/admin/settings/permissions"]');
@@ -90,7 +77,7 @@ test('[ADMIN-02 COMP-01 DM-05] workspace permissions write through to the compos
   await expect(warning).toBeChecked();
   await expect(permissions.getByRole('radio', { name: 'Everyone' })).toBeChecked();
   await expect(page.locator('body')).toContainText('Converting Slack Connect group DMs.');
-  await expectNoSeriousAccessibilityViolations(page, 'form[action="/app/admin/settings/permissions"]');
+  await expectAccessible(page, 'form[action="/app/admin/settings/permissions"]');
 
   try {
     await warning.uncheck();
@@ -111,14 +98,14 @@ test('[ADMIN-02 COMP-01 DM-05] workspace permissions write through to the compos
     // The development peer is a plain member, so the dialog offers a private
     // channel as unavailable and says why, instead of letting the choice fail
     // after the last step.
-    const peerContext = await browser.newContext({ baseURL: 'http://127.0.0.1:18083' });
+    const peerContext = await browser.newContext({ baseURL });
     try {
-      await peerContext.addCookies([{ name: 'sameoldchat_session', value: 'browser-peer', url: 'http://127.0.0.1:18083' }]);
+      await peerContext.addCookies([{ name: 'sameoldchat_session', value: 'browser-peer', url: baseURL }]);
       const peer = await peerContext.newPage();
       await peer.goto('/app/channels/new');
       await expect(peer.locator('input[name="is_private"][value="true"]')).toBeDisabled();
       await expect(peer.locator('#new-channel-private-restricted')).toContainText('Your workspace limits who can create private channels.');
-      await expectNoSeriousAccessibilityViolations(peer, '.create-channel-form');
+      await expectAccessible(peer, '.create-channel-form');
     } finally {
       await peerContext.close();
     }
@@ -140,8 +127,7 @@ test('[ADMIN-02 COMP-01 DM-05] workspace permissions write through to the compos
 // web, API and cross-profile tests, which can arrange two organizations; this
 // server has one, so what this journey pins is that the section exists and says
 // the workspace is connected to nobody rather than rendering an empty box.
-test('[ADMIN-02 CONNECT-03] the workspace names the organizations it is connected to', async ({ page, context }) => {
-  await signIn(context);
+test('[ADMIN-02 CONNECT-03] the workspace names the organizations it is connected to', async ({ page }) => {
   await page.goto('/app/admin/settings');
 
   await expect(page.getByRole('heading', { name: 'Connected organizations' })).toBeVisible();
@@ -150,7 +136,7 @@ test('[ADMIN-02 CONNECT-03] the workspace names the organizations it is connecte
   // would end far more access than they meant to.
   await expect(page.locator('body')).toContainText(/every shared channel at once/i);
   await expect(page.locator('body')).toContainText(/shares no channels with another organization/i);
-  await expectNoSeriousAccessibilityViolations(page);
+  await expectAccessible(page);
 });
 
 // A channel could be made private and never made public again from any
@@ -158,8 +144,7 @@ test('[ADMIN-02 CONNECT-03] the workspace names the organizations it is connecte
 // cannot be undone says so before it is used. It lives here rather than in the
 // workspace suite because changing who may read a channel belongs to a
 // workspace administrator, and only this project's server signs one in.
-test('[ADMIN-02 CONV-03] an administrator changes who may read a channel, both ways', async ({ page, context }) => {
-  await signIn(context);
+test('[ADMIN-02 CONV-03] an administrator changes who may read a channel, both ways', async ({ page }) => {
   await page.goto('/app?channel=Cdev&details=1');
   // Slack keeps the change of visibility on the details dialog's Settings tab.
   await page.locator('#conversation-details').getByRole('tab', { name: 'Settings' }).click();
@@ -168,7 +153,7 @@ test('[ADMIN-02 CONV-03] an administrator changes who may read a channel, both w
   await expect(toPrivate).toBeVisible();
   await toPrivate.locator('summary').click();
   await expect(toPrivate).toContainText('Only members will be able to read');
-  await expectNoSeriousAccessibilityViolations(page);
+  await expectAccessible(page);
   await toPrivate.getByRole('button', { name: 'Make private' }).click();
 
   // The reverse says what it exposes, which is the half that cannot be undone.
@@ -182,12 +167,11 @@ test('[ADMIN-02 CONV-03] an administrator changes who may read a channel, both w
   await expect(page.locator('.conversation-setting', { hasText: 'Change to a private channel' })).toBeVisible();
 });
 
-test('[ADMIN-03] audit and analytics render for an eligible role and agree with their own export', async ({ page, context, request }) => {
-  await signIn(context);
+test('[ADMIN-03] audit and analytics render for an eligible role and agree with their own export', async ({ page, request }) => {
 
   // Something to count and something to audit. Analytics counts durable rows,
   // so a workspace with no messages proves nothing.
-  const posted = await request.post('http://127.0.0.1:18083/api/chat.postMessage', {
+  const posted = await request.post('/api/chat.postMessage', {
     headers: { authorization: `Bearer ${API_TOKEN}`, 'content-type': 'application/json' },
     data: { channel: 'Cdev', text: `analytics subject ${Date.now()}` },
   });
@@ -195,7 +179,7 @@ test('[ADMIN-03] audit and analytics render for an eligible role and agree with 
 
   await page.goto('/app/admin/analytics');
   await expect(page.getByRole('heading', { name: /Analytics/i })).toBeVisible();
-  await expectNoSeriousAccessibilityViolations(page);
+  await expectAccessible(page);
 
   await page.goto('/app/admin/audit');
   await expect(page.getByRole('heading', { name: /Audit/i })).toBeVisible();
@@ -203,7 +187,7 @@ test('[ADMIN-03] audit and analytics render for an eligible role and agree with 
   // impossible for the two to drift: ADMIN-03 requires the export and the page
   // to agree, and two code paths are how they stop agreeing.
   const rows = await page.locator('table tbody tr').count();
-  const exported = await request.get('http://127.0.0.1:18083/app/admin/audit', {
+  const exported = await request.get('/app/admin/audit', {
     headers: { accept: 'application/json', cookie: `sameoldchat_session=${SESSION}` },
   });
   expect(exported.status()).toBe(200);
@@ -215,13 +199,12 @@ test('[ADMIN-03] audit and analytics render for an eligible role and agree with 
   expect(rows, 'the page shows what the export carries').toBeGreaterThan(0);
   // Secrets are redacted in both: an entry names identifiers, never content.
   expect(JSON.stringify(entries)).not.toContain('analytics subject');
-  await expectNoSeriousAccessibilityViolations(page);
+  await expectAccessible(page);
 });
 // Slack's "Add custom emoji" takes an uploaded image of at most 128 KB. The
 // image is served from a public URL, so the list renders it like any image,
 // and removing the emoji removes it.
-test('[ADMIN-02 A11Y-01] a custom emoji can be added by uploading its image', async ({ page, context }) => {
-  await signIn(context);
+test('[ADMIN-02 A11Y-01] a custom emoji can be added by uploading its image', async ({ page }) => {
   const name = `uploaded-${Date.now()}`;
   await page.goto('/app/customize/emoji?channel=Cdev');
   const form = page.locator('form.emoji-form');
@@ -237,7 +220,7 @@ test('[ADMIN-02 A11Y-01] a custom emoji can be added by uploading its image', as
   const image = page.getByRole('img', { name: `:${name}:` });
   await expect(image).toHaveAttribute('src', /^\/emoji\//);
   await expect.poll(() => image.evaluate((node) => node.complete && node.naturalWidth)).toBeGreaterThan(0);
-  await expectNoSeriousAccessibilityViolations(page);
+  await expectAccessible(page);
 
   await page.getByRole('button', { name: `Remove :${name}:` }).click();
   await expect(page.getByRole('status')).toContainText(`Removed :${name}:`);

@@ -62,6 +62,7 @@ type filesOptionView struct {
 }
 
 type fileRowView struct {
+	External     bool
 	ID           string
 	Title        string
 	Name         string
@@ -288,6 +289,13 @@ func fileTitle(file domain.File) string {
 }
 
 func (h Handler) fileRow(file domain.File, names *userNames) fileRowView {
+	if file.IsExternal() {
+		row := fileRowView{ID: string(file.ID), Title: fileTitle(file), Name: file.Name, External: true, KindLabel: "Remote file", Icon: "↗", MachineTime: file.CreatedAt.UTC().Format(time.RFC3339Nano), DisplayTime: formatTime(file.CreatedAt)}
+		if link, err := url.Parse(file.External.URL); err == nil && (link.Scheme == "https" || link.Scheme == "http") && link.Host != "" {
+			row.ViewURL = link.String()
+		}
+		return row
+	}
 	kind, label, icon := fileKind(file)
 	row := fileRowView{
 		ID: string(file.ID), Title: fileTitle(file), Name: file.Name, Kind: kind, KindLabel: label, Icon: icon,
@@ -301,6 +309,68 @@ func (h Handler) fileRow(file domain.File, names *userNames) fileRowView {
 	}
 	return row
 }
+
+// Channel files include remote results just as scoped Files search does.
+// Use its paged, visibility-checked index instead of scanning the workspace.
+type channelFilesView struct {
+	Rows           []fileRowView
+	Previous, Next string
+	Error          string
+}
+
+func (h Handler) channelFiles(r *http.Request, principal auth.Principal, channel domain.ConversationID, names *userNames) channelFilesView {
+	number := 1
+	if raw := r.URL.Query().Get("page"); raw != "" {
+		n, err := strconv.Atoi(raw)
+		if err != nil || n < 1 || n > 100 {
+			return channelFilesView{Error: "This file page is invalid. Open the Files tab to start again."}
+		}
+		number = n
+	}
+	page, err := h.Messages.SearchFiles(r.Context(), principal.WorkspaceID, principal.UserID, domain.FileSearchRequest{
+		Query: "in:" + string(channel), Conversation: channel, Count: 100, Page: number,
+		Sort: domain.SearchSortTimestamp, Direction: domain.SearchDirectionDescending,
+	})
+	if err != nil {
+		return channelFilesView{Error: "Files are temporarily unavailable. Try again."}
+	}
+	var view channelFilesView
+	for _, file := range page.Files {
+		row := h.fileRow(file, names)
+		if !row.External {
+			row.ViewURL += "?channel=" + url.QueryEscape(string(channel))
+		}
+		view.Rows = append(view.Rows, row)
+	}
+	link := "/app?tab=files&channel=" + url.QueryEscape(string(channel)) + "&page="
+	if number > 1 {
+		view.Previous = link + strconv.Itoa(number-1)
+	}
+	if page.HasMore {
+		if number < 100 {
+			view.Next = link + strconv.Itoa(number+1)
+		} else {
+			view.Error = "Showing the first 10,000 files. Search this conversation for older files."
+		}
+	}
+	return view
+}
+
+const channelFilesPartial = `{{define "channel-files"}}
+<section id="channel-files" class="timeline channel-files" tabindex="0" aria-label="Files shared in this conversation">
+  {{if .Previous}}<a href="{{.Previous}}">Newer files</a>{{end}}
+  {{if .Error}}<p role="status">{{.Error}}</p>{{end}}
+  {{if .Rows}}<ul role="list">{{range .Rows}}
+    <li>
+      <span class="file-thumb" aria-hidden="true">{{if .ThumbnailURL}}<img src="{{.ThumbnailURL}}" alt="" loading="lazy">{{else}}{{.Icon}}{{end}}</span>
+      <div>{{if .ViewURL}}<a href="{{.ViewURL}}"{{if .External}} target="_blank" rel="noopener noreferrer"{{end}}>{{.Title}}</a>{{else}}{{.Title}}{{end}}
+      <p>{{if .Uploader}}{{.Uploader}} · {{end}}{{.KindLabel}}{{if .Size}} · {{.Size}}{{end}} · <time datetime="{{.MachineTime}}">{{.DisplayTime}}</time></p></div>
+      {{if .DownloadURL}}<a href="{{.DownloadURL}}" aria-label="Download {{.Title}}" title="Download">{{icon "download"}}</a>{{end}}
+    </li>{{end}}</ul>
+  {{else if not .Error}}<p class="empty">No files have been shared in this conversation yet.</p>{{end}}
+  {{if .Next}}<a href="{{.Next}}">Older files</a>{{end}}
+</section>
+{{end}}`
 
 type fileViewData struct {
 	// Shell is the workspace frame the page renders inside.
@@ -425,7 +495,7 @@ var filesBrowserTemplate = mustPage(`{{define "title"}}Files · SameOldChat{{end
 <nav class="v-tabs" aria-label="Whose files">{{range .Tabs}}<a href="{{.URL}}"{{if .Current}} aria-current="page"{{end}}>{{.Label}}</a>{{end}}</nav>
 <form class="files-filters" role="search" method="get" action="/app/files" data-live-filter="#files-results">
 {{if .Owner}}<input type="hidden" name="owner" value="{{.Owner}}">{{end}}{{if .From}}<input type="hidden" name="from" value="{{.From}}">{{end}}
-<label class="v-search"><span aria-hidden="true">⌕</span><span class="visually-hidden">Search files</span><input type="search" name="q" value="{{.Query}}" placeholder="Search files" autocomplete="off"></label>
+<label class="v-search">{{icon "search"}}<span class="visually-hidden">Search files</span><input type="search" name="q" value="{{.Query}}" placeholder="Search files" autocomplete="off"></label>
 <label class="v-chip"><span class="visually-hidden">File type</span><select name="type" aria-label="File type">{{range .Types}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}</select></label>
 <label class="v-chip"><span class="visually-hidden">Sort</span><select name="sort" aria-label="Sort files">{{range .Sorts}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}</select></label>
 <noscript><button class="v-btn" type="submit">Filter</button></noscript>
@@ -437,7 +507,7 @@ var filesBrowserTemplate = mustPage(`{{define "title"}}Files · SameOldChat{{end
 <span class="file-thumb" aria-hidden="true">{{if .ThumbnailURL}}<img src="{{.ThumbnailURL}}" alt="" loading="lazy">{{else}}{{.Icon}}{{end}}</span>
 <div class="v-row-main"><p class="file-title"><a href="{{.ViewURL}}">{{.Title}}</a></p><div class="v-row-meta"><a href="/app/members?user={{.UploaderID}}" data-profile-user="{{.UploaderID}}">{{.Uploader}}</a><span aria-hidden="true">·</span><time datetime="{{.MachineTime}}">{{.DisplayTime}}</time><span aria-hidden="true">·</span><span>{{.KindLabel}}</span>{{if .Size}}<span aria-hidden="true">·</span><span>{{.Size}}</span>{{end}}</div></div>
 <div class="v-row-side"><div class="v-hover-actions">{{if .DownloadURL}}<a class="v-icon" href="{{.DownloadURL}}" aria-label="Download {{.Title}}" title="Download"><span aria-hidden="true">⤓</span></a>{{end}}<button class="v-icon" type="button" data-copy-text="{{.ViewURL}}" data-copy-done="Link copied." aria-label="Copy link to {{.Title}}" title="Copy link"><span aria-hidden="true">🔗</span></button></div></div>
-</li>{{end}}</ul>{{else}}<p class="v-empty">{{if or .Query .Type .Owner .From}}<strong>No files match</strong>Try a different search or filter.{{else}}<strong>No files yet</strong>Files, canvases and lists shared in conversations you can see appear here.{{end}}</p>{{end}}
+</li>{{end}}</ul>{{else}}<p class="v-empty">{{icon "files"}}{{if or .Query .Type .Owner .From}}<strong>No files match</strong>Try a different search or filter.{{else}}<strong>No files yet</strong>Files, canvases and lists shared in conversations you can see appear here.{{end}}</p>{{end}}
 {{if .Truncated}}<p class="pager">Only the most recent files were searched. Narrow the search to find older ones.</p>{{end}}
 </div>
 </main>{{end}}`)
@@ -453,7 +523,7 @@ var fileViewTemplate = mustPage(`{{define "title"}}{{.File.Title}} · SameOldCha
 <div class="file-view">
 <div class="file-preview">{{if .File.ThumbnailURL}}<img src="{{.File.ThumbnailURL}}" alt="{{if .Description}}{{.Description}}{{else}}{{.File.Title}}{{end}}">{{else if .Preview}}<pre>{{.Preview}}</pre>{{else}}<span class="big-icon" aria-hidden="true">{{.File.Icon}}</span><p class="pp-muted">No preview for this file type. Download it to open it.</p>{{end}}</div>
 <aside class="file-details" aria-label="File details">
-<div class="file-actions"><a class="v-btn primary" href="{{.File.DownloadURL}}">Download</a><button class="v-btn" type="button" data-copy-text="{{.File.ViewURL}}" data-copy-done="Link copied.">Copy link</button>{{if .CanDelete}}<form method="post" action="/app/files/delete?file={{.File.ID}}&amp;next=files"><input type="hidden" name="_csrf" value="{{.CSRFToken}}"><button class="v-btn danger" type="submit" aria-label="Delete {{.File.Title}} for everyone">Delete file</button></form>{{end}}</div>
+<div class="file-actions"><a class="v-btn primary" href="{{.File.DownloadURL}}">Download</a><button class="v-btn" type="button" data-copy-text="{{.File.ViewURL}}" data-copy-done="Link copied.">Copy link</button>{{if .CanDelete}}<form method="post" action="/app/files/delete?file={{.File.ID}}&amp;next=files"><input type="hidden" name="_csrf" value="{{.CSRFToken}}"><button class="v-btn danger" type="submit" aria-label="Delete file {{.File.Title}} for everyone">Delete file</button></form>{{end}}</div>
 {{if .PreviewCut}}<p class="pp-muted">Only the beginning of the file is shown.</p>{{end}}
 <section><h3>Details</h3><dl><dt>Name</dt><dd>{{.File.Name}}</dd><dt>Type</dt><dd>{{.File.KindLabel}}</dd><dt>Size</dt><dd>{{.File.Size}}</dd><dt>Shared by</dt><dd><a href="/app/members?user={{.File.UploaderID}}" data-profile-user="{{.File.UploaderID}}">{{.File.Uploader}}</a></dd><dt>Created</dt><dd><time datetime="{{.File.MachineTime}}">{{.File.DisplayTime}}</time></dd>{{if .Description}}<dt>Description</dt><dd>{{.Description}}</dd>{{end}}</dl></section>
 <section><h3>Shared in</h3>{{if .Shares}}<ul class="shares">{{range .Shares}}<li><a href="{{.URL}}">{{if .Private}}<span aria-label="Private">🔒</span> {{else}}# {{end}}{{.Label}}<br><span class="pp-muted">by {{.By}}{{if .Time}} · <time datetime="{{.Machine}}">{{.Time}}</time>{{end}}</span></a></li>{{end}}</ul>{{else}}<p class="pp-muted">Not shared in any conversation you can see.</p>{{end}}</section>

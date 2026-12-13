@@ -100,6 +100,20 @@ func CheckOwnMessagesAreNeverUnread(t *testing.T, repository OwnMessageUnreadRep
 	if !found {
 		t.Fatalf("followed threads = %+v, want the thread U1 followed", threads.Threads)
 	}
+	// A newer reply written by the reader must not bury an unread thread.
+	ownRoot := domain.NewMessageTimestamp(mine.CreatedAt)
+	if err := repository.SetThreadFollowed(ctx, "T1", "U1", "C1", ownRoot, true, events.Event{ID: "Efollow2", WorkspaceID: "T1", Topic: "thread.followed", Payload: "{}", CreatedAt: base}); err != nil {
+		t.Fatal(err)
+	}
+	post("R3", "U1", 4*time.Second, ownRoot)
+	first, err := repository.ListFollowedThreads(ctx, "T1", "U1", domain.PageRequest{Limit: 1})
+	if err != nil || len(first.Threads) != 1 || first.Threads[0].Root != rootTS || first.NextCursor == "" {
+		t.Fatalf("first page=%+v err=%v, want unread thread", first, err)
+	}
+	last, err := repository.ListFollowedThreads(ctx, "T1", "U1", domain.PageRequest{Limit: 1, Cursor: first.NextCursor})
+	if err != nil || len(last.Threads) != 1 || last.Threads[0].Root != ownRoot || last.HasMore {
+		t.Fatalf("last page=%+v err=%v, want read thread", last, err)
+	}
 	cursor, err = repository.GetReadCursor(ctx, "T1", "U1", "C1")
 	if err != nil {
 		t.Fatal(err)

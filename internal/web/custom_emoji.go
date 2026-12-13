@@ -170,16 +170,16 @@ const customEmojiMarkup = `{{define "title"}}Custom emoji · SameOldChat{{end}}
 .bar{height:52px;background:var(--accent);color:var(--on-accent);display:flex;align-items:center;padding:0 20px;gap:16px}.bar a{color:var(--on-accent);text-decoration:none;font-weight:700}.bar h1{margin:0 auto 0 0;font-size:18px}
 .layout{width:min(760px,calc(100% - 32px));margin:28px auto 48px;display:grid;gap:20px}
 .heading h2,.heading p{margin:0}.heading p{color:var(--muted);margin-top:4px}
-.emoji-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;align-items:end;padding:16px;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
+.emoji-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:10px;align-items:end;padding:16px;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
 .emoji-form h3,.emoji-form .hint{grid-column:1/-1;margin:0;font-size:16px}.emoji-form .hint{font-size:13px;color:var(--muted)}
-.emoji-form label{display:grid;gap:4px;font-weight:700;font-size:14px}
-.emoji-form input{border:1px solid var(--field-line);border-radius:6px;padding:7px 10px;background:var(--panel-strong);color:var(--text);font:inherit}
+.emoji-form label{display:grid;min-width:0;grid-template-columns:minmax(0,1fr);gap:4px;font-weight:700;font-size:14px}
+.emoji-form input{width:100%;min-width:0;box-sizing:border-box;border:1px solid var(--field-line);border-radius:6px;padding:7px 10px;background:var(--panel-strong);color:var(--text);font:inherit}
 .emoji-form button,.emoji-table button{justify-self:start;border:1px solid var(--field-line);border-radius:6px;background:var(--panel-strong);color:var(--text);padding:7px 12px;font-weight:700}
 .emoji-form button{border-color:var(--ok);background:var(--ok);color:#fff}
-.emoji-table{width:100%;border-collapse:collapse}.emoji-table th,.emoji-table td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left}
+.emoji-table{width:100%;border-collapse:collapse}.emoji-table th,.emoji-table td{overflow-wrap:anywhere;padding:8px 10px;border-bottom:1px solid var(--line);text-align:left}
 .emoji-table img{width:28px;height:28px;object-fit:contain}
 .empty{padding:24px;border:1px dashed var(--line);border-radius:10px;color:var(--muted);text-align:center}
-.customize-tabs{display:flex;gap:6px}.customize-tabs a{padding:6px 12px;border-radius:999px;border:1px solid var(--line);color:var(--text);text-decoration:none;font-weight:700}.customize-tabs a[aria-current="page"]{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.customize-tabs{display:flex;flex-wrap:wrap;gap:6px}.customize-tabs a{padding:6px 12px;border-radius:999px;border:1px solid var(--line);color:var(--text);text-decoration:none;font-weight:700}.customize-tabs a[aria-current="page"]{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
 </style>{{end}}
 {{define "content"}}<header class="bar"><a href="/app{{if .Channel}}?channel={{.Channel}}{{end}}">← Back to chat</a><h1>Custom emoji</h1><button class="theme-toggle" id="theme-toggle" type="button" aria-pressed="false"><span aria-hidden="true">☾</span><span class="visually-hidden">Dark theme</span></button></header><main class="layout">
 <nav class="customize-tabs" aria-label="Customize"><a href="/app/customize/emoji{{if .Channel}}?channel={{.Channel}}{{end}}" aria-current="page">Emoji</a><a href="/app/customize/slackbot{{if .Channel}}?channel={{.Channel}}{{end}}">Slackbot</a></nav>

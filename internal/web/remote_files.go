@@ -48,7 +48,7 @@ type remoteFilesData struct {
 }
 
 const remoteFilesMarkup = `{{define "title"}}Remote files · SameOldChat{{end}}
-{{define "styles"}}` + shellStyle + shellPageStyle + `<style>
+{{define "styles"}}` + shellStyle + shellPageStyle + `<style>` + emptyViewRules + `
 .bar h1{margin:0;font-size:16px}
 .layout{width:min(940px,calc(100% - 32px));margin:28px auto 56px}
 .heading h2,.heading p{margin:0}.heading p{color:var(--muted);font-size:13px;margin-top:4px}
@@ -60,7 +60,6 @@ const remoteFilesMarkup = `{{define "title"}}Remote files · SameOldChat{{end}}
 .remote-actions{display:flex;flex-wrap:wrap;gap:10px;align-items:end}
 .remote-actions form{display:flex;gap:8px;align-items:end}
 .remote-actions label{display:grid;gap:4px;font-size:12px}
-.empty{color:var(--muted)}
 </style>{{end}}
 {{define "scripts"}}` + shellScript + searchSuggestionsScript + `` + localTimeScript + `{{end}}
 {{define "content"}}{{template "shell-open" .Shell}}<main class="layout">
@@ -89,7 +88,7 @@ const remoteFilesMarkup = `{{define "title"}}Remote files · SameOldChat{{end}}
   {{end}}
 </article>
 {{else}}
-<p class="empty">No app has registered a remote file with this workspace yet.</p>
+<p class="v-empty">{{icon "files"}}No app has registered a remote file with this workspace yet.</p>
 {{end}}
 </div>
 {{if .MoreURL}}<p><a href="{{.MoreURL}}">Show more remote files</a></p>{{end}}

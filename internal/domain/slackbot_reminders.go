@@ -33,6 +33,11 @@ var ReminderSnoozeOptions = []ReminderSnoozeOption{
 	{Value: "next_week", Text: "Next week"},
 }
 
+// DaysToNextMonday includes a full week when today is Monday.
+func DaysToNextMonday(local time.Time) int {
+	return 7 - (int(local.Weekday())+6)%7
+}
+
 // ReminderSnoozeDue is when a snoozed reminder comes due again: after a span,
 // or at 9:00 in the member's zone tomorrow or next Monday.
 func ReminderSnoozeDue(choice string, now time.Time, zone *time.Location) (time.Time, bool) {
@@ -53,11 +58,7 @@ func ReminderSnoozeDue(choice string, now time.Time, zone *time.Location) (time.
 	case "tomorrow":
 		return morning(1), true
 	case "next_week":
-		days := (int(time.Monday) - int(local.Weekday()) + 7) % 7
-		if days == 0 {
-			days = 7
-		}
-		return morning(days), true
+		return morning(DaysToNextMonday(local)), true
 	}
 	return time.Time{}, false
 }

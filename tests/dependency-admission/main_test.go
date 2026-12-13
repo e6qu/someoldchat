@@ -38,13 +38,39 @@ func TestValidateRejectsAnEntryInsideTheQuarantine(t *testing.T) {
 	}
 }
 
-func TestValidateAdmitsASecurityFixInsideTheQuarantine(t *testing.T) {
+func TestValidateRejectsASecurityFixInsideTheQuarantine(t *testing.T) {
 	value := validInventory()
 	value.Entries[0].PublishedAt = "2026-07-19T12:00:00Z"
 	value.Entries[0].SecurityAdvisory = "GO-2026-6617"
 
-	if err := validate(value, time.Date(2026, 7, 20, 0, 0, 0, 0, time.UTC)); err != nil {
-		t.Fatalf("validate() error = %v", err)
+	if err := validate(value, time.Date(2026, 7, 20, 0, 0, 0, 0, time.UTC)); err == nil || !strings.Contains(err.Error(), "quarantine cutoff") {
+		t.Fatalf("expected quarantine error, got %v", err)
+	}
+}
+
+func TestGoToolchainMatchesQuarantinedBuilder(t *testing.T) {
+	builder := dependency{Version: "1.27.5-bookworm"}
+	if err := validateGoToolchain("go 1.27.5 // CI\ntoolchain go1.27.5", builder); err != nil {
+		t.Fatal(err)
+	}
+	for _, body := range []string{"", "go 1.27.6", "go 1.27.5\ntoolchain go1.27.6"} {
+		if err := validateGoToolchain(body, builder); err == nil {
+			t.Errorf("accepted %q against %s", body, builder.Version)
+		}
+	}
+}
+
+func TestGoModuleQuarantineIncludesIndirectRequirements(t *testing.T) {
+	modules := declaredGoModules("require example.org/lib v1.0.0 // indirect", true)
+	cutoff := time.Date(2026, 7, 19, 0, 0, 0, 0, time.UTC)
+	const resolved = `{"Path":"example.org/lib","Version":"v1.0.0","Time":"2026-07-19T00:00:00Z"}`
+	if err := validateResolvedModules(modules, []byte(resolved), cutoff, nil); err != nil {
+		t.Fatal(err)
+	}
+	for _, bad := range []string{"", strings.Replace(resolved, "00Z", "01Z", 1), strings.Replace(resolved, "Time", "Unknown", 1), strings.Replace(resolved, "v1.0.0", "v1.0.1", 1)} {
+		if err := validateResolvedModules(modules, []byte(bad), cutoff, nil); err == nil {
+			t.Errorf("accepted %q", bad)
+		}
 	}
 }
 

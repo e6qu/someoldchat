@@ -116,14 +116,10 @@ func replyCountLabel(count int) string {
 	return strconv.Itoa(count) + " replies"
 }
 
-// startsGroup reports whether a message begins a new visual group rather than
-// continuing the one above it. Slack repeats the author's name and avatar
-// when the author changes, when more than a few minutes have passed, across a
-// day divider, the unread line or the thread pane's reply divider, and
-// around workspace notices, broadcasts
-// and messages wearing a custom app name or icon.
+// startsGroup checks the grouping rules independent of the reader's day
+// boundary. The template and browser apply that boundary in the reader's zone.
 func startsGroup(previous, current messageView, previousAt, currentAt time.Time) bool {
-	if current.DaySeparator != "" || current.FirstUnread || current.System || previous.System || previous.ThreadRoot {
+	if current.FirstUnread || current.System || previous.System || previous.ThreadRoot {
 		return true
 	}
 	if current.Broadcast || previous.Broadcast || current.Ephemeral != previous.Ephemeral {
@@ -290,12 +286,6 @@ func requestedMessageDialog(r *http.Request, lists ...messageList) *messageDialo
 		}
 	}
 	return nil
-}
-
-// replierView is one avatar in a thread summary row.
-type replierView struct {
-	Name    string
-	Initial string
 }
 
 // quickReactionDefaults are the one-click reactions a member sees in the

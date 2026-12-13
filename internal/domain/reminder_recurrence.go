@@ -21,19 +21,23 @@ import (
 // The zero time means the recurrence cannot be advanced.
 func AdvanceReminder(recurrence ReminderRecurrence, weekdays []time.Weekday, anchor, value time.Time, location *time.Location) time.Time {
 	anchor, value = anchor.In(location), value.In(location)
-	hour, minute := anchor.Hour(), anchor.Minute()
+	// A DST gap can shift one occurrence. Rebuild subsequent times from
+	// the series anchor so that shift does not become permanent.
+	atAnchor := func(date time.Time, days int) time.Time {
+		return time.Date(date.Year(), date.Month(), date.Day()+days, anchor.Hour(), anchor.Minute(), anchor.Second(), anchor.Nanosecond(), location)
+	}
 	switch recurrence {
 	case ReminderDaily:
-		return value.AddDate(0, 0, 1)
+		return atAnchor(value, 1)
 	case ReminderWeekly:
 		if len(weekdays) == 0 {
-			return value.AddDate(0, 0, 7)
+			return atAnchor(value, 7)
 		}
 		// The next of the named days, at the anchor's time of day.
 		for days := 1; days <= 7; days++ {
 			candidate := value.AddDate(0, 0, days)
 			if slices.Contains(weekdays, candidate.Weekday()) {
-				return time.Date(candidate.Year(), candidate.Month(), candidate.Day(), hour, minute, 0, 0, location)
+				return atAnchor(candidate, 0)
 			}
 		}
 		return time.Time{}
@@ -44,10 +48,10 @@ func AdvanceReminder(recurrence ReminderRecurrence, weekdays []time.Weekday, anc
 		} else {
 			month++
 		}
-		return time.Date(year, month, clampReminderDay(anchor.Day(), year, month), hour, minute, 0, 0, location)
+		return time.Date(year, month, clampReminderDay(anchor.Day(), year, month), anchor.Hour(), anchor.Minute(), anchor.Second(), anchor.Nanosecond(), location)
 	case ReminderYearly:
 		year, month := value.Year()+1, anchor.Month()
-		return time.Date(year, month, clampReminderDay(anchor.Day(), year, month), hour, minute, 0, 0, location)
+		return time.Date(year, month, clampReminderDay(anchor.Day(), year, month), anchor.Hour(), anchor.Minute(), anchor.Second(), anchor.Nanosecond(), location)
 	default:
 		return time.Time{}
 	}

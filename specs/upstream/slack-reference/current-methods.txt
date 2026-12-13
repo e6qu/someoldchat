@@ -1,3 +1,5 @@
+admin.analytics.channels.activity
+admin.analytics.channels.metadata
 admin.analytics.getfile
 admin.analytics.members.activity
 admin.analytics.members.metadata
@@ -146,7 +148,11 @@ api.test
 apps.activities.list
 apps.auth.external.delete
 apps.auth.external.get
+apps.collaborators.add
+apps.collaborators.list
+apps.collaborators.remove
 apps.connections.open
+apps.connectmanager
 apps.datastore.bulkdelete
 apps.datastore.bulkget
 apps.datastore.bulkput
@@ -156,9 +162,12 @@ apps.datastore.get
 apps.datastore.put
 apps.datastore.query
 apps.datastore.update
+apps.disconnectmanager
 apps.event.authorizations.list
 apps.icon.set
 apps.managed.permissions.set
+apps.managed.teamaccess.revoke
+apps.managedinstall
 apps.manifest.create
 apps.manifest.delete
 apps.manifest.export
@@ -295,6 +304,7 @@ rtm.start
 search.all
 search.files
 search.messages
+slackbot.feedback.list
 slackbot.skills.create
 slackbot.skills.delete
 slackbot.skills.info
@@ -302,6 +312,16 @@ slackbot.skills.library.add
 slackbot.skills.library.remove
 slackbot.skills.list
 slackbot.skills.update
+slackbot.skillsets.create
+slackbot.skillsets.delete
+slackbot.skillsets.info
+slackbot.skillsets.items.add
+slackbot.skillsets.items.remove
+slackbot.skillsets.library.add
+slackbot.skillsets.library.remove
+slackbot.skillsets.list
+slackbot.skillsets.update
+slackbot.traces.list
 slacklists.access.delete
 slacklists.access.set
 slacklists.create
@@ -326,6 +346,9 @@ team.info
 team.integrationlogs
 team.preferences.list
 team.profile.get
+todos.create
+todos.list
+todos.update
 tooling.tokens.rotate
 usergroups.create
 usergroups.disable

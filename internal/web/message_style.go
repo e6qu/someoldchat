@@ -13,7 +13,13 @@ const messageStyle = `<style>
 :root{` + messageLightTokens + `}
 html[data-theme=dark]{` + messageDarkTokens + `}
 @media(prefers-color-scheme:dark){html[data-theme=light]:not([data-theme-explicit]){` + messageDarkTokens + `}}
-.timeline{padding:8px 0 12px}
+.timeline{padding:0 0 6px}
+@media(min-width:601px){.timeline,#thread-messages{scroll-padding-top:42px}}
+.channel-start{display:flex;align-items:center;gap:20px;padding:clamp(28px,calc(10vh / var(--zoom, 1)),100px) 24px 24px;background:linear-gradient(var(--pane-selected),transparent 90%);overflow-wrap:anywhere}
+.channel-start svg{flex:none}
+.channel-start h2{margin:0 0 4px;font-size:28px;line-height:1.2;letter-spacing:-.6px}
+.channel-start p{margin:0;color:var(--muted);font-size:15px;line-height:1.5;white-space:pre-line}
+@media(max-width:600px),(max-height:520px){.channel-start{gap:10px;padding:20px 12px 12px}.channel-start h2{font-size:20px}.channel-start svg{width:44px;height:56px}.channel-start p{font-size:14px}}
 #thread-messages{padding:0 0 8px}
 .message{position:relative;display:grid;grid-template-columns:36px minmax(0,1fr);column-gap:8px;padding:6px 20px 6px 20px;border-radius:0;margin:0}
 .message.is-continuation{padding-top:1px;padding-bottom:1px}
@@ -33,6 +39,7 @@ html[data-theme=dark]{` + messageDarkTokens + `}
 .message-gutter>.avatar.avatar-emoji .standard-emoji{font-size:26px;line-height:36px;width:auto;height:auto}
 .message-gutter>.avatar.avatar-emoji .custom-emoji{width:36px;height:36px}
 .message.is-continuation>.message-gutter>.avatar,.message.is-continuation .message-head{display:none}
+.message:not(.is-continuation)>.message-gutter>.gutter-time{display:none}
 .gutter-time{display:block;visibility:hidden;width:44px;margin-left:-6px;padding-top:3px;text-align:right;color:var(--muted);font-size:11px;line-height:18px;white-space:nowrap}
 .message.is-continuation:hover .gutter-time,.message.is-continuation:focus-within .gutter-time,.message.is-continuation:focus .gutter-time{visibility:visible}
 .message-head{display:flex;align-items:center;flex-wrap:wrap;gap:0 8px;line-height:1.35}
@@ -102,9 +109,8 @@ a.slack-mention:hover{text-decoration:underline}
 .reactions .chip .standard-emoji{font-size:15px;line-height:18px;width:auto;height:auto}
 .reactions .chip .custom-emoji{width:16px;height:16px}
 .reactions .chip-count{font-weight:700;font-variant-numeric:tabular-nums}
-.add-reaction-chip{visibility:hidden;color:var(--muted)}
+.reactions .add-reaction-chip{padding:0 6px}
 .add-reaction-chip .action-icon{width:16px;height:16px}
-.message:hover .add-reaction-chip,.message:focus-within .add-reaction-chip{visibility:visible}
 .thread-summary{display:inline-flex;align-items:center;gap:8px;max-width:100%;margin:4px 0 0;padding:4px 8px 4px 4px;border:1px solid transparent;border-radius:6px;color:var(--text);font-size:13px;text-decoration:none}
 .thread-summary:hover,.thread-summary:focus-visible{border-color:var(--line);background:var(--panel-strong)}
 .thread-avatars{display:inline-flex;gap:4px}
@@ -114,10 +120,20 @@ a.slack-mention:hover{text-decoration:underline}
 .thread-view{display:none;color:var(--muted)}
 .thread-summary:hover .thread-last-reply,.thread-summary:focus-visible .thread-last-reply{display:none}
 .thread-summary:hover .thread-view,.thread-summary:focus-visible .thread-view{display:inline}
-.day-separator{position:sticky;top:0;z-index:4;display:flex;align-items:center;justify-content:center;height:28px;margin:10px 0 2px;pointer-events:none}
+.day-separator{position:sticky;top:0;z-index:4;display:flex;align-items:center;justify-content:center;height:36px;margin:6px 0 0;background:var(--panel-strong)}
 .day-separator::before{content:"";position:absolute;left:0;right:0;top:50%;height:1px;background:var(--line)}
 .day-separator::after{display:none}
+@media(max-width:600px){.day-separator{position:relative}}
 .day-pill{position:relative;display:inline-flex;align-items:center;height:26px;padding:0 14px;border:1px solid var(--line);border-radius:13px;background:var(--bg);color:var(--text);font-size:13px;font-weight:700;pointer-events:auto}
+button.day-pill{height:30px;padding:0 13px 0 15px;gap:8px;cursor:pointer;border-radius:16px}
+button.day-pill::after{content:"";width:6px;height:6px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:translateY(-2px) rotate(45deg)}
+button.day-pill:hover{background:var(--panel-strong);box-shadow:0 1px 3px #0002}
+#jump-dialog{width:min(360px,calc(100vw / var(--zoom, 1) - 24px))}
+#jump-dialog .dialog-close,.jump-shortcuts button{background:transparent;border:0;color:inherit;cursor:pointer}
+.jump-shortcuts{display:grid;gap:2px;border-bottom:1px solid var(--line);padding-bottom:10px}
+.jump-shortcuts button{text-align:left;padding:7px 10px;border-radius:6px;font:inherit}
+#jump-dialog .dialog-close:hover,.jump-shortcuts button:hover{background:var(--hover)}
+#jump-date{box-sizing:border-box;width:100%;min-width:0;padding:7px 10px;color:inherit;background:var(--bg);border:1px solid var(--field-line);border-radius:6px;font:inherit}
 .unread-divider{display:flex;align-items:center;gap:0;margin:6px 0;color:var(--danger);font-size:12px;font-weight:700}
 .unread-divider::before{content:"";flex:1;height:1px;background:var(--danger)}
 .unread-divider::after{display:none}
@@ -139,13 +155,14 @@ a.slack-mention:hover{text-decoration:underline}
 .message-menu,.message-submenu,.file-menu{display:grid;min-width:260px;max-width:min(340px,calc(100vw / var(--zoom, 1) - 16px));padding:6px 0;border:1px solid var(--line);border-radius:8px;background:var(--panel-strong);color:var(--text);box-shadow:var(--shadow);text-align:left}
 .message-more>.message-menu{position:absolute;z-index:40;top:36px;right:0;max-height:min(calc(70vh / var(--zoom, 1)),520px);overflow:auto}
 .message-menu.is-fixed,.message-submenu.is-fixed{position:fixed;top:auto;right:auto}
+@media (scripting:none){.message-menu [data-copy-message-text]{display:none}}
 .message-menu form{display:block}
 .message-menu [role=menuitem],.message-submenu [role=menuitem],.file-menu summary{display:flex;align-items:center;justify-content:space-between;gap:16px;width:100%;min-height:30px;margin:0;padding:4px 20px;border:0;border-radius:0;background:transparent;color:var(--text);font:inherit;font-size:14px;font-weight:400;text-align:left;text-decoration:none;cursor:pointer;list-style:none;white-space:nowrap}
 .message-menu [role=menuitem]::-webkit-details-marker,.file-menu summary::-webkit-details-marker{display:none}
 .message-menu [role=menuitem]:hover,.message-menu [role=menuitem]:focus,.message-submenu [role=menuitem]:hover,.message-submenu [role=menuitem]:focus,.file-menu summary:hover{background:var(--focus);color:var(--on-strong);outline:0}
 .message-menu [role=menuitem] small{display:block;color:inherit;opacity:.8;font-size:12px}
 .message-menu [role=menuitem] span{min-width:0;overflow:hidden;text-overflow:ellipsis}
-.message-menu kbd{color:inherit;opacity:.7;font:12px inherit;font-family:inherit}
+.message-menu kbd{color:inherit;opacity:.85;font-size:12px;font-family:inherit}
 .message-menu .danger{color:var(--danger)}
 .message-menu .danger:hover,.message-menu .danger:focus{background:var(--danger);color:var(--on-strong)}
 .menu-separator{height:1px;margin:6px 0;background:var(--line)}
@@ -253,8 +270,9 @@ a.slack-mention:hover{text-decoration:underline}
 html[data-theme=dark] .toast{background:#e9e7ea;color:#1a1d21}
 .toast[hidden]{display:none}
 .content:has(>.thread){grid-template-columns:minmax(0,1fr) minmax(0,400px);grid-template-areas:"head thread" "timeline thread" "composer thread"}
-.thread{padding:0;display:flex;flex-direction:column}
-.thread-heading{position:sticky;top:0;z-index:6;display:flex;align-items:center;gap:8px;margin:0;padding:12px 16px;border-bottom:1px solid var(--line);background:var(--panel)}
+.skip-thread{display:none}
+.thread{padding:0;display:flex;flex-direction:column;background:var(--panel-strong)}
+.thread-heading{position:sticky;top:0;z-index:6;display:flex;align-items:center;gap:8px;margin:0;padding:9px 16px;border-bottom:1px solid var(--line);background:var(--panel-strong)}
 .thread-heading h2{margin:0;font-size:18px}
 .thread-channel{color:var(--muted);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .thread-close{display:grid;place-items:center;width:32px;height:32px;margin-left:auto;border-radius:6px;color:var(--muted);font-size:22px;text-decoration:none}
@@ -272,9 +290,18 @@ html[data-theme=dark] .toast{background:#e9e7ea;color:#1a1d21}
 .message-more>.message-menu{position:fixed;left:8px;right:8px;top:auto;bottom:8px;min-width:0;max-width:none;max-height:calc(70vh / var(--zoom, 1))}
 .menu-submenu>.message-submenu{position:static;box-shadow:none;border:0;border-top:1px solid var(--line);border-radius:0;min-width:0}
 .message-block-fields{grid-template-columns:minmax(0,1fr)}
-.content:has(>.thread){grid-template-columns:minmax(0,1fr);grid-template-areas:"head" "thread" "composer"}
-.content:has(>.thread) .timeline-wrap{display:none}
 .emoji-picker{left:8px !important;right:8px;width:auto;bottom:8px;top:auto !important;height:min(420px,calc(70vh / var(--zoom, 1)))}
+}
+/* Leave room for a conversation as well as a 400px thread beside the sidebar. */
+@media(max-width:1100px){
+.content:has(>.thread){grid-template-columns:minmax(0,1fr);grid-template-areas:"head" "thread" "composer"}
+.content:has(>.thread) .channel-composer-wrap>:not(.live-status){display:none}
+.content:has(>.thread) .timeline-wrap,.content:has(>.thread) .channel-header> :not(.channel-notices){display:none}
+body:has(.content>.thread) .skip-link{display:none}
+body:has(.content>.thread) .skip-thread{display:block}
+.content:has(>.thread) .channel-composer-wrap{padding:0}
+.thread-heading{padding:6px 12px}
+.thread .message{padding-inline:12px}
 }
 /* A closed disclosure hides its content in every engine. The menus' own
    display rules (a grid submenu, flex items) otherwise win over WebKit's

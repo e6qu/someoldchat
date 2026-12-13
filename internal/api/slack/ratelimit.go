@@ -47,9 +47,8 @@ import (
 //     the pinned official Java SDK's table where it lists the method
 //     (publishedMethodTiers, tested against the vendored table), the tier
 //     the method's reference page names where that table predates it
-//     (referenceMethodTiers), and Tier 4's floor — the laxest documented
-//     tier, which can never refuse a conforming client — for the methods
-//     whose reference tier is not yet cited (uncitedTierMethods). A
+//     (referenceMethodTiers), and the default Tier 4 budget where the
+//     reference names a special limit without a number. A
 //     method outside the ledger (the unknown-method catch-all) has the
 //     Tier 4 floor too. The table's special tiers — auth.test and
 //     chat.getPermalink "hundreds of requests per minute",
@@ -137,6 +136,9 @@ var (
 	// limiting conditions rather than a standard tier"; the SDK paces it at 60
 	// a minute. Called without a token, it is counted per client address.
 	tierBlocksValidate = rateTier{perMinute: 60, burst: 60}
+	// Use the standard workspace floor per credential. The higher
+	// enterprise allowance and separate per-user accounting are absent.
+	tierAssistantSearch = rateTier{perMinute: 10, burst: 10}
 )
 
 // methodTier is the tier the method is enforced at.

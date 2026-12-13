@@ -57,6 +57,9 @@ func TestThePageWithholdsTheComposersAPostingRestrictionRefuses(t *testing.T) {
 	if strings.Contains(body, `data-composer="channel"`) || !strings.Contains(body, "Only some members can post in") || !strings.Contains(body, "You can still reply in its threads.") {
 		t.Fatal("who_can_post did not replace the channel composer")
 	}
+	if strings.Contains(body, `name="reply_broadcast"`) {
+		t.Fatal("the reply-only composer offered a channel broadcast")
+	}
 	if !strings.Contains(body, `data-composer="thread"`) {
 		t.Fatal("who_can_post alone took the thread composer away")
 	}

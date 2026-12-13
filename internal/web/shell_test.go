@@ -421,3 +421,14 @@ func withoutDialogs(markup string) string {
 		markup = markup[:start] + markup[end+len("</dialog>"):]
 	}
 }
+
+func TestReadOnlyWorkspaceOmitsUnavailableChannelActions(t *testing.T) {
+	_, mux := browserWorkspace(t, []string{string(auth.ScopeChannelsHistory)})
+	for _, tab := range []string{"files", "pins"} {
+		body := get(t, mux, "/app?channel=Cdev&tab="+tab).Body.String()
+		requireContains(t, "channel fallback", body, `id="timeline"`)
+		requireMissing(t, "unavailable actions", body,
+			`id="channel-files"`, `id="pins"`, `id="workspace-search"`, `id="search-conversation"`,
+			`data-rail="files"`, `data-more-tab="files"`, `action="/app/conversation/star?`)
+	}
+}

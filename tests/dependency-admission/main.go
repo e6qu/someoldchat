@@ -1,12 +1,14 @@
 package main
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
 	"io/fs"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -49,9 +51,7 @@ type dependency struct {
 	License     string `yaml:"license"`
 	Purpose     string `yaml:"purpose"`
 	Runtime     bool   `yaml:"runtime"`
-	// SecurityAdvisory names the advisory (GO-…, GHSA-…, CVE-…) this version
-	// fixes. A release that fixes a vulnerability the repository's own scanners
-	// report is admitted without waiting out the quarantine; nothing else is.
+	// Advisory attribution never waives the publication quarantine.
 	SecurityAdvisory string `yaml:"security_advisory"`
 }
 
@@ -99,7 +99,7 @@ func main() {
 	if err := validate(value, evaluationTime); err != nil {
 		fail(err)
 	}
-	if err := validateRepository(".", value); err != nil {
+	if err := validateRepository(".", value, evaluationTime); err != nil {
 		fail(err)
 	}
 }
@@ -111,8 +111,8 @@ func validate(value inventory, evaluationTime time.Time) error {
 	if strings.TrimSpace(value.Project) == "" {
 		return errors.New("dependency inventory requires project")
 	}
-	if value.QuarantineHours < 24 {
-		return fmt.Errorf("dependency inventory quarantine_hours is %d, want at least 24", value.QuarantineHours)
+	if value.QuarantineHours < 24 || value.QuarantineHours > int((1<<63-1)/time.Hour) {
+		return fmt.Errorf("dependency inventory quarantine_hours is %d, want a representable duration of at least 24 hours", value.QuarantineHours)
 	}
 	if len(value.Entries) == 0 {
 		return errors.New("dependency inventory has no entries")
@@ -158,7 +158,7 @@ func validateEntry(item dependency, index int, cutoff time.Time) error {
 	if item.SecurityAdvisory != "" && !advisoryIDPattern.MatchString(item.SecurityAdvisory) {
 		return fmt.Errorf("%s %q security_advisory %q is not a GO-, GHSA- or CVE- identifier", position, item.ID, item.SecurityAdvisory)
 	}
-	if publishedAt.After(cutoff) && item.SecurityAdvisory == "" {
+	if publishedAt.After(cutoff) {
 		return fmt.Errorf("%s %q was published at %s, after the quarantine cutoff %s", position, item.ID, publishedAt.UTC().Format(time.RFC3339), cutoff.UTC().Format(time.RFC3339))
 	}
 	if !immutableRevision(item.Revision) {
@@ -187,7 +187,7 @@ func immutableChecksum(value string) bool {
 	return false
 }
 
-func validateRepository(root string, value inventory) error {
+func validateRepository(root string, value inventory, evaluationTime time.Time) error {
 	byID := make(map[string]dependency, len(value.Entries))
 	for _, item := range value.Entries {
 		byID[item.ID] = item
@@ -196,11 +196,32 @@ func validateRepository(root string, value inventory) error {
 	if err != nil {
 		return fmt.Errorf("read go.mod: %w", err)
 	}
+	if err := validateGoToolchain(string(goBody), byID["container/mirror.gcr.io/library/golang"]); err != nil {
+		return err
+	}
 	goSumBody, err := os.ReadFile(root + "/go.sum")
 	if err != nil {
 		return fmt.Errorf("read go.sum: %w", err)
 	}
 	if err := validateGoModuleSums(string(goBody), string(goSumBody)); err != nil {
+		return err
+	}
+	// Include indirect requirements. An aged direct pin can pull in a
+	// dependency that was published only hours ago.
+	modules := declaredGoModules(string(goBody), true)
+	args := []string{"list", "-mod=readonly", "-m", "-json"}
+	for _, module := range modules {
+		args = append(args, module.path)
+	}
+	cmd := exec.Command("go", args...)
+	cmd.Dir = root
+	cmd.Stderr = os.Stderr
+	resolved, err := cmd.Output()
+	if err != nil {
+		return fmt.Errorf("resolve Go module publication times: %w", err)
+	}
+	cutoff := evaluationTime.Add(-time.Duration(value.QuarantineHours) * time.Hour)
+	if err := validateResolvedModules(modules, resolved, cutoff, byID); err != nil {
 		return err
 	}
 	for _, module := range directGoModules(string(goBody)) {
@@ -212,17 +233,19 @@ func validateRepository(root string, value inventory) error {
 			return fmt.Errorf("dependency inventory entry for Go module %q does not match go.mod version %q", module.path, module.version)
 		}
 	}
-	npmModules, err := directNPMPackages(root + "/tests/browser/package-lock.json")
-	if err != nil {
-		return err
-	}
-	for _, module := range npmModules {
-		item, ok := byID["npm/"+module.name]
-		if !ok {
-			return fmt.Errorf("direct npm package %q is absent from dependency inventory", module.name)
+	for _, directory := range []string{"tests/browser", "docs/storybook"} {
+		npmModules, err := directNPMPackages(root + "/" + directory + "/package-lock.json")
+		if err != nil {
+			return fmt.Errorf("%s: %w", directory, err)
 		}
-		if item.Kind != "npm-package" || item.Version != module.version || item.Checksum != module.integrity {
-			return fmt.Errorf("dependency inventory entry for npm package %q does not match package-lock.json version %q and integrity %q", module.name, module.version, module.integrity)
+		for _, module := range npmModules {
+			item, ok := byID["npm/"+module.name]
+			if !ok {
+				return fmt.Errorf("direct npm package %q is absent from dependency inventory", module.name)
+			}
+			if item.Kind != "npm-package" || item.Version != module.version || item.Checksum != module.integrity {
+				return fmt.Errorf("dependency inventory entry for npm package %q does not match package-lock.json version %q and integrity %q", module.name, module.version, module.integrity)
+			}
 		}
 	}
 	workflowFiles, err := workflowPaths(root)
@@ -276,6 +299,38 @@ func validateRepository(root string, value inventory) error {
 	return nil
 }
 
+// CI selects Go from go.mod. Bind that selection to the same aged release
+// used to build the shipped binaries, including any toolchain override.
+func validateGoToolchain(body string, builder dependency) error {
+	version, _, _ := strings.Cut(builder.Version, "-")
+	found := false
+	for _, line := range strings.Split(body, "\n") {
+		line, _, _ = strings.Cut(line, "//")
+		fields := strings.Fields(line)
+		if len(fields) != 2 {
+			continue
+		}
+		switch fields[0] {
+		case "go":
+			found = true
+		case "toolchain":
+			if fields[1] == "default" {
+				continue
+			}
+			fields[1] = strings.TrimPrefix(fields[1], "go")
+		default:
+			continue
+		}
+		if fields[1] != version {
+			return fmt.Errorf("go.mod %s version %q disagrees with inventoried Go builder %q", fields[0], fields[1], builder.Version)
+		}
+	}
+	if !found {
+		return errors.New("go.mod must select the inventoried Go release")
+	}
+	return nil
+}
+
 func validateGoModuleSums(goModBody, goSumBody string) error {
 	sums := make(map[string]struct{})
 	for _, line := range strings.Split(goSumBody, "\n") {
@@ -292,6 +347,41 @@ func validateGoModuleSums(goModBody, goSumBody string) error {
 		if _, ok := sums[key+"/go.mod"]; !ok {
 			return fmt.Errorf("declared Go module %q has no go.mod checksum in go.sum", key)
 		}
+	}
+	return nil
+}
+
+func validateResolvedModules(modules []goModule, data []byte, cutoff time.Time, inventory map[string]dependency) error {
+	remaining := make(map[string]string, len(modules))
+	for _, m := range modules {
+		remaining[m.path] = m.version
+	}
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	for decoder.More() {
+		var m struct {
+			Path, Version, Sum string
+			Time               time.Time
+			Replace            json.RawMessage
+		}
+		if err := decoder.Decode(&m); err != nil {
+			return fmt.Errorf("decode Go module metadata: %w", err)
+		}
+		if expected, ok := remaining[m.Path]; !ok || expected != m.Version || m.Replace != nil {
+			return fmt.Errorf("unexpected Go module resolution for %s@%s", m.Path, m.Version)
+		}
+		if m.Time.IsZero() || m.Time.After(cutoff) {
+			return fmt.Errorf("%s@%s requires a publication time at or before %s, got %s", m.Path, m.Version, cutoff, m.Time)
+		}
+		if item, ok := inventory["go/"+m.Path]; ok {
+			published, err := time.Parse(time.RFC3339, item.PublishedAt)
+			if err != nil || !m.Time.Equal(published) || item.Checksum != m.Sum {
+				return fmt.Errorf("%s@%s publication time or checksum disagrees with inventory", m.Path, m.Version)
+			}
+		}
+		delete(remaining, m.Path)
+	}
+	for path := range remaining {
+		return fmt.Errorf("missing Go module metadata for %s", path)
 	}
 	return nil
 }
@@ -1162,6 +1252,7 @@ var makefileToolVersionPattern = regexp.MustCompile(`(?m)^([A-Z0-9_]+)_VERSION[\
 // entry that must agree with it, so a pinned generator cannot drift from its
 // recorded integrity evidence.
 var makefileToolInventoryIDs = map[string]string{
+	"BUF":                "tool/buf",
 	"PROTOC_GEN_GO_GRPC": "tool/google.golang.org/grpc/cmd/protoc-gen-go-grpc",
 	"GOVULNCHECK":        "tool/golang.org/x/vuln",
 }

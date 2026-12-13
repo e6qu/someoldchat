@@ -114,8 +114,13 @@ done. Slackbot posts channel reminders to the target conversation, and posts a
 `USLACKBOT` in every workspace, as on Slack. Cancellation racing delivery has
 one outcome. Past, done, and deleted reminders do not fire.
 
-## REMIND-API-01 — Preserve the deprecated app contract without conflating it
-with To-dos
+## REMIND-API-01 — Preserve the deprecated app contract without conflating it with To-dos
+
+The [reminders.add reference](https://docs.slack.dev/reference/methods/reminders.add/)
+accepts “next week” and makes the list of weekdays optional for weekly
+recurrence. This client interprets next week as the following Monday in the
+member’s zone, using the default reminder time unless a time is supplied.
+The channel command and the API share that interpretation.
 
 Slack began retiring `reminders.add`, `reminders.complete`,
 `reminders.delete`, `reminders.info`, and `reminders.list` in March 2023 and

@@ -23,7 +23,10 @@ Slack's timeline presentation that the target includes:
   locale, with the full date and time ("Saturday, September 27th at 10:19:05
   AM") as its tooltip; day dividers read "Today", "Yesterday" or "Friday,
   September 26th" for the member's calendar day and stay pinned at the top of
-  the list while their day scrolls;
+  the list while their day scrolls. A [date marker](https://slack.com/help/articles/115004846068-Slack-updates-and-changes)
+  opens shortcuts and a calendar in channels and DMs. Jumping uses local
+  midnight and lands on the first visible message on or after the date.
+  Cancelling returns keyboard focus to the marker;
 - mrkdwn renders one line break per newline, `>` and `>>>` quotes with a left
   bar, fenced code blocks as their own block, inline code, and the bullet and
   numbered lines Slack writes for lists; a message that is only a few emoji is
@@ -47,7 +50,8 @@ read cursor. The member can jump to newest, jump to first unread, mark the
 conversation read, or mark unread from a selected message. These actions update
 only the member's cursor and synchronize with Activity/sidebar counts. Loading
 a permalink or preview MUST not accidentally advance a cursor beyond Slack's
-behavior.
+behavior. Alt-click (Option-click on Mac) marks unread from a message.
+Control+J (Command+J on Mac) focuses the first unread message in the current window.
 
 ## MSG-03 — Edit a message
 
@@ -81,7 +85,9 @@ and a close control (Escape also closes it), divides the root from its
 replies with "N replies", and keeps "Get notified about new replies" /
 "Turn off notifications for replies" in the root's menu. The Threads view
 lists the member's threads — messages with replies — with the conversation,
-the root, its latest replies and a place to reply. The thread can be deep-linked and closed without losing
+the root, its latest replies and a place to reply. Unread threads precede
+read threads, with latest activity first in each group. More threads opens
+the next page. The thread can be deep-linked and closed without losing
 the parent reading position. Deleted/inaccessible roots and paginated replies
 remain intelligible.
 
@@ -90,7 +96,10 @@ remain intelligible.
 The thread composer follows `COMP-01`. Sending commits one reply with the root
 timestamp, increments thread summary, emits the correct event, and notifies
 eligible participants. “Also send to channel” creates Slack's broadcast
-projection without duplicating the underlying reply. App slash commands are
+projection without duplicating the underlying reply. The author can also
+choose “Send reply to this channel” after posting. Members need permission
+both to reply and to post in the channel for immediate, scheduled and
+after-the-fact broadcasts. App slash commands are
 not accepted in threads; Slack built-in commands that Slack permits remain
 available.
 
@@ -121,7 +130,7 @@ check mark, eyes, raised hands), none twice. Then Add reaction, Reply in thread,
 More actions. More actions lists, with separators and key hints: the thread
 notification toggle; Mark unread (`U`); Add to saved / Remove from saved
 items; Remind me about this, which makes a to-do with a reminder and is a submenu of In
-20 minutes, In 1 hour, In 3 hours, Tomorrow, Next week and Custom…; Copy link;
+20 minutes, In 1 hour, In 3 hours, Tomorrow, Next week and Custom…; Copy text; Copy link;
 Pin to channel / Un-pin from channel (`P`); Edit message (`E`); Delete
 message… (`delete`); then app message shortcuts. Right-clicking a message
 opens the same menu at the pointer. Menus close on Escape or an outside click,
@@ -143,7 +152,7 @@ category row (Frequently used first), a skin-tone control, the whole catalog
 browsable by category, a hover preview, and "Add emoji" for members allowed to
 add one. Reaction pills keep the order emoji were first used, name who reacted
 ("Ada, Grace and you reacted with :eyes:"), and are followed by an add-reaction
-control. Selection submits the canonical colon-code
+control that remains visible without hover. Selection submits the canonical colon-code
 name, never arbitrary free text. Standard aliases and outer colons normalize
 before storage; a new reaction MUST match Slack's standard catalog or a durable
 workspace custom emoji/alias. Existing reactions remain removable after a
@@ -162,7 +171,9 @@ optional message, prevents unauthorized destination disclosure, and preserves
 the original attribution/link. Slack's "Forward message" dialog searches
 channels, direct messages and people, previews the message, and offers Copy
 link beside Forward. Copy-link yields a durable authorized permalink;
-copy-text contains the message content Slack exposes rather than hidden HTML.
+Copy text preserves visible line breaks and labels and excludes edit markers,
+controls and hidden content. If the browser blocks copying, a dialog selects
+the text or link for manual copying.
 
 ## Evidence
 

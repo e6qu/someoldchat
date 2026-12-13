@@ -47,15 +47,14 @@ journey inventory is maintained in
 
 The compatibility ledger is generated from Slack's current method catalog and
 ratcheted in CI. `make compatibility-report` prints the current figures, and
-the [project status](../PLAN.md#status) records them; every current Web API
-method is implemented and names method-level evidence. Implemented is a
-coverage statement, not a claim that every published detail of the method is
-asserted.
+the [project status](../PLAN.md#status) records them. Of 384 current methods,
+340 have handlers and method-level evidence. The report distinguishes
+implementation from compliance with every published detail.
 
-Every method is enforced at the rate-limit tier the pinned Java SDK's table
-publishes for it. The next app-runtime priorities are citing the reference-page
-tiers of the 42 methods that table predates (the `rate-limit-tiers` decision in
-the ledger), then the manifest sections that are parsed and stored but not
+The pinned Java SDK and current method reference pages supply the rate-limit
+tiers. Two special limits lack published numbers, and assistant search still
+needs separate user and workspace budgets. See `rate-limit-tiers` in the
+ledger. Other app-runtime priorities include manifest sections parsed but not
 executed (for example agent/assistant views), then cross-app and connector
 workflow functions, before Enterprise-only breadth.
 

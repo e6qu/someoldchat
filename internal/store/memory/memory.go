@@ -7584,10 +7584,6 @@ func (s *Store) ListFollowedThreads(_ context.Context, workspace domain.Workspac
 	if err := store.CheckAscendingPage(request); err != nil {
 		return domain.FollowedThreadPage{}, err
 	}
-	limit := request.Limit
-	if limit <= 0 || limit > 200 {
-		limit = 50
-	}
 	prefix := workspaceNotificationKey(workspace, user) + "\x00"
 	s.mu.RLock()
 	defer s.mu.RUnlock()
@@ -7634,18 +7630,7 @@ func (s *Store) ListFollowedThreads(_ context.Context, workspace domain.Workspac
 		}
 		threads = append(threads, thread)
 	}
-	sort.Slice(threads, func(left, right int) bool {
-		if !threads[left].LastReplyAt.Equal(threads[right].LastReplyAt) {
-			return threads[left].LastReplyAt.After(threads[right].LastReplyAt)
-		}
-		return threads[left].Root > threads[right].Root
-	})
-	page := domain.FollowedThreadPage{Threads: threads}
-	if len(page.Threads) > limit {
-		page.Threads = page.Threads[:limit]
-		page.HasMore = true
-	}
-	return page, nil
+	return store.FollowedThreadsPage(threads, request)
 }
 
 func (s *Store) messageAtLocked(conversation domain.ConversationID, at domain.MessageTimestamp) (domain.Message, bool) {
@@ -8981,17 +8966,6 @@ func (s *Store) createMessageActivityLocked(message domain.Message) {
 			// follows, and only those.
 			if !conversation.IsDirectOrGroup() && effective != domain.NotificationMute && domain.MatchesNotificationKeyword(message.Text, workspacePreferences.Keywords) {
 				add(user, domain.ActivityKeyword)
-			}
-		}
-	}
-	if message.ThreadTimestamp != "" {
-		if rootAt, err := domain.ParseMessageTimestamp(message.ThreadTimestamp); err == nil {
-			for _, candidate := range s.messages[message.Conversation] {
-				if candidate.CreatedAt.Equal(rootAt) {
-					add(candidate.AuthorID, domain.ActivityThread)
-					s.threadFollows[threadFollowKey(message.WorkspaceID, candidate.AuthorID, message.Conversation, root)] = true
-					break
-				}
 			}
 		}
 	}

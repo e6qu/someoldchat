@@ -211,3 +211,29 @@ func TestPostingPermissionsAgreeWithTheSend(t *testing.T) {
 		t.Fatalf("a non-member: %v", err)
 	}
 }
+
+func TestReplyOnlyMemberCannotBroadcast(t *testing.T) {
+	ctx, m, _ := postingWorld(t)
+	root, err := m.Post(ctx, "T1", "Uadmin", "C1", "announcement", "", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	setWhoCanPost(t, ctx, m, domain.ConversationPreferenceList{Types: []domain.ConversationPreferenceType{domain.ConversationPosterAdmins}})
+	thread := domain.NewMessageTimestamp(root.CreatedAt)
+	reply, err := m.Post(ctx, "T1", "Umember", "C1", "private to thread", thread, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = m.UpdateMessage(ctx, "T1", "Umember", "C1", domain.NewMessageTimestamp(reply.CreatedAt), domain.MessagePatch{ReplyBroadcast: true})
+	if !errors.Is(err, domain.ErrConversationPostingRestricted) {
+		t.Fatalf("broadcast via edit: %v", err)
+	}
+	_, err = m.PostMessageAs(ctx, "T1", "Umember", domain.MessagePostRequest{Conversation: "C1", Text: "direct", ThreadTimestamp: thread, ReplyBroadcast: true})
+	if !errors.Is(err, domain.ErrConversationPostingRestricted) {
+		t.Fatalf("broadcast via post: %v", err)
+	}
+	_, err = m.ScheduleMessageAs(ctx, "T1", "Umember", domain.ScheduledMessageRequest{Channel: "C1", Text: "later", ThreadTimestamp: thread, StreamState: `{"reply_broadcast":true}`, CredentialHash: domain.InternalScheduledCredential("T1", "Umember"), PostAt: time.Now().Add(time.Hour)})
+	if !errors.Is(err, domain.ErrConversationPostingRestricted) {
+		t.Fatalf("broadcast via schedule: %v", err)
+	}
+}

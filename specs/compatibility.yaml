@@ -70,20 +70,20 @@ sources:
   - id: slack-current-method-reference
     kind: sitemap-index
     upstream: https://docs.slack.dev/sitemap.xml
-    revision: sha256:45aacc4ab81f6b89a1019c4d85a519fb72e3d50154c028ad8b3c76daad767bce
+    revision: sha256:f7ce34fac96ebd6ba4da39532b244ba2a323ad2f13236e8423fae2cc2fd7b535
     path: specs/upstream/slack-reference/current-methods.txt
-    sha256: deadb51404cbf78b4d6618821fbaec61474be2f5eb623b304668d54846e8793a
+    sha256: aa831381c48a3ac7926ddeff68315b718dfb32982ec53a2dbd414cd8376ac2cc
     license: Slack API Terms of Service
-    retrieved_at: 2026-11-30T17:31:29Z
+    retrieved_at: 2026-12-12T15:19:06Z
 
   - id: slack-current-event-reference
     kind: sitemap-index
     upstream: https://docs.slack.dev/sitemap.xml
-    revision: sha256:45aacc4ab81f6b89a1019c4d85a519fb72e3d50154c028ad8b3c76daad767bce
+    revision: sha256:f7ce34fac96ebd6ba4da39532b244ba2a323ad2f13236e8423fae2cc2fd7b535
     path: specs/upstream/slack-reference/current-events.txt
-    sha256: 1d205fcf7b7759133baa889b2d710df00762b129babeccf9400b8ce3f8f8566e
+    sha256: 2284ca0b52be104d0e1c37dd9c7cecffa644d097ff6fcba87dec329e42abbc73
     license: Slack API Terms of Service
-    retrieved_at: 2026-11-30T17:31:29Z
+    retrieved_at: 2026-12-12T15:19:06Z
 
 operations:
   - method: api.test
@@ -1580,7 +1580,7 @@ operations:
       - official-sdk:tests/official-sdk-qualification/python-slack-sdk/qualification.py
       - go-test:internal/api/slack:TestOAuthV2UserAccessReturnsUserGrantOnly
     deviations:
-      - This deployment has no Enterprise organization installs and serves no GovSlack host. The pinned SDK tier table predates the method and its reference page's tier is not yet cited, so it is held to Tier 4's floor, the laxest published tier (rate-limit-tiers decision).
+      - This deployment has no Enterprise organization installs and serves no GovSlack host. Its reference names a special rate limit without a number, so the default budget applies.
   - method: reminders.add
     status: sdk-compatible
     provenance: slack-api-specs-openapi
@@ -1593,11 +1593,13 @@ operations:
       - go-test:internal/scheduler:TestDeliveredReminderControlsCompleteAndSnoozeIt
       - go-test:internal/web:TestSlackbotReminderControlsWorkFromTheSlackbotDM
       - go-test:internal/api/slack:TestReminderTimeAcceptsTheRelativeFormAndNamesWhatItCannotParse
+      - go-test:internal/api/slack:TestReminderAddNextWeekUsesProfileZone
+      - go-test:internal/api/slack:TestReminderAddRejectsBotRecipients
       - go-test:internal/api/slack:TestReminderRecurrenceObjectSetsHowItRepeats
       - go-test:internal/scheduler:TestReminderDeliveryFiresEachReminderOnce
       - go-test:internal/scheduler:TestEveryMonthPhraseClampsFirstOccurrenceAndKeepsItsDay
     deviations:
-      - Natural-language times cover the phrases the first-party /remind command reads (in N minutes/hours/days/weeks/months/years, tomorrow, on a date, weekday or month and day, at a time, every day/week/month/year or weekday) in the zone of the member's notification schedule (UTC otherwise); other phrasings answer cannot_parse. Slack publishes nothing for a monthly or yearly reminder on a day some months lack; such a series falls on the shorter month's last day and keeps its own day afterwards, from its first occurrence on (every month set on October 31 after its time has passed falls on November 30, then December 31). The recurrence argument (frequency, and weekdays for weekly) sets how the reminder repeats, with time giving its first occurrence; a recurrence it cannot read is cannot_parse, the method's pinned code for an unreadable time.
+      - Natural-language times cover the phrases the first-party /remind command reads (in N minutes/hours/days/weeks/months/years, tomorrow, next week, on a date, weekday or month and day, at a time, every day/week/month/year or weekday) in the member's profile zone, falling back to the notification schedule zone and then UTC; other phrasings answer cannot_parse. Slack publishes nothing for a monthly or yearly reminder on a day some months lack; such a series falls on the shorter month's last day and keeps its own day afterwards, from its first occurrence on (every month set on October 31 after its time has passed falls on November 30, then December 31). The recurrence argument (frequency, and optional weekdays for weekly) sets how the reminder repeats, with time giving its first occurrence; a recurrence it cannot read is cannot_parse, the method's pinned code for an unreadable time.
       - At the due instant Slackbot (USLACKBOT, as in every Slack workspace) posts Reminder followed by the reminder's text into the member's Slackbot direct message, and into the channel for a channel reminder. The direct message carries Slack's controls - Mark as complete (for a one-time reminder) and Remind me about this (in 20 minutes, 1 hour or 3 hours, or at 9:00 in the member's zone tomorrow or next Monday) - which Slackbot answers itself, completing the reminder or setting a new one-time reminder of the same text, and replacing the controls with what was done. A channel reminder carries no controls.
       - The user argument follows the reference and the 2023 Later changelog. A user token naming another member answers cannot_add_others, and a bot token may set a one-time reminder for another member (a recurring one answers cannot_add_others_recurring).
     audit:
@@ -2499,7 +2501,7 @@ operations:
       - go-test:internal/modules/chat/transport/grpc:TestEveryChatMethodHasAParityCaseOrADocumentedGap
       - official-sdk:tests/official-sdk-qualification/node-web-api/qualification.mjs
     deviations:
-      - Slack offers app datastores on paid plans; this deployment has no plan tiers, so none is refused. The pinned SDK tier table predates the method and its reference page's tier is not yet cited, so it is held to Tier 4's floor, the laxest published tier (rate-limit-tiers decision).
+      - Slack offers app datastores on paid plans; this deployment has no plan tiers, so none is refused.
   - method: apps.datastore.delete
     status: behavior-compatible
     provenance: slack-reference
@@ -2528,7 +2530,7 @@ operations:
       - go-test:internal/modules/chat/transport/grpc:TestEveryChatMethodHasAParityCaseOrADocumentedGap
       - official-sdk:tests/official-sdk-qualification/node-web-api/qualification.mjs
     deviations:
-      - Slack offers app datastores on paid plans; this deployment has no plan tiers, so none is refused. The pinned SDK tier table predates the method and its reference page's tier is not yet cited, so it is held to Tier 4's floor, the laxest published tier (rate-limit-tiers decision).
+      - Slack offers app datastores on paid plans; this deployment has no plan tiers, so none is refused.
   - method: apps.datastore.update
     status: behavior-compatible
     provenance: slack-reference
@@ -3550,6 +3552,98 @@ operations:
     status: unimplemented
     provenance: slack-reference
     reference: https://docs.slack.dev/reference/methods/slackbot.skills.update
+  - method: admin.analytics.channels.activity
+    status: unimplemented
+    provenance: slack-reference
+    reference: https://docs.slack.dev/reference/methods/admin.analytics.channels.activity/
+  - method: admin.analytics.channels.metadata
+    status: unimplemented
+    provenance: slack-reference
+    reference: https://docs.slack.dev/reference/methods/admin.analytics.channels.metadata/
+  - method: apps.collaborators.add
+    status: unimplemented
+    provenance: slack-reference
+    reference: https://docs.slack.dev/reference/methods/apps.collaborators.add/
+  - method: apps.collaborators.list
+    status: unimplemented
+    provenance: slack-reference
+    reference: https://docs.slack.dev/reference/methods/apps.collaborators.list/
+  - method: apps.collaborators.remove
+    status: unimplemented
+    provenance: slack-reference
+    reference: https://docs.slack.dev/reference/methods/apps.collaborators.remove/
+  - method: apps.connectManager
+    status: unimplemented
+    provenance: slack-reference
+    reference: https://docs.slack.dev/reference/methods/apps.connectManager/
+  - method: apps.disconnectManager
+    status: unimplemented
+    provenance: slack-reference
+    reference: https://docs.slack.dev/reference/methods/apps.disconnectManager/
+  - method: apps.managed.teamAccess.revoke
+    status: unimplemented
+    provenance: slack-reference
+    reference: https://docs.slack.dev/reference/methods/apps.managed.teamAccess.revoke/
+  - method: apps.managedInstall
+    status: unimplemented
+    provenance: slack-reference
+    reference: https://docs.slack.dev/reference/methods/apps.managedInstall/
+  - method: slackbot.feedback.list
+    status: unimplemented
+    provenance: slack-reference
+    reference: https://docs.slack.dev/reference/methods/slackbot.feedback.list/
+  - method: slackbot.skillSets.create
+    status: unimplemented
+    provenance: slack-reference
+    reference: https://docs.slack.dev/reference/methods/slackbot.skillSets.create/
+  - method: slackbot.skillSets.delete
+    status: unimplemented
+    provenance: slack-reference
+    reference: https://docs.slack.dev/reference/methods/slackbot.skillSets.delete/
+  - method: slackbot.skillSets.info
+    status: unimplemented
+    provenance: slack-reference
+    reference: https://docs.slack.dev/reference/methods/slackbot.skillSets.info/
+  - method: slackbot.skillSets.items.add
+    status: unimplemented
+    provenance: slack-reference
+    reference: https://docs.slack.dev/reference/methods/slackbot.skillSets.items.add/
+  - method: slackbot.skillSets.items.remove
+    status: unimplemented
+    provenance: slack-reference
+    reference: https://docs.slack.dev/reference/methods/slackbot.skillSets.items.remove/
+  - method: slackbot.skillSets.library.add
+    status: unimplemented
+    provenance: slack-reference
+    reference: https://docs.slack.dev/reference/methods/slackbot.skillSets.library.add/
+  - method: slackbot.skillSets.library.remove
+    status: unimplemented
+    provenance: slack-reference
+    reference: https://docs.slack.dev/reference/methods/slackbot.skillSets.library.remove/
+  - method: slackbot.skillSets.list
+    status: unimplemented
+    provenance: slack-reference
+    reference: https://docs.slack.dev/reference/methods/slackbot.skillSets.list/
+  - method: slackbot.skillSets.update
+    status: unimplemented
+    provenance: slack-reference
+    reference: https://docs.slack.dev/reference/methods/slackbot.skillSets.update/
+  - method: slackbot.traces.list
+    status: unimplemented
+    provenance: slack-reference
+    reference: https://docs.slack.dev/reference/methods/slackbot.traces.list/
+  - method: todos.create
+    status: unimplemented
+    provenance: slack-reference
+    reference: https://docs.slack.dev/reference/methods/todos.create/
+  - method: todos.list
+    status: unimplemented
+    provenance: slack-reference
+    reference: https://docs.slack.dev/reference/methods/todos.list/
+  - method: todos.update
+    status: unimplemented
+    provenance: slack-reference
+    reference: https://docs.slack.dev/reference/methods/todos.update/
 
 decisions:
   # The two Events-API sources above are pinned and hashed, and until this entry
@@ -3609,7 +3703,7 @@ decisions:
       visibility — any public channel, reported by is_bot_user_member —
       and app_installed is
       committed with the install's bot-token issuance, target-routed and
-      automatic. Remaining recorded gaps: message.session (code-channel-only subscription
+      automatic. Remaining recorded gaps: managed_app_deleted (no managed installation lifecycle), message.session (code-channel-only subscription
       routing is not implemented; message.channels and message.groups remain
       the existing broader subscriptions), tokens_revoked (the revocation
       mutation reaches the token store directly across the auth seam, so the
@@ -3700,12 +3794,12 @@ decisions:
       address when no token is presented. Methods the pinned table
       predates use the cited tier from their reference page, including Tier 2
       for apps.user.connection.bulkUpdate and apps.user.connection.requestAuth.
-      The other 42 (apps.datastore.*, oauth.v2.user.access,
-      the short-token rotation methods, entity.*, and other recent
-      additions, listed as uncitedTierMethods) are held to Tier 4's floor,
-      the laxest published tier, until their reference tier is cited: the
-      reference pages are unreachable from the build network, and a tier
-      written from memory could refuse a conforming client.
+      assistant.search.context uses the standard ten requests per minute
+      per credential with a burst of ten. Separate workspace and user
+      budgets and higher enterprise limits are not modeled.
+      admin.analytics.messages.metadata and oauth.v2.user.access name
+      special limits without publishing numbers. They retain the local
+      default of 100 per minute pending evidence.
   - method: rate-limit-codes
     evidence: specs/upstream/slack-api-specs/web-api/slack_web_openapi_v2.json
     decision: >-

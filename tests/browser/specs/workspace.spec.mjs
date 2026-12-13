@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import AxeBuilder from '@axe-core/playwright';
+import { expectAccessible } from '../accessibility.mjs';
 
 const SESSION = 'browser-session';
 const API_TOKEN = 'xoxb-browser';
@@ -22,7 +22,7 @@ async function signIn(context) {
     {
       name: 'sameoldchat_session',
       value: SESSION,
-      url: 'http://127.0.0.1:18080',
+      url: test.info().project.use.baseURL,
     },
   ]);
 }
@@ -68,6 +68,9 @@ async function slackModifiers(page) {
   return {
     primary: apple ? 'Meta' : 'Control',
     activity: apple ? 'Control+3' : 'Control+Shift+3',
+    documentStart: apple ? 'Meta+ArrowUp' : 'Control+Home',
+    documentEnd: apple ? 'Meta+ArrowDown' : 'Control+End',
+    lineEnd: apple ? 'Meta+ArrowRight' : 'End',
   };
 }
 
@@ -223,15 +226,6 @@ async function openMessageMenu(message) {
 // clicked straight through was relying on the toolbar being permanently on
 // screen, which is what made every message three rows tall.
 
-async function expectNoSeriousAccessibilityViolations(page, selector) {
-  let builder = new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']);
-  if (selector) {
-    builder = builder.include(selector);
-  }
-  const results = await builder.analyze();
-  const violations = results.violations.filter(({ impact }) => impact === 'serious' || impact === 'critical');
-  expect(violations, JSON.stringify(violations, null, 2)).toEqual([]);
-}
 
 test('[AUTH-01 MSG-01 COMP-01 SEARCH-01] workspace supports the core browser journey', async ({ page, context }) => {
   await signIn(context);
@@ -297,7 +291,7 @@ test('[DM-01 DM-02 DM-04] direct messages have a searchable, accessible first-pa
   await expect(page.getByRole('heading', { name: 'New message' })).toBeVisible();
   await expect(page.getByText('up to nine people total')).toBeVisible();
   await expect(page.getByLabel('Group DM name (optional)')).toBeVisible();
-  await expectNoSeriousAccessibilityViolations(page);
+  await expectAccessible(page);
 
   await page.setViewportSize({ width: 320, height: 780 });
   const response = await page.reload();
@@ -348,7 +342,7 @@ test('[DM-03 DM-05 A11Y-01] adding people reviews history and group DMs convert 
     await expect(page.getByText(second.name)).toBeVisible();
     await expect(page.getByText('All existing messages and shared files')).toBeVisible();
     await expect(page.getByText('Slack posts an automatic participant notice')).toBeVisible();
-    await expectNoSeriousAccessibilityViolations(page);
+    await expectAccessible(page);
     await page.getByRole('button', { name: 'Confirm and create group DM' }).click();
     await expect(page).toHaveURL(/\/app\?channel=/);
     await expect(page.locator('.message-text', { hasText: retained })).toBeVisible();
@@ -469,7 +463,7 @@ test('[ACTIVITY-01 ACTIVITY-02 ACTIVITY-03 A11Y-01] Activity persists real app m
     await expect(page.locator('[data-activity-row]')).toHaveCount(1);
     await page.getByRole('button', { name: 'Restore this activity' }).click();
     await expect(page.getByText('No cleared activity.')).toBeVisible();
-    await expectNoSeriousAccessibilityViolations(page);
+    await expectAccessible(page);
   } finally {
     if (activityAppID) {
       await page.goto(`/app/developer/apps?app=${encodeURIComponent(activityAppID)}`);
@@ -542,7 +536,7 @@ test('[NOTIFY-01 NOTIFY-02 NOTIFY-03 THREAD-02 A11Y-01] notification preferences
   await threadRoot.getByRole('menuitem', { name: 'Get notified about new replies' }).click();
   await expect(page.locator('#message-toast')).toHaveText("You'll be notified about new replies.");
   await expect(threadRoot.getByRole('menuitem', { name: 'Turn off notifications for replies', includeHidden: true })).toHaveCount(1);
-  await expectNoSeriousAccessibilityViolations(page);
+  await expectAccessible(page);
 });
 
 test('[SCHED-01 SCHED-02 A11Y-01] scheduled work can be edited, sent now, and cancelled', async ({ page, context }) => {
@@ -558,12 +552,12 @@ test('[SCHED-01 SCHED-02 A11Y-01] scheduled work can be edited, sent now, and ca
   const scheduled = page.locator('.scheduled-item', { hasText: message });
   await expect(scheduled).toBeVisible();
   await expect(scheduled.getByRole('link', { name: '#general' })).toBeVisible();
-  await expectNoSeriousAccessibilityViolations(page);
+  await expectAccessible(page);
 
   await goHome(page);
   await expect(page.locator('.message-text', { hasText: message })).toHaveCount(0);
   await expect(composerValue).toHaveValue('');
-  await page.getByRole('link', { name: 'Drafts and sent' }).click();
+  await page.getByRole('link', { name: 'Drafts & sent' }).click();
   await page.getByRole('link', { name: 'Scheduled', exact: true }).click();
   await expect(scheduled).toBeVisible();
   await scheduled.hover();
@@ -590,7 +584,7 @@ test('[SCHED-01 SCHED-02 A11Y-01] scheduled work can be edited, sent now, and ca
   await composer.fill(`${message} cancel`);
   await scheduleAt(page, 2);
   const cancellable = page.locator('.scheduled-item', { hasText: `${message} cancel` });
-  await cancellable.getByRole('button', { name: /Cancel scheduled message/ }).click();
+  await cancellable.getByRole('button', { name: /Cancel message scheduled/ }).click();
   await expect(page.getByRole('status')).toHaveText('Scheduled message cancelled.');
   await expect(page.locator('.scheduled-item', { hasText: `${message} cancel` })).toHaveCount(0);
   await expect(page.getByText('You have no scheduled messages.')).toBeVisible();
@@ -623,11 +617,11 @@ test('[SCHED-01 SCHED-02 FILE-01 A11Y-01] a staged file remains private until on
   const scheduled = page.locator('.scheduled-item', { hasText: 'File attachment' });
   await expect(scheduled).toContainText('1 attachment');
   await expect(scheduled).toContainText('Attached files stay with this scheduled message.');
-  await expectNoSeriousAccessibilityViolations(page);
+  await expectAccessible(page);
 
   await goHome(page);
   await expect(page.locator('.message-file', { hasText: title })).toHaveCount(0);
-  await page.getByRole('link', { name: 'Drafts and sent' }).click();
+  await page.getByRole('link', { name: 'Drafts & sent' }).click();
   await page.getByRole('link', { name: 'Scheduled', exact: true }).click();
   await scheduled.getByRole('button', { name: 'Send now' }).click();
   await expect(page.getByRole('status')).toHaveText('Scheduled message sent.');
@@ -661,14 +655,14 @@ test('[DRAFT-01 DRAFT-02 A11Y-01] drafts persist on the server and Drafts & sent
   await page.reload();
   await expect(composerValue).toHaveValue(draft);
 
-  await page.getByRole('link', { name: 'Drafts and sent' }).click();
+  await page.getByRole('link', { name: 'Drafts & sent' }).click();
   await expect(page.getByRole('link', { name: 'Drafts', exact: true })).toHaveAttribute('aria-current', 'page');
   const item = page.locator('.work-item', { hasText: draft });
   await expect(item).toBeVisible();
   await item.getByRole('link', { name: 'Continue' }).click();
   await expect(composerValue).toHaveValue(draft);
 
-  await page.getByRole('link', { name: 'Drafts and sent' }).click();
+  await page.getByRole('link', { name: 'Drafts & sent' }).click();
   await item.getByRole('button', { name: /Delete draft/ }).click();
   await expect(page.getByRole('status')).toHaveText('Draft deleted.');
   await expect(page.getByText('You have no drafts.')).toBeVisible();
@@ -678,10 +672,10 @@ test('[DRAFT-01 DRAFT-02 A11Y-01] drafts persist on the server and Drafts & sent
   await composer.fill(sent);
   await composer.press('Enter');
   await expect(page.locator('.message-text', { hasText: sent })).toBeVisible();
-  await page.getByRole('link', { name: 'Drafts and sent' }).click();
+  await page.getByRole('link', { name: 'Drafts & sent' }).click();
   await page.getByRole('link', { name: 'Sent', exact: true }).click();
   await expect(page.locator('.work-item', { hasText: sent })).toBeVisible();
-  await expectNoSeriousAccessibilityViolations(page);
+  await expectAccessible(page);
 });
 
 test('[LATER-01 LATER-02 LATER-03 A11Y-01] Saved keeps messages privately in Home, opens them, and cleans up into To-dos', async ({ page, context, request }) => {
@@ -705,7 +699,7 @@ test('[LATER-01 LATER-02 LATER-03 A11Y-01] Saved keeps messages privately in Hom
   await expect(page.getByRole('heading', { name: 'Saved', exact: true, level: 1 })).toBeVisible();
   let item = page.locator('.saved-item', { hasText: text });
   await expect(item.getByRole('link', { name: '#general' })).toBeVisible();
-  await expectNoSeriousAccessibilityViolations(page);
+  await expectAccessible(page);
 
   // Open in Home lives in the item's More actions menu.
   await item.hover();
@@ -753,7 +747,7 @@ test('[LATER-01 LATER-02 LATER-03 A11Y-01] Saved keeps messages privately in Hom
   await page.goto(`/app/saved?channel=${CHANNEL}`);
   await page.getByRole('link', { name: 'Clean up saved items' }).click();
   await expect(page.getByRole('group', { name: 'Clean up saved items' })).toBeVisible();
-  await expectNoSeriousAccessibilityViolations(page);
+  await expectAccessible(page);
   await page.locator('.saved-item', { hasText: second }).getByRole('checkbox').check();
   await page.getByRole('button', { name: 'Move selected to To-dos' }).click();
   await expect(page.getByRole('status')).toHaveText('Moved to To-dos.');
@@ -798,7 +792,7 @@ test('[REMIND-01 REMIND-02 REMIND-03 A11Y-01] To-dos take reminders from a messa
   let todo = page.locator('.todo-item', { hasText: sourceText });
   await expect(todo.getByRole('link', { name: 'View message in #general' })).toBeVisible();
   await expect(todo.locator('.due-chip')).toContainText('Due');
-  await expectNoSeriousAccessibilityViolations(page);
+  await expectAccessible(page);
 
   // Edit reminder offers the same suggested times plus Custom.
   const tomorrow = await page.evaluate(() => {
@@ -902,7 +896,7 @@ test('[REMIND-01 REMIND-02 REMIND-03 A11Y-01] To-dos take reminders from a messa
 test('[A11Y-01 A11Y-02 A11Y-03] workspace and command discovery pass WCAG AA automation', async ({ page, context }) => {
   await signIn(context);
   await page.goto('/app');
-  await expectNoSeriousAccessibilityViolations(page);
+  await expectAccessible(page);
 
   // A blanket opacity on a message is not a style choice, it is a contrast
   // reduction applied to every colour inside it. One on .system-message went
@@ -919,11 +913,11 @@ test('[A11Y-01 A11Y-02 A11Y-03] workspace and command discovery pass WCAG AA aut
   const { primary } = await slackModifiers(page);
   await composerEditor(page).press(`${primary}+k`);
   await expect(page.getByRole('dialog', { name: 'Jump to a conversation' })).toBeVisible();
-  await expectNoSeriousAccessibilityViolations(page);
+  await expectAccessible(page);
 
   await page.getByRole('button', { name: 'Close conversation switcher' }).click();
   await page.setViewportSize({ width: 320, height: 720 });
-  await expectNoSeriousAccessibilityViolations(page);
+  await expectAccessible(page);
 });
 
 test('[FILE-01 FILE-03 FILE-05] a file upload becomes a real message and an authenticated download', async ({ page, context }) => {
@@ -987,7 +981,13 @@ test('[FILE-04 FILE-05 A11Y-01] the Files browser lists, filters and opens a fil
   await page.getByRole('button', { name: 'Send now', exact: true }).click();
   await expect(page.locator('.message-file', { hasText: title }).last()).toBeVisible();
 
-  await page.goto('/app/files');
+  const tabs = page.getByRole('navigation', { name: 'Conversation tabs' });
+  await tabs.getByRole('link', { name: 'Files' }).click();
+  await expect(tabs.getByRole('link', { name: 'Files' })).toHaveAttribute('aria-current', 'page');
+  const shared = page.getByRole('region', { name: 'Files shared in this conversation' });
+  await expect(shared.getByRole('link', { name: title, exact: true })).toBeVisible();
+  await expectAccessible(page);
+  await page.getByRole('navigation', { name: 'Workspace', exact: true }).getByRole('link', { name: 'Files' }).click();
   await expect(page.getByRole('heading', { name: 'Files', exact: true, level: 1 })).toBeVisible();
   const files = page.getByRole('list', { name: 'Files' });
   await expect(files.getByRole('link', { name: title, exact: true })).toBeVisible();
@@ -1002,7 +1002,7 @@ test('[FILE-04 FILE-05 A11Y-01] the Files browser lists, filters and opens a fil
   await expect(files.getByRole('link', { name: title, exact: true })).toHaveCount(0);
   await page.getByLabel('File type').selectOption('');
   await expect(files.getByRole('link', { name: title, exact: true })).toBeVisible();
-  await expectNoSeriousAccessibilityViolations(page);
+  await expectAccessible(page);
 
   await files.getByRole('link', { name: title, exact: true }).click();
   await expect(page.getByRole('heading', { name: title })).toBeVisible();
@@ -1011,7 +1011,7 @@ test('[FILE-04 FILE-05 A11Y-01] the Files browser lists, filters and opens a fil
   await expect(details.getByRole('button', { name: 'Copy link' })).toBeVisible();
   await expect(page.locator('.file-preview pre')).toHaveText('files browser contents');
   await expect(details.getByRole('link', { name: /general/ })).toBeVisible();
-  await expectNoSeriousAccessibilityViolations(page);
+  await expectAccessible(page);
 
   await page.setViewportSize({ width: 390, height: 780 });
   await page.goto('/app/files');
@@ -1041,7 +1041,7 @@ test('[PROFILE-01 A11Y-01] an author name or a mention opens the member profile 
   await panel.getByRole('button', { name: `More actions for ${name}` }).click();
   await expect(panel.getByRole('button', { name: 'Copy member ID' })).toBeVisible();
   await expect(panel.getByRole('link', { name: 'View files' })).toBeVisible();
-  await expectNoSeriousAccessibilityViolations(page);
+  await expectAccessible(page);
 
   await panel.getByRole('button', { name: 'Close profile' }).click();
   await expect(panel).toBeHidden();
@@ -1075,7 +1075,7 @@ test('[FILE-01] staged attachments can be reordered before sending', async ({ pa
   await chips.nth(0).getByRole('button', { name: 'Move alpha.txt later' }).click();
   await expect(page.locator('#upload-preview .staged-file').nth(0)).toContainText('bravo.txt');
   await expect(page.locator('#upload-preview .staged-file').nth(1)).toContainText('alpha.txt');
-  await expectNoSeriousAccessibilityViolations(page);
+  await expectAccessible(page);
 
   // Sending honours the new order: the message's files read bravo then alpha.
   await page.getByRole('button', { name: 'Send now', exact: true }).click();
@@ -1128,9 +1128,9 @@ test('[SEARCH-01 SEARCH-02 SEARCH-03 FILE-04 A11Y-01] typed search is scoped, fi
   await expect(page.locator('#view-status')).toHaveText(/results? for/);
   await expect(page.locator('.result', { hasText: message })).toBeVisible();
 
-  await page.getByRole('link', { name: 'Files', exact: true }).click();
+  await page.locator('main').getByRole('link', { name: 'Files', exact: true }).click();
   await expect(page.locator('.result', { hasText: fileTitle })).toContainText('text/plain');
-  await expectNoSeriousAccessibilityViolations(page);
+  await expectAccessible(page);
 
   await page.goto('/app/search?q=sameoldchat&type=people&channel=Cdev');
   await expect(page.locator('.result', { hasText: 'SameOldChat' })).toBeVisible();
@@ -1276,7 +1276,7 @@ test('[ADMIN-04 APP-08 APP-09 WORKFLOW-02] hosted app datastores and event deliv
   await expect(page.getByText('Investigate latency')).toBeVisible();
   await expect(page.locator('.item pre')).toContainText('"priority":2');
 
-  await expectNoSeriousAccessibilityViolations(page);
+  await expectAccessible(page);
   await page.getByRole('button', { name: 'Delete' }).click();
   await expect(page.getByRole('status')).toContainText('Item deleted');
   await expect(page.getByText('No items matched this page.')).toBeVisible();
@@ -1288,7 +1288,7 @@ test('[ADMIN-04 APP-08 APP-09 WORKFLOW-02] hosted app datastores and event deliv
   await expect(page.getByText('Socket Mode', { exact: true })).toBeVisible();
   await expect(page.getByText('Yes', { exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Next journal record awaiting evaluation' })).toBeVisible();
-  await expectNoSeriousAccessibilityViolations(page);
+  await expectAccessible(page);
 
   await page.goto(`/app/developer/apps?app=${installed.appID}`);
   await page.getByRole('button', { name: 'Delete app' }).click();
@@ -1635,7 +1635,7 @@ test('[COMP-02 COMP-03 DRAFT-01 FILE-01 ACT-02] composer formatting, references,
   await composer.press(`${primary}+b`);
   await expect(composerValue).toHaveValue('*format me*');
 
-  await composer.press('End');
+  await composer.press((await slackModifiers(page)).lineEnd);
   await page.locator('#composer').getByRole('button', { name: 'Emoji' }).click();
   const emojiPicker = page.getByRole('dialog', { name: 'Emoji picker' });
   await expect(emojiPicker).toBeVisible();
@@ -1872,7 +1872,7 @@ test('[COMP-01 COMP-02 COMP-03 A11Y-01] the composer draws Slack\'s controls, an
   await expect(page.getByRole('menuitem', { name: 'Upload from your computer' })).toBeFocused();
   // The menu's own items; Recent files, a group below them, depends on what
   // this member has uploaded so far.
-  await expect(page.getByRole('menu', { name: 'Attach' }).locator(':scope > [role="menuitem"]')).toHaveText(['Upload from your computer', 'Canvas', 'List', 'Workflow', 'Text snippet', 'Shortcuts']);
+  await expect(page.getByRole('menu', { name: 'Attach' }).locator(':scope > [role="menuitem"]')).toHaveText(['Upload from your computer', 'Record video clip', 'Record audio clip', 'Canvas', 'List', 'Workflow', 'Text snippet', 'Shortcuts']);
   await page.keyboard.press('Escape');
   await expect(page.getByRole('menu', { name: 'Attach' })).toBeHidden();
   await expect(attach).toBeFocused();
@@ -1883,6 +1883,8 @@ test('[COMP-01 COMP-02 COMP-03 A11Y-01] the composer draws Slack\'s controls, an
   await expect(page.getByRole('menu', { name: 'Schedule message' })).toBeHidden();
 
   // Enter on an empty composer does nothing: no request and no validation bubble.
+  await composer.fill('');
+  await expect(composerValue).toHaveValue('');
   let posts = 0;
   page.on('request', (request) => { if (request.method() === 'POST' && request.url().includes('/app/message')) posts += 1; });
   await composer.focus();
@@ -1927,7 +1929,7 @@ test('[COMP-01 COMP-02 COMP-03 A11Y-01] the composer draws Slack\'s controls, an
   await composer.focus();
   const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.keyboard.press(`${primary}+u`)]);
   expect(chooser).toBeTruthy();
-  await expectNoSeriousAccessibilityViolations(page, '.channel-composer-wrap');
+  await expectAccessible(page, '.channel-composer-wrap');
 });
 
 test('[COMP-02] formatting shortcuts write Slack markup, toggle off, and link the selection', async ({ page, context }) => {
@@ -1976,7 +1978,7 @@ test('[COMP-02] formatting shortcuts write Slack markup, toggle off, and link th
 
   // Link keeps the selected text as the link's text.
   await composer.fill('read the docs');
-  await composer.press('End');
+  await composer.press((await slackModifiers(page)).lineEnd);
   for (let index = 0; index < 4; index += 1) await composer.press('Shift+ArrowLeft');
   await composer.press(`${primary}+Shift+u`);
   const dialog = page.getByRole('dialog', { name: 'Add link' });
@@ -2029,7 +2031,7 @@ test('[COMP-01 THREAD-01 THREAD-02 DRAFT-01] a thread keeps the conversation com
   await channelComposer.press('Enter');
   await expect(page.locator('#timeline .message-text').last()).toContainText('to the channel');
   await expect(page).toHaveURL(/thread=/);
-  await expectNoSeriousAccessibilityViolations(page, '.thread');
+  await expectAccessible(page, '.thread');
 });
 
 test('[COMP-01 COMP-02] Preferences choose what Enter does and whether to write markup', async ({ page, context }) => {
@@ -2180,7 +2182,7 @@ test('[SCHED-01] the schedule menu offers Slack\'s suggested times in the member
   const scheduled = page.locator('.scheduled-item', { hasText: message });
   await expect(scheduled).toBeVisible();
   await expect(scheduled).toContainText(/9:00/);
-  await scheduled.getByRole('button', { name: /Cancel scheduled message/ }).click();
+  await scheduled.getByRole('button', { name: /Cancel message scheduled/ }).click();
 });
 
 test('[COMP-01 RESPONSIVE-01] the composer fits a narrow screen', async ({ page, context }) => {
@@ -2546,7 +2548,7 @@ test('[NAV-06 A11Y-01] accessibility and message display preferences change how 
   await page.keyboard.press(`${primary}+Comma`);
   const preferences = page.getByRole('dialog', { name: 'Preferences' });
   await preferences.getByRole('tab', { name: 'Accessibility' }).click();
-  await expectNoSeriousAccessibilityViolations(page, '#pref-accessibility');
+  await expectAccessible(page, '#pref-accessibility');
   await preferences.getByRole('checkbox', { name: 'Underline links in messages' }).check();
   await expect(link).toHaveCSS('text-decoration-line', 'underline');
   await preferences.getByRole('tab', { name: 'Messages & media' }).click();
@@ -2556,7 +2558,7 @@ test('[NAV-06 A11Y-01] accessibility and message display preferences change how 
   await expect(message.locator('.emoji-code')).toBeVisible();
   // Compact drops profile photos beside messages; Just display names drops
   // the full name shown beside a display name outside messages.
-  await expectNoSeriousAccessibilityViolations(page, '#pref-media');
+  await expectAccessible(page, '#pref-media');
   const avatar = page.locator('.message:not(.is-continuation) .message-gutter > .avatar').first();
   await expect(avatar).toBeVisible();
   await preferences.getByRole('radio', { name: /^Compact/ }).check();
@@ -2564,7 +2566,7 @@ test('[NAV-06 A11Y-01] accessibility and message display preferences change how 
   await preferences.getByRole('radio', { name: 'Just display names' }).check();
   await expect(page.locator('html')).toHaveAttribute('data-pref-name-display', 'display');
   await preferences.getByRole('tab', { name: 'Privacy & visibility' }).click();
-  await expectNoSeriousAccessibilityViolations(page, '#pref-privacy');
+  await expectAccessible(page, '#pref-privacy');
   await expect(preferences.getByRole('checkbox', { name: 'Let people in other organizations find me by my email address' })).toBeChecked();
 
   // The choice is the account's, so a reload (or another browser) keeps it.
@@ -2609,7 +2611,7 @@ test('[NAV-06 A11Y-01] the zoom preference scales the workspace and keeps it ins
   await expect(zoom).toHaveValue('100');
   await zoom.selectOption('150');
   await expect(page.locator('html')).toHaveAttribute('data-pref-zoom', '150');
-  await expectNoSeriousAccessibilityViolations(page, '#pref-accessibility');
+  await expectAccessible(page, '#pref-accessibility');
 
   const inside = async (locator) => {
     const box = await locator.boundingBox();
@@ -2647,7 +2649,7 @@ test('[NAV-06 A11Y-01] the zoom preference scales the workspace and keeps it ins
 // bracketed, so localized text is told apart from text still in the markup.
 test('[NAV-06 A11Y-01] the workspace renders in the chosen language and the picker switches it', async ({ page, context }) => {
   await signIn(context);
-  await context.addCookies([{ name: 'sameoldchat_locale', value: 'en-XA', url: 'http://127.0.0.1:18080' }]);
+  await context.addCookies([{ name: 'sameoldchat_locale', value: 'en-XA', url: test.info().project.use.baseURL }]);
   await page.goto(`/app?channel=${CHANNEL}`);
   await expect(page.locator('html')).toHaveAttribute('lang', 'en-XA');
   const { primary } = await slackModifiers(page);
@@ -2665,10 +2667,26 @@ test('[NAV-06 A11Y-01] the workspace renders in the chosen language and the pick
   // Language & region offers the listed languages; choosing one switches the
   // page, and the choice is remembered.
   await regionTab.click();
-  await expectNoSeriousAccessibilityViolations(page, '#pref-region');
+  await expectAccessible(page, '#pref-region');
   const language = preferences.getByRole('combobox', { name: '[Ļåñĝûåĝé]' });
   await expect(language.locator('option')).toHaveText(['English']);
-  await language.selectOption('en');
+  // Hold the save open. A reload before the response can render the previous locale.
+  let release;
+  const pending = new Promise(resolve => { release = resolve; });
+  const saving = page.waitForRequest(request => request.url().endsWith('/app/preferences') &&
+    new URLSearchParams(request.postData()).get('name') === 'language');
+  await page.route('**/app/preferences', async route => {
+    await pending;
+    await route.continue();
+  });
+  try {
+    await language.selectOption('en');
+    await saving;
+    await expect(language).toBeDisabled();
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en-XA');
+  } finally {
+    release();
+  }
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
   expect((await context.cookies()).find((cookie) => cookie.name === 'sameoldchat_locale')?.value).toBe('en');
   await page.keyboard.press(`${primary}+Comma`);
@@ -2696,7 +2714,7 @@ test('[NAV-06 A11Y-01] incoming messages are announced unless the member turns i
   await page.keyboard.press(`${primary}+Comma`);
   const preferences = page.getByRole('dialog', { name: 'Preferences' });
   await preferences.getByRole('tab', { name: 'Accessibility' }).click();
-  await expectNoSeriousAccessibilityViolations(page, '#pref-accessibility');
+  await expectAccessible(page, '#pref-accessibility');
   const announce = preferences.getByRole('checkbox', { name: 'Announce incoming messages in the conversation you are viewing' });
   await expect(announce).toBeChecked();
   await announce.uncheck();
@@ -2722,7 +2740,7 @@ test('[NAV-06 A11Y-01] Language & region sets the time zone by hand', async ({ p
   await page.keyboard.press(`${primary}+Comma`);
   const preferences = page.getByRole('dialog', { name: 'Preferences' });
   await preferences.getByRole('tab', { name: 'Language & region' }).click();
-  await expectNoSeriousAccessibilityViolations(page, '#pref-region');
+  await expectAccessible(page, '#pref-region');
   const zone = preferences.getByLabel('Time zone', { exact: true });
   const original = await zone.inputValue();
   expect(await page.locator('#pref-timezone-options option[value="Europe/Berlin"]').count()).toBe(1);
@@ -2754,7 +2772,7 @@ test('[NAV-01 NAV-06 A11Y-01] Navigation chooses which tabs the rail shows', asy
   await page.keyboard.press(`${primary}+Comma`);
   const preferences = page.getByRole('dialog', { name: 'Preferences' });
   await preferences.getByRole('tab', { name: 'Navigation' }).click();
-  await expectNoSeriousAccessibilityViolations(page, '#pref-navigation');
+  await expectAccessible(page, '#pref-navigation');
   await preferences.getByRole('checkbox', { name: 'Activity' }).uncheck();
   await preferences.getByRole('checkbox', { name: 'Files' }).check();
   await preferences.getByRole('checkbox', { name: 'Show tab names' }).uncheck();
@@ -2808,7 +2826,7 @@ test('[NAV-03 A11Y-01] Jump to a conversation filters as a combobox, says when n
   await expect(option).toHaveAttribute('aria-selected', 'true');
   await expect(option).toContainText('Channel');
   await expect(query).toHaveAttribute('aria-activedescendant', (await option.getAttribute('id')) || '');
-  await expectNoSeriousAccessibilityViolations(page);
+  await expectAccessible(page);
   await query.press('Enter');
   await expect(page).toHaveURL(created);
 });
@@ -2834,7 +2852,7 @@ test('[CONV-01 NAV-01 A11Y-01] the sidebar lists joined channels and Browse chan
   await page.getByRole('searchbox', { name: 'Search for channels' }).fill(name);
   await page.getByRole('button', { name: 'Apply' }).click();
   await expect(page.getByRole('status')).toHaveText('1 result');
-  await expectNoSeriousAccessibilityViolations(page);
+  await expectAccessible(page);
   await page.getByRole('button', { name: `Join ${name}` }).click();
   await expect(page.locator('.channel-name-text')).toHaveText(name);
   await expect(page.locator('.side-row', { hasText: name })).toHaveCount(1);
@@ -2858,7 +2876,7 @@ test('[NAV-04 NOTIFY-02] a sidebar row is starred and muted from its own menu', 
   await (await openMenu(page, `Options for ${name}`, row())).getByRole('menuitem', { name: 'Mute channel' }).click();
   await expect(row().locator('.side-link')).toHaveClass(/is-muted/);
   await expect(row().locator('.side-link')).toHaveAttribute('aria-label', /muted$/);
-  await expectNoSeriousAccessibilityViolations(page);
+  await expectAccessible(page);
 
   await row().hover();
   await (await openMenu(page, `Options for ${name}`, row())).getByRole('menuitem', { name: 'Unmute channel' }).click();
@@ -2881,7 +2899,7 @@ test('[STATUS-01 STATUS-02 A11Y-01] the avatar menu sets a suggested status and 
   await dialog.getByRole('button', { name: /In a meeting/ }).click();
   await expect(dialog.getByRole('textbox', { name: 'What’s your status?' })).toHaveValue('In a meeting');
   await expect(dialog.getByRole('combobox', { name: 'Clear after' })).toHaveValue('60');
-  await expectNoSeriousAccessibilityViolations(page);
+  await expectAccessible(page);
   await dialog.getByRole('button', { name: 'Save' }).click();
   await expect(dialog).toBeHidden();
 
@@ -2908,7 +2926,7 @@ test('[CONV-03 ACT-03] a channel keeps bookmarks beside its tabs and a Pins tab'
   await page.getByRole('button', { name: 'Add bookmark' }).click();
   const bookmarks = page.getByRole('list', { name: 'Bookmarks' });
   await expect(bookmarks.getByRole('link', { name: 'Runbook' })).toHaveAttribute('href', 'https://example.com/runbook');
-  await expectNoSeriousAccessibilityViolations(page);
+  await expectAccessible(page);
 
   await page.getByRole('navigation', { name: 'Conversation tabs' }).getByRole('link', { name: 'Pins' }).click();
   await expect(page.getByRole('navigation', { name: 'Conversation tabs' }).getByRole('link', { name: 'Pins' })).toHaveAttribute('aria-current', 'page');
@@ -3205,7 +3223,7 @@ test('[CANVAS-01 CANVAS-02 LIST-01 LIST-02] persisted canvases and lists survive
   await expect(page.getByText('Edit as markdown')).toBeHidden();
   const formatting = page.getByRole('toolbar', { name: 'Formatting' });
   await editor.click();
-  await page.keyboard.press('Control+End');
+  await page.keyboard.press((await slackModifiers(page)).documentEnd);
   await page.keyboard.press('Enter');
   await formatting.getByRole('button', { name: 'Heading 2' }).click();
   await page.keyboard.type('Milestones');
@@ -3214,7 +3232,7 @@ test('[CANVAS-01 CANVAS-02 LIST-01 LIST-02] persisted canvases and lists survive
   const people = page.getByRole('listbox', { name: 'People to mention' });
   await expect(people.getByRole('option', { name: /Peer/ })).toBeVisible();
   await expect(editor).toHaveAttribute('aria-activedescendant', 'canvas-mention-0');
-  await expectNoSeriousAccessibilityViolations(page);
+  await expectAccessible(page);
   await page.keyboard.press('Enter');
   await expect(people).toBeHidden();
   await page.keyboard.type('today.');
@@ -3259,7 +3277,7 @@ test('[CANVAS-01 CANVAS-02 LIST-01 LIST-02] persisted canvases and lists survive
   await expect(page.getByRole('button', { name: 'Restore' })).toBeVisible();
   await page.reload();
   await expect(page.getByRole('button', { name: 'Restore' })).toBeVisible();
-  await expectNoSeriousAccessibilityViolations(page);
+  await expectAccessible(page);
 });
 
 test('[WORKFLOW-01 WORKFLOW-02 WORKFLOW-03] Workflow Builder publishes a trigger and starts one durable execution', async ({ page, context, request }) => {
@@ -3421,7 +3439,7 @@ test('[WORKFLOW-01 WORKFLOW-02 WORKFLOW-03] Workflow Builder publishes a trigger
   await page.getByRole('button', { name: 'Delete workflow' }).click();
   await expect(page.getByText('Workflow deleted')).toBeVisible();
   await expect(page.getByRole('link', { name: workflowName + ' (copy)' })).toHaveCount(0);
-  await expectNoSeriousAccessibilityViolations(page);
+  await expectAccessible(page);
 });
 
 test('[WORKFLOW-04] a step with a condition only runs when the condition holds', async ({ page, context, request }) => {
@@ -3479,7 +3497,7 @@ test('[WORKFLOW-04] a step with a condition only runs when the condition holds',
   await page.getByRole('button', { name: 'Run' }).click();
   await expect(page).toHaveURL(/\/app\/workflows\/runs\/Wx[0-9A-Z]+$/);
   await expect(page.getByText('running', { exact: true })).toBeVisible();
-  await expectNoSeriousAccessibilityViolations(page);
+  await expectAccessible(page);
 });
 
 test('[WORKFLOW-02] a built-in message step posts and completes the run with no function and no person', async ({ page, context, request }) => {
@@ -3526,7 +3544,7 @@ test('[WORKFLOW-02] a built-in message step posts and completes the run with no 
   // The run is finished the moment it returns: nothing is coming to move it.
   await expect(page).toHaveURL(/\/app\/workflows\/runs\/Wx[0-9A-Z]+$/);
   await expect(page.getByText('completed', { exact: true })).toBeVisible();
-  await expectNoSeriousAccessibilityViolations(page);
+  await expectAccessible(page);
 
   // And the message it describes is really in the conversation.
   await page.goto('/app');
@@ -3565,7 +3583,7 @@ test('[WORKFLOW-01 WORKFLOW-02] a member builds and runs a workflow of their own
   await page.getByRole('button', { name: 'Run' }).click();
   await expect(page).toHaveURL(/\/app\/workflows\/runs\/Wx[0-9A-Z]+$/);
   await expect(page.getByText('completed', { exact: true })).toBeVisible();
-  await expectNoSeriousAccessibilityViolations(page);
+  await expectAccessible(page);
 
   await page.goto('/app');
   await expect(page.locator('.message-text').filter({ hasText: welcome })).toHaveCount(1);
@@ -3748,7 +3766,7 @@ test('[WORKFLOW-05] a form step pauses for input and a button step confirms', as
   const runsCSV = await request.get(`/app/workflows/export/runs/${workflowPath.split('/').pop()}`, { headers: session });
   expect(runsCSV.status()).toBe(200);
   expect(await runsCSV.text()).toContain('running');
-  await expectNoSeriousAccessibilityViolations(page);
+  await expectAccessible(page);
 });
 
 // Sign-out must come last in this file. The suite runs with a single worker
@@ -3817,7 +3835,7 @@ test('[HUDDLE-01] a huddle runs its lifecycle and offers the media it promises',
   await expect(page.getByRole('menuitem', { name: 'Start a huddle' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Huddle, in progress' })).toBeVisible();
 
-  await expectNoSeriousAccessibilityViolations(page);
+  await expectAccessible(page);
 
   await page.getByRole('button', { name: 'End for everyone' }).click();
   await expect((await openMenu(page, 'Huddle')).getByRole('menuitem', { name: 'Start a huddle' })).toBeVisible();
@@ -3853,7 +3871,7 @@ test('[HUDDLE-03 HUDDLE-04 A11Y-01] an invited member joins, leaves, and sees th
     const invitee = huddleWindow.getByLabel('Invite to the huddle');
     await expect(invitee.locator('option')).toHaveCount(1);
     await invitee.selectOption(PEER);
-    await expectNoSeriousAccessibilityViolations(page);
+    await expectAccessible(page);
     await huddleWindow.getByRole('button', { name: 'Invite', exact: true }).click();
     await expect(page.getByRole('status').filter({ hasText: 'Invitation sent' })).toBeVisible();
 
@@ -3861,7 +3879,7 @@ test('[HUDDLE-03 HUDDLE-04 A11Y-01] an invited member joins, leaves, and sees th
     const invitation = peer.page.locator('[data-activity-row]', { hasText: `Invited you to the huddle in #${channelName}.` });
     await expect(invitation).toBeVisible();
     await expect(invitation.locator('[data-activity-source]')).toHaveAttribute('href', `/app?channel=${channel.id}`);
-    await expectNoSeriousAccessibilityViolations(peer.page);
+    await expectAccessible(peer.page);
     await invitation.locator('[data-activity-source]').click();
     await (await openMenu(peer.page, 'Huddle, in progress')).getByRole('menuitem', { name: 'Join huddle' }).click();
     const peerWindow = peer.page.getByRole('region', { name: `Huddle in #${channelName}` });
@@ -3900,7 +3918,7 @@ test('[CONNECT-01][CONNECT-03] the details panel separates an invitation from a 
   await expect(page.getByText('Only this workspace is in this channel')).toBeVisible();
   // The consequence is stated before an invitation is sent, not after.
   await expect(page.getByText('read this channel')).toBeVisible();
-  await expectNoSeriousAccessibilityViolations(page);
+  await expectAccessible(page);
 });
 
 test('[NOTIFY-04] the notification preferences name every permission and every gap', async ({ page, context }) => {
@@ -3920,7 +3938,7 @@ test('[NOTIFY-04] the notification preferences name every permission and every g
   await desktop.check();
   await page.getByRole('button', { name: 'Save changes' }).click();
   await expect(page.getByLabel('Show desktop notifications while SameOldChat is open in a tab')).toBeChecked();
-  await expectNoSeriousAccessibilityViolations(page);
+  await expectAccessible(page);
 });
 
 test('[FILE-06][FILE-07] remote files are visible and never claim to be hosted here', async ({ page, context }) => {
@@ -3929,7 +3947,7 @@ test('[FILE-06][FILE-07] remote files are visible and never claim to be hosted h
 
   await expect(page.getByRole('heading', { name: 'Remote files', level: 1 })).toBeVisible();
   await expect(page.getByText('The contents stay with the app that hosts them')).toBeVisible();
-  await expectNoSeriousAccessibilityViolations(page);
+  await expectAccessible(page);
 });
 
 test('[NAV-02 A11Y-01] the shortcuts dialog documents the keyboard layer and is reachable without knowing it', async ({ page, context }) => {
@@ -3969,7 +3987,7 @@ test('[NAV-02 A11Y-01] the shortcuts dialog documents the keyboard layer and is 
   // as partially obscured under WCAG 2.2 target-size. It now appears on hover
   // or focus, which is what Slack does and what the overlap was always
   // predicated on.
-  await expectNoSeriousAccessibilityViolations(page);
+  await expectAccessible(page);
 
   // And the chord itself opens it.
   await page.keyboard.press(`${primary}+Slash`);
@@ -4097,7 +4115,7 @@ test('[ADMIN-01 A11Y-01] a member requests an invitation from Add coworkers', as
   await page.getByRole('navigation', { name: 'Direct messages' }).getByRole('link', { name: 'Add coworkers' }).click();
   const dialog = page.getByRole('dialog', { name: /Invite people to/ });
   await expect(dialog).toBeVisible();
-  await expectNoSeriousAccessibilityViolations(page, '#invite-request-dialog');
+  await expectAccessible(page, '#invite-request-dialog');
   const email = `coworker-${Date.now()}@example.com`;
   await dialog.getByLabel('To').fill(email);
   await dialog.getByLabel(/Reason for request/).fill('We are hiring for the platform team');
@@ -4156,7 +4174,7 @@ test('[NAV-07 NAV-08] the Threads view lists followed threads and Unreads groups
   await page.goto('/app/threads');
   await expect(page.getByRole('heading', { name: 'Threads', exact: true, level: 1 })).toBeVisible();
   await expect(page.getByText(rootText)).toBeVisible();
-  await expectNoSeriousAccessibilityViolations(page);
+  await expectAccessible(page);
 
   // Each card ends in the thread composer, as Slack's does: its draft is
   // kept, @ suggests the card's conversation's members, and Enter sends into
@@ -4176,7 +4194,7 @@ test('[NAV-07 NAV-08] the Threads view lists followed threads and Unreads groups
   await page.keyboard.type(`${replyText} for @pe`);
   const suggestions = card.getByRole('listbox', { name: 'Suggestions' });
   await expect(suggestions.getByRole('option', { name: /Peer/ })).toBeVisible();
-  await expectNoSeriousAccessibilityViolations(page);
+  await expectAccessible(page);
   await page.keyboard.press('Enter');
   await expect(suggestions).toBeHidden();
   await expect(field.locator('.composer-pill')).toHaveAttribute('data-entity', '<@Upeer>');
@@ -4199,7 +4217,7 @@ test('[NAV-07 NAV-08] the Threads view lists followed threads and Unreads groups
 
   await page.goto('/app/unreads');
   await expect(page.getByRole('heading', { name: 'Unreads', exact: true, level: 1 })).toBeVisible();
-  await expectNoSeriousAccessibilityViolations(page);
+  await expectAccessible(page);
 
   // Both are reachable by the chords Slack publishes for them.
   await page.goto('/app');
@@ -4291,7 +4309,7 @@ test('[NAV-01 A11Y-01] a custom section can be dragged to a new position', async
   await expect(first).toHaveClass(/drop-target/);
   await first.locator('.side-section-head').dispatchEvent('drop', { dataTransfer });
   await expectOrder(['Drag second', 'Drag first']);
-  await expectNoSeriousAccessibilityViolations(page);
+  await expectAccessible(page);
 
   // Every test shares one member, so remove the sections again.
   for (const name of ['Drag first', 'Drag second']) {
@@ -4319,7 +4337,7 @@ test('[NAV-01 A11Y-01] channels can be organised into a custom sidebar section',
 
   const section = page.getByRole('navigation', { name: 'Priorities' });
   await expect(section).toBeVisible();
-  await expectNoSeriousAccessibilityViolations(page);
+  await expectAccessible(page);
 
   // Dragging a row onto a section moves it there, as in Slack; the row's own
   // Move to menu is the keyboard equivalent and moves it back.
@@ -4402,7 +4420,7 @@ test('[NAV-01 A11Y-01] the workspace shell names its regions and marks the curre
   // about what is rendered rather than about the address bar: the workspace can
   // be reached without a channel parameter at all.
   await expect(page.locator('.channel-name-text')).toHaveText('general');
-  await expectNoSeriousAccessibilityViolations(page);
+  await expectAccessible(page);
   await page.setViewportSize({ width: 1280, height: 720 });
 });
 
@@ -4486,7 +4504,7 @@ test('[CALL-01] an app-registered call renders as a joinable card and loses the 
   await expect(card).toContainText(title);
   await expect(card).toContainText('In progress');
   await expect(card.getByRole('link', { name: 'Join call' })).toHaveAttribute('href', 'https://calls.example/join/browser');
-  await expectNoSeriousAccessibilityViolations(page);
+  await expectAccessible(page);
 
   // Ending the call keeps the card as history and withdraws the control: the
   // message stays meaningful and nothing offers a link nobody can join.
@@ -4538,7 +4556,7 @@ test('[APP-07 A11Y-01] an assistant app names a thread, shows its status, and of
   await expect(page.locator('.assistant-status')).toHaveText('Deploy bot is thinking…');
   await expect(page.locator('.assistant-status img')).toHaveAttribute('alt', '');
   await expect(page.getByRole('button', { name: 'Roll back' })).toBeVisible();
-  await expectNoSeriousAccessibilityViolations(page);
+  await expectAccessible(page);
 
   // A prompt is an opening, not a decoration: clicking it sends its message.
   await page.getByRole('button', { name: 'Roll back' }).click();
@@ -4604,7 +4622,7 @@ test('[COMP-04 A11Y-01] a member composing is shown to the conversation and stop
     announce();
     renew = setInterval(announce, 2000);
     await expect(page.locator('.typing')).toHaveText(`${botName} is typing…`, { timeout: 15000 });
-    await expectNoSeriousAccessibilityViolations(page);
+    await expectAccessible(page);
   } finally {
     if (renew) clearInterval(renew);
     socket.close();
@@ -4639,7 +4657,7 @@ test('[SEARCH-01 SEARCH-02 A11Y-01] canvases are searchable by their title and t
   await page.goto(`/app/search?q=${encodeURIComponent(needle)}&type=canvases`);
   await expect(page.getByRole('link', { name: 'Canvases' })).toBeVisible();
   await expect(page.locator('.canvas-result', { hasText: `${needle} runbook` })).toHaveCount(1);
-  await expectNoSeriousAccessibilityViolations(page);
+  await expectAccessible(page);
 
   // The body is searchable, not only the name: a phrase that appears nowhere in
   // the title still finds the canvas.
@@ -4690,7 +4708,7 @@ test('[SEARCH-01 SEARCH-02] channel search is paged and cannot reveal a private 
   // the directory shows rather than by whatever the picker happened to load.
   await page.goto('/app/search?q=sameoldchat&type=people&channel=Cdev');
   await expect(page.locator('.result', { hasText: 'SameOldChat' })).toBeVisible();
-  await expectNoSeriousAccessibilityViolations(page);
+  await expectAccessible(page);
 });
 
 // Slack emphasises the terms you searched for inside every result. This is the
@@ -4710,7 +4728,7 @@ test('[SEARCH-01 SEARCH-02 A11Y-01] search results emphasise the terms that matc
   // two-term query here would quietly drop the one carrying the payload.
   await page.goto(`/app/search?q=${encodeURIComponent(needle)}&channel=Cdev`);
   await expect(page.locator('.result mark').filter({ hasText: needle })).toHaveCount(2);
-  await expectNoSeriousAccessibilityViolations(page);
+  await expectAccessible(page);
 
   // The script tag is still text. Playwright would find the element if the
   // browser had parsed it as markup, and the payload is still readable as the
@@ -4758,14 +4776,14 @@ test('[SEARCH-01 NAV-03 A11Y-01] opening a search result arrives at that message
   // same news, but it is shared with live-activity announcements that unrelated
   // traffic in this workspace produces, so the durable half is what is asserted.
   await expect(arrived).toHaveClass(/is-arrival/);
-  await expectNoSeriousAccessibilityViolations(page);
+  await expectAccessible(page);
 });
 
 // An uploaded image is shown rather than linked, and the uploader can say what
 // it is for a reader who cannot see it. The alt text is the point: an image with
 // no description and no title carries an empty alt, so a screen reader skips it
 // instead of reading a file name back to someone who gains nothing from it.
-test('[FILE-01 A11Y-01 A11Y-02] an uploaded image is shown and its uploader can describe it', async ({ page, context }) => {
+test('[FILE-01 A11Y-01 A11Y-02 A11Y-03] an uploaded image is shown and its uploader can describe it', async ({ page, context }) => {
   await signIn(context);
   const title = `diagram-${Date.now()}.png`;
   await page.goto('/app');
@@ -4797,7 +4815,7 @@ test('[FILE-01 A11Y-01 A11Y-02] an uploaded image is shown and its uploader can 
 
   const described = page.locator('.message-file', { hasText: title }).locator('img.message-image');
   await expect(described).toHaveAttribute('alt', 'A single dark pixel');
-  await expectNoSeriousAccessibilityViolations(page);
+  await expectAccessible(page);
 });
 
 // Slack's /collapse hides every inline image and link preview in the
@@ -4824,7 +4842,7 @@ test('[APP-05 FILE-01 A11Y-01] /collapse and /expand hide and show inline images
   await expect(page.locator('#notice, .notice')).toContainText('Use /expand to show them again.');
   await expect(card.locator('img.message-image')).toBeHidden();
   await expect(card.getByRole('link', { name: 'Open image' })).toBeVisible();
-  await expectNoSeriousAccessibilityViolations(page);
+  await expectAccessible(page);
 
   await composer.fill('/expand');
   await page.getByRole('button', { name: 'Send now' }).click();
@@ -4858,7 +4876,7 @@ test('[PROFILE-01 NAV-06 A11Y-01] a person can be hidden from their profile and 
   await expect(message).toHaveCount(1);
   await expect(message.locator('.message-text')).toBeHidden();
   await expect(message.locator('.message-head')).toBeHidden();
-  await expectNoSeriousAccessibilityViolations(page, '#timeline');
+  await expectAccessible(page, '#timeline');
   await message.getByText('Show message').click();
   await expect(message.locator('.message-text')).toBeVisible();
 
@@ -4866,7 +4884,7 @@ test('[PROFILE-01 NAV-06 A11Y-01] a person can be hidden from their profile and 
   await page.keyboard.press(`${primary}+Comma`);
   const preferences = page.getByRole('dialog', { name: 'Preferences' });
   await preferences.getByRole('tab', { name: 'Privacy & visibility' }).click();
-  await expectNoSeriousAccessibilityViolations(page, '#pref-privacy');
+  await expectAccessible(page, '#pref-privacy');
   await preferences.getByRole('button', { name: /^Unhide / }).first().click();
   await expect(page.locator('.message', { has: page.locator('.message-text', { hasText: text }) })).not.toHaveClass(/is-hidden-author/);
 });
@@ -4897,7 +4915,7 @@ test('[ACTIVITY-01 CANVAS-01 A11Y-01] a canvas shared with you appears in Activi
   const row = page.locator('.activity-row', { hasText: title });
   await expect(row).toHaveCount(1);
   await expect(row).toContainText('Shared');
-  await expectNoSeriousAccessibilityViolations(page);
+  await expectAccessible(page);
 
   // The row links to the canvas it names.
   await row.locator('[data-activity-source]').click();
@@ -4943,7 +4961,7 @@ test('[NOTIFY-01 NOTIFY-03 A11Y-01] a notification schedule is saved and says wh
   await expect(page.getByText('Notification preferences saved.')).toBeVisible();
   await expect(page.getByLabel('Only notify me during these hours')).toBeChecked();
   await expect(page.locator('#schedule-start')).toHaveValue('09:00');
-  await expectNoSeriousAccessibilityViolations(page);
+  await expectAccessible(page);
 
   // A one-minute window that has already passed today is a schedule this
   // session is certainly outside of, whatever hour the run happens at.
@@ -4983,7 +5001,7 @@ test('[LIST-01 A11Y-01] a list item can be assigned with a due date', async ({ p
 
   await expect(page.locator('.item-assignee .cell-value')).toHaveText('SameOldChat');
   await expect(page.locator('.item-due')).toContainText('Assignment due 2026-09-01');
-  await expectNoSeriousAccessibilityViolations(page);
+  await expectAccessible(page);
 
   // The control now offers to change the assignment rather than to make one,
   // which is the only state the row has that the summary can show.
@@ -5125,7 +5143,7 @@ test('[CANVAS-02 A11Y-01] a canvas saves itself and two writers at once both kee
   const editor = page.getByRole('textbox', { name: 'Canvas content' });
   const state = page.locator('[data-canvas-status]');
   await editor.click();
-  await page.keyboard.press('Control+End');
+  await page.keyboard.press((await slackModifiers(page)).documentEnd);
   await page.keyboard.type(', and what followed it');
   await expect(state).toHaveText('Saved');
   await page.reload();
@@ -5137,16 +5155,16 @@ test('[CANVAS-02 A11Y-01] a canvas saves itself and two writers at once both kee
   await other.goto(page.url());
   const otherEditor = other.getByRole('textbox', { name: 'Canvas content' });
   await otherEditor.click();
-  await other.keyboard.press('Control+Home');
+  await other.keyboard.press((await slackModifiers(other)).documentStart);
   await other.keyboard.type('Intro: ');
   await expect(other.locator('[data-canvas-status]')).toHaveText('Saved');
   await other.close();
 
   await editor.click();
-  await page.keyboard.press('Control+End');
+  await page.keyboard.press((await slackModifiers(page)).documentEnd);
   await page.keyboard.type(' plus my own ending');
   await expect(state).toHaveText('Saved');
-  await expectNoSeriousAccessibilityViolations(page);
+  await expectAccessible(page);
   await page.getByRole('button', { name: 'Save canvas' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Canvas saved' })).toBeVisible();
   await expect(editor).toHaveText('Intro: the first line, and what followed it plus my own ending');
@@ -5172,7 +5190,7 @@ test('[CANVAS-01 A11Y-01] a canvas keeps its history and an earlier revision can
   // The canvas is one document: replace its text where it is shown and save.
   const editor = page.getByRole('textbox', { name: 'Canvas content' });
   await editor.click();
-  await page.keyboard.press('Control+A');
+  await page.keyboard.press('ControlOrMeta+A');
   await page.keyboard.type('the replacement body');
   await page.getByRole('button', { name: 'Save canvas' }).click();
   await expect(page.getByText('Canvas saved')).toBeVisible();
@@ -5182,7 +5200,7 @@ test('[CANVAS-01 A11Y-01] a canvas keeps its history and an earlier revision can
   await expect(page.getByRole('heading', { name: 'History', exact: true })).toBeVisible();
   const revision = page.locator('.revision').first();
   await expect(revision).toContainText('the original body');
-  await expectNoSeriousAccessibilityViolations(page);
+  await expectAccessible(page);
 
   await revision.getByRole('button', { name: 'Restore this revision' }).click();
   // Restoring brings the original body back into the document.
@@ -5211,13 +5229,13 @@ test('[CANVAS-01 A11Y-01] a canvas section can be commented on and the comment o
   const comment = page.locator('.comment').first();
   await expect(comment).toContainText('this paragraph is wrong');
   await expect(comment).toContainText('on Section 1');
-  await expectNoSeriousAccessibilityViolations(page);
+  await expectAccessible(page);
 
   // Writing a paragraph above the one under review leaves the comment on it:
   // the reviewed paragraph is unchanged, so it is still the same section.
   const editor = page.getByRole('textbox', { name: 'Canvas content' });
   await editor.click();
-  await page.keyboard.press('Control+Home');
+  await page.keyboard.press((await slackModifiers(page)).documentStart);
   await page.keyboard.type('an introduction');
   await page.keyboard.press('Enter');
   await page.getByRole('button', { name: 'Save canvas' }).click();
@@ -5226,7 +5244,7 @@ test('[CANVAS-01 A11Y-01] a canvas section can be commented on and the comment o
   // Rewriting the paragraph itself leaves the comment in place, saying that
   // what it was about has gone.
   await editor.locator('#block-2').click();
-  await page.keyboard.press('End');
+  await page.keyboard.press((await slackModifiers(page)).lineEnd);
   await page.keyboard.type(', rewritten');
   await page.getByRole('button', { name: 'Save canvas' }).click();
   await expect(page.getByText('Canvas saved')).toBeVisible();
@@ -5259,7 +5277,7 @@ test('[CANVAS-01 A11Y-01] a conversation offers its own canvas and creating it i
   // Following the link does not make a canvas: an edit nobody made must not
   // appear in the conversation's history.
   await expect(page.getByRole('heading', { name: `#${name} has no canvas yet` })).toBeVisible();
-  await expectNoSeriousAccessibilityViolations(page);
+  await expectAccessible(page);
 
   await page.getByRole('button', { name: 'Create the canvas' }).click();
   await expect(page.getByRole('heading', { name, exact: true })).toBeVisible();
@@ -5296,7 +5314,7 @@ test('[CANVAS-01 A11Y-01] a canvas says who it is shared with and the owner can 
   await expect(grants).toHaveCount(1);
   await expect(grants.first()).toContainText('SameOldChat');
   await expect(grants.first()).toContainText('Owner');
-  await expectNoSeriousAccessibilityViolations(page);
+  await expectAccessible(page);
 
   await page.locator('#share-target').selectOption({ label: 'Channel: #general' });
   await page.locator('#share-access').selectOption('write');
@@ -5342,7 +5360,7 @@ test('[LIST-01 A11Y-01] a list column can be removed and takes its values with i
   const primary = page.locator('.column-row', { hasText: 'Title' });
   await expect(primary).toContainText('names the item');
   await expect(primary.getByRole('button')).toHaveCount(0);
-  await expectNoSeriousAccessibilityViolations(page);
+  await expectAccessible(page);
 
   await page.getByRole('button', { name: 'Remove Status' }).click();
   // One column naming the item is what a list without a declared structure is,
@@ -5376,7 +5394,7 @@ test('[LIST-01 A11Y-01] a list item can be completed reversibly or deleted for g
 
   await page.getByRole('group').filter({ hasText: 'Delete' }).first().locator('summary').click();
   await expect(page.getByText('for good')).toBeVisible();
-  await expectNoSeriousAccessibilityViolations(page);
+  await expectAccessible(page);
   await page.getByRole('button', { name: 'Delete this item' }).click();
 
   await expect(page.getByText('added by mistake')).toHaveCount(0);
@@ -5400,7 +5418,7 @@ test('[LIST-01 A11Y-01] a list says who it is shared with and the owner can chan
   await expect(grants).toHaveCount(1);
   await expect(grants.first()).toContainText('SameOldChat');
   await expect(grants.first()).toContainText('Owner');
-  await expectNoSeriousAccessibilityViolations(page);
+  await expectAccessible(page);
 
   await page.locator('#share-target').selectOption({ label: 'Channel: #general' });
   await page.locator('#share-access').selectOption('read');
@@ -5434,7 +5452,7 @@ test('[LIST-01 A11Y-01] a column can be declared from the list page', async ({ p
   await page.locator('#column-options').fill('open, done');
   await page.getByRole('button', { name: 'Add column' }).click();
   await expect(page.getByText('Columns: Title (text), Status (select)')).toBeVisible();
-  await expectNoSeriousAccessibilityViolations(page);
+  await expectAccessible(page);
 
   // A select with no options is a text column that refuses every value, so it
   // is refused rather than created.
@@ -5496,7 +5514,7 @@ test('[LIST-01 LIST-02 A11Y-01] a list with declared columns shows and enforces 
   await expect(cells).toHaveCount(2);
   await expect(cells.nth(0)).toHaveText('open');
   await expect(cells.nth(1)).toHaveText('2026-09-01');
-  await expectNoSeriousAccessibilityViolations(page);
+  await expectAccessible(page);
 
   // The board layout groups items into lanes by the select column, is reached
   // from the view switcher, and is itself keyboard and screen-reader usable.
@@ -5504,7 +5522,7 @@ test('[LIST-01 LIST-02 A11Y-01] a list with declared columns shows and enforces 
   await expect(page).toHaveURL(/\/app\/lists\/.*view=board/);
   await expect(page.getByRole('heading', { name: /open\s+1/ })).toBeVisible();
   await expect(page.getByText('ship it')).toBeVisible();
-  await expectNoSeriousAccessibilityViolations(page);
+  await expectAccessible(page);
 
   // The table layout heads the columns and sorts the rows; its headers are
   // links a keyboard reaches and the table stays screen-reader usable.
@@ -5532,7 +5550,7 @@ test('[LIST-01 LIST-02 A11Y-01] a list with declared columns shows and enforces 
   await page.getByRole('link', { name: /Status/ }).click();
   await expect(page).toHaveURL(/[?&]sort=status\b/);
   await expect(page).toHaveURL(/[?&]view=table\b/);
-  await expectNoSeriousAccessibilityViolations(page);
+  await expectAccessible(page);
 
   // Filtering narrows every layout to the matching rows and clears in one click.
   await page.goto(`/app/lists/${encodeURIComponent(listID)}`);
@@ -5542,7 +5560,7 @@ test('[LIST-01 LIST-02 A11Y-01] a list with declared columns shows and enforces 
   await expect(page.getByText('ship it')).toHaveCount(0); // the only item is open
   await page.getByRole('link', { name: 'Clear filter' }).click();
   await expect(page.getByText('ship it')).toBeVisible();
-  await expectNoSeriousAccessibilityViolations(page);
+  await expectAccessible(page);
 
   // [LIST-02] An item opens on its own page, where a reader can comment on it,
   // and that page is itself keyboard and screen-reader usable.
@@ -5552,7 +5570,7 @@ test('[LIST-01 LIST-02 A11Y-01] a list with declared columns shows and enforces 
   await page.getByLabel('Add a comment').fill('who owns this incident');
   await page.getByRole('button', { name: 'Add comment' }).click();
   await expect(page.getByText('who owns this incident')).toBeVisible();
-  await expectNoSeriousAccessibilityViolations(page);
+  await expectAccessible(page);
 
   // [LIST-02] The item also carries files: an editor attaches one, it renders
   // with a download link, and detaching removes the attachment without touching
@@ -5566,7 +5584,7 @@ test('[LIST-01 LIST-02 A11Y-01] a list with declared columns shows and enforces 
   await page.getByRole('button', { name: 'Attach file' }).click();
   const attached = page.locator('.file').first();
   await expect(attached.getByRole('link', { name: 'runbook.txt' })).toBeVisible();
-  await expectNoSeriousAccessibilityViolations(page);
+  await expectAccessible(page);
   await attached.getByRole('button', { name: 'Remove' }).click();
   await expect(page.getByText('No files attached.')).toBeVisible();
 
@@ -5576,7 +5594,7 @@ test('[LIST-01 LIST-02 A11Y-01] a list with declared columns shows and enforces 
   await page.getByRole('link', { name: 'Calendar' }).click();
   await expect(page).toHaveURL(/[?&]view=calendar\b/);
   await expect(page.getByRole('columnheader', { name: 'Mon' })).toBeVisible();
-  await expectNoSeriousAccessibilityViolations(page);
+  await expectAccessible(page);
 });
 
 test('[MSG-01 RESILIENCE-01] the conversation refresh throws away no response it asked for', async ({ page, context, request }) => {
@@ -5622,7 +5640,7 @@ test('[MSG-01 RESILIENCE-01] the conversation refresh throws away no response it
   // raw attribute is compared, so a client that stopped exposing the counter
   // cannot pass as one that never timed out.
   expect(await page.locator('html').getAttribute('data-refresh-timeouts'), 'a refresh in ordinary use ran out of time').toBe('0');
-  await expectNoSeriousAccessibilityViolations(page);
+  await expectAccessible(page);
 });
 
 // The conversation fragment requests these tests intercept: the channel's own
@@ -5859,7 +5877,7 @@ test('[HUDDLE-01 HUDDLE-02 A11Y-01] joining a huddle opens the microphone and of
   // what happens once they have made it. Chromium blocks on the prompt without
   // this; Firefox answers it from a preference set in the project config.
   if (browserName === 'chromium') {
-    await context.grantPermissions(['microphone', 'camera'], { origin: 'http://127.0.0.1:18080' });
+    await context.grantPermissions(['microphone', 'camera'], { origin: test.info().project.use.baseURL });
   }
   await signIn(context);
   await page.goto('/app');
@@ -5871,7 +5889,7 @@ test('[HUDDLE-01 HUDDLE-02 A11Y-01] joining a huddle opens the microphone and of
   await page.keyboard.press(`${primary}+Comma`);
   const preferences = page.getByRole('dialog', { name: 'Preferences' });
   await preferences.getByRole('tab', { name: 'Audio & video' }).click();
-  await expectNoSeriousAccessibilityViolations(page, '#pref-av');
+  await expectAccessible(page, '#pref-av');
   await preferences.getByRole('checkbox', { name: 'Mute my microphone when I join a huddle' }).check();
   await page.keyboard.press('Escape');
 
@@ -5895,9 +5913,11 @@ test('[HUDDLE-01 HUDDLE-02 A11Y-01] joining a huddle opens the microphone and of
   // The microphone is really opened, and muted on arrival as the member chose;
   // the attribute follows the track, not the button being pressed.
   await expect(session).toHaveAttribute('data-huddle-microphone', 'off', { timeout: 15000 });
+  await expect(session.locator('[data-huddle-status]')).toContainText('Your microphone is muted.');
   await expect(page.getByRole('button', { name: 'Unmute microphone' })).toHaveAttribute('aria-pressed', 'true');
   await page.getByRole('button', { name: 'Unmute microphone' }).click();
   await expect(session).toHaveAttribute('data-huddle-microphone', 'on');
+  await expect(session.locator('[data-huddle-status]')).toContainText('Your microphone is on.');
   // Every test shares one member, so the preference goes back at once.
   await page.evaluate(() => window.sameoldchatPreferences.set('huddle-join-muted', 'false'));
 
@@ -6001,7 +6021,7 @@ test('[HUDDLE-01 HUDDLE-02 A11Y-01] joining a huddle opens the microphone and of
   // connection this member no longer has.
   await page.getByRole('button', { name: 'Leave huddle' }).click();
   await expect(page.locator('.huddle-media-session')).toHaveCount(0);
-  await expectNoSeriousAccessibilityViolations(page);
+  await expectAccessible(page);
 });
 
 // A Socket Mode app played by the test itself: it connects with its
@@ -6172,7 +6192,7 @@ test('[APP-04 APP-07 A11Y-01] a global shortcut opens an app modal that validate
     expect(shortcut.payload.callback_id).toBe('file_report');
     expect(shortcut.payload.trigger_id).toBeTruthy();
     expect(shortcut.payload.user.id).toBeTruthy();
-    await expectNoSeriousAccessibilityViolations(page, '.app-modal');
+    await expectAccessible(page, '.app-modal');
 
     // The app's validation error is shown beside the field it names, and the
     // member's entries survive the round trip.
@@ -6294,7 +6314,7 @@ test('[APP-03 APP-08 A11Y-01] App Home is published on open and re-rendered live
     await expect.poll(() => socket.received.map((frame) => frame.payload?.event?.type || frame.payload?.type || frame.type)).toContain('app_home_opened');
     await expect(page.getByText('Release desk')).toBeVisible();
     await expect(page.getByText('Deploys requested: 0')).toBeVisible();
-    await expectNoSeriousAccessibilityViolations(page, '#app-home-region');
+    await expectAccessible(page, '#app-home-region');
 
     await page.getByRole('button', { name: 'Request a deploy' }).click();
     await expect(page.getByText('Deploys requested: 1')).toBeVisible();

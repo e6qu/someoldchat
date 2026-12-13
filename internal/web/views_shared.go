@@ -32,6 +32,12 @@ import (
 // page renders inside the standalone bar, so the workspace shell can render
 // the same body as a list pane.
 
+const emptyViewRules = `.v-empty{max-width:46ch;margin:0 auto;padding:40px 16px;color:var(--muted);text-align:center;overflow-wrap:anywhere}
+.v-empty>.icon{display:block;width:32px;height:32px;margin:0 auto 12px;color:var(--action)}
+.v-empty strong{display:block;margin-bottom:4px;color:var(--text);font-size:16px}
+.v-list:has(>.v-empty:only-child){border:0;background:transparent}
+.grid>.v-empty{grid-column:1/-1}`
+
 // viewStyle is the shared stylesheet of the secondary views. Class names are
 // prefixed v- so they cannot collide with the workspace page's own.
 const viewStyle = `<style>
@@ -39,9 +45,8 @@ const viewStyle = `<style>
 .v-head{display:flex;align-items:center;gap:8px;min-height:44px;margin:0 0 6px;flex-wrap:wrap}
 .v-head h1,.v-head h2{margin:0 auto 0 0;font-size:22px;line-height:1.2}
 .v-sub{margin:0 0 12px;color:var(--muted);font-size:14px}
-.v-tabs{display:flex;gap:2px;margin:0 0 12px;border-bottom:1px solid var(--line);overflow-x:auto;scrollbar-width:none}
-.v-tabs::-webkit-scrollbar{display:none}
-.v-tabs a{flex:0 0 auto;display:inline-flex;align-items:center;gap:6px;padding:9px 11px;color:var(--muted);font-weight:700;font-size:14px;text-decoration:none;border-bottom:2px solid transparent;white-space:nowrap}
+.v-tabs{display:flex;flex-wrap:wrap;gap:2px;margin:0 0 12px;border-bottom:1px solid var(--line)}
+.v-tabs a{flex:0 0 auto;display:inline-flex;align-items:center;gap:6px;padding:9px 11px;color:var(--muted);font-weight:700;font-size:14px;text-decoration:none;border-bottom:2px solid transparent;max-width:100%;overflow-wrap:anywhere}
 .v-tabs a:hover{color:var(--text)}
 .v-tabs a[aria-current=page]{color:var(--text);border-bottom-color:var(--action)}
 .v-count{display:inline-grid;place-items:center;min-width:20px;height:18px;padding:0 6px;border-radius:9px;background:var(--hover);color:var(--muted);font-size:11px;font-weight:800}
@@ -72,6 +77,7 @@ const viewStyle = `<style>
 .v-row-text{margin:3px 0 0;color:var(--text);overflow-wrap:anywhere}
 .v-row-text.clamp{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .v-row-time{color:var(--muted);font-size:12px;white-space:nowrap}
+.v-row-side:empty{display:none}
 .v-row-side{display:flex;flex-direction:column;align-items:flex-end;gap:4px;min-height:32px}
 .v-hover-actions{display:flex;gap:2px;padding:2px;border:1px solid var(--line);border-radius:8px;background:var(--panel-strong);box-shadow:var(--shadow);opacity:0}
 .v-row:hover .v-hover-actions,.v-row:focus-within .v-hover-actions,.v-hover-actions:has(details[open]){opacity:1}
@@ -84,16 +90,15 @@ const viewStyle = `<style>
 .v-avatar.glyph{background:var(--hover);color:var(--text);font-size:18px;text-transform:none}
 .v-avatar-badge{position:absolute;right:-4px;bottom:-4px;display:grid;place-items:center;width:18px;height:18px;border:2px solid var(--panel-strong);border-radius:50%;background:var(--panel-strong);font-size:11px}
 .v-avatar-wrap{position:relative;width:36px;height:36px}
-.v-empty{margin:0;padding:40px 20px;border:1px dashed var(--line);border-radius:10px;color:var(--muted);text-align:center}
-.v-empty strong{display:block;margin-bottom:4px;color:var(--text);font-size:16px}
+` + emptyViewRules + `
 .v-field{display:grid;gap:5px;color:var(--muted);font-size:12px;font-weight:700}
 .v-field input,.v-field select,.v-field textarea,.v-input{min-width:0;min-height:34px;padding:6px 10px;border:1px solid var(--field-line);border-radius:6px;background:var(--bg);color:var(--text);font:inherit;font-size:14px}
 .v-search{display:flex;align-items:center;gap:8px;min-width:0;padding:0 10px;border:1px solid var(--field-line);border-radius:8px;background:var(--bg)}
-.v-search>span[aria-hidden]{color:var(--muted);font-size:18px;line-height:1}
+.v-search>.icon{color:var(--muted)}
 .v-search input{flex:1 1 auto;min-width:0;min-height:36px;border:0;outline:0;background:transparent;color:var(--text);font:inherit}
 .v-search:focus-within{box-shadow:0 0 0 3px color-mix(in srgb,var(--focus) 35%,transparent);border-color:var(--focus)}
 .v-text p{margin:0}.v-text p+p{margin-top:4px}.v-text code{padding:1px 4px;border-radius:4px;background:var(--hover);font-size:13px}.v-text pre{margin:4px 0;padding:8px;border-radius:6px;background:var(--hover);white-space:pre-wrap}.v-text blockquote{margin:2px 0;padding-left:10px;border-left:3px solid var(--line)}.v-text mark{background:var(--mark-bg);color:inherit}
-@media(max-width:650px){.v-page{width:calc(100% - 20px);margin-top:12px}.v-row{grid-template-columns:auto minmax(0,1fr);padding:11px 12px}.v-row-side{grid-column:2;flex-direction:row;align-items:center;justify-content:space-between}.v-head h2{font-size:20px}}
+@media(max-width:650px){.v-tabs a{padding:9px 6px;font-size:13px}.v-page{width:calc(100% - 20px);margin-top:12px}.v-row{grid-template-columns:auto minmax(0,1fr);padding:11px 12px}.v-row-side{grid-column:2;flex-direction:row;align-items:center;justify-content:space-between}.v-head h2{font-size:20px}}
 ` + profilePanelStyle + `</style>`
 
 // searchSuggestionStyle is the search dropdown's stylesheet. It is part of

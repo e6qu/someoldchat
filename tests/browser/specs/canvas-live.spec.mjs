@@ -5,6 +5,8 @@ import { test, expect } from '@playwright/test';
 const SESSION = 'browser-session';
 const PEER_SESSION = 'browser-peer';
 const PEER = 'Upeer';
+const lineStart = process.platform === 'darwin' ? 'Meta+ArrowLeft' : 'Home';
+const lineEnd = process.platform === 'darwin' ? 'Meta+ArrowRight' : 'End';
 
 // A script error on either page fails the journey, whatever the page still
 // shows: the editor once called an undefined function at the end of every
@@ -60,7 +62,7 @@ test('[CANVAS-02] two people writing on one canvas see each other’s words as t
 
     // One writes; the other sees it without reloading.
     await mine.locator('[data-canvas-block]').first().click();
-    await owner.page.keyboard.press('End');
+    await owner.page.keyboard.press(lineEnd);
     await owner.page.keyboard.type(' for Monday');
     await expect(owner.page.locator('[data-canvas-status]')).toHaveText('Saved');
     await expect(theirs.locator('[data-canvas-block]').first()).toHaveText('Agenda for Monday');
@@ -68,9 +70,9 @@ test('[CANVAS-02] two people writing on one canvas see each other’s words as t
     // Both write at once, in different blocks. Each keeps typing where they
     // are while the other's words arrive.
     await theirs.locator('[data-canvas-block]').last().click();
-    await peer.page.keyboard.press('End');
+    await peer.page.keyboard.press(lineEnd);
     await mine.locator('[data-canvas-block]').first().click();
-    await owner.page.keyboard.press('End');
+    await owner.page.keyboard.press(lineEnd);
     await Promise.all([
       owner.page.keyboard.type(' and Tuesday', { delay: 40 }),
       peer.page.keyboard.type(' from the call', { delay: 40 }),
@@ -89,7 +91,7 @@ test('[CANVAS-02] two people writing on one canvas see each other’s words as t
     // A new block written by one is rendered for the other as the server
     // renders it, not left as plain text.
     await mine.locator('[data-canvas-block]').last().click();
-    await owner.page.keyboard.press('End');
+    await owner.page.keyboard.press(lineEnd);
     await owner.page.keyboard.press('Enter');
     await owner.page.keyboard.type('Follow-ups');
     await expect(owner.page.locator('[data-canvas-status]')).toHaveText('Saved');
@@ -98,9 +100,9 @@ test('[CANVAS-02] two people writing on one canvas see each other’s words as t
     // Both write in the same block at once, one at its start and one at its
     // end. Each keeps their place in it as the other's words arrive.
     await theirs.locator('[data-canvas-block]').first().click();
-    await peer.page.keyboard.press('Home');
+    await peer.page.keyboard.press(lineStart);
     await mine.locator('[data-canvas-block]').first().click();
-    await owner.page.keyboard.press('End');
+    await owner.page.keyboard.press(lineEnd);
     await Promise.all([
       owner.page.keyboard.type(' (moved)', { delay: 60 }),
       peer.page.keyboard.type('Draft: ', { delay: 60 }),
@@ -141,13 +143,13 @@ test('[CANVAS-02] another writer typing before your caret does not move it', asy
     const theirs = peer.page.getByRole('textbox', { name: 'Canvas content' });
     await expect(theirs).toContainText('the first line');
     await mine.locator('[data-canvas-block]').first().click();
-    await owner.page.keyboard.press('End');
+    await owner.page.keyboard.press(lineEnd);
     await owner.page.keyboard.type(' and mine');
     await expect(owner.page.locator('[data-canvas-status]')).toHaveText('Saved');
     await expect(theirs.locator('[data-canvas-block]').first()).toHaveText('the first line and mine');
 
     await theirs.locator('[data-canvas-block]').first().click();
-    await peer.page.keyboard.press('Home');
+    await peer.page.keyboard.press(lineStart);
     await peer.page.keyboard.type('Intro: ');
     await expect(peer.page.locator('[data-canvas-status]')).toHaveText('Saved');
     await expect(mine.locator('[data-canvas-block]').first()).toHaveText('Intro: the first line and mine');
@@ -178,14 +180,14 @@ test('[CANVAS-02] a reader sees the canvas change as it is written', async ({ br
 
     const mine = owner.page.getByRole('textbox', { name: 'Canvas content' });
     await mine.locator('[data-canvas-block]').first().click();
-    await owner.page.keyboard.press('End');
+    await owner.page.keyboard.press(lineEnd);
     await owner.page.keyboard.type(', revised');
     await expect(owner.page.locator('[data-canvas-status]')).toHaveText('Saved');
     await expect(view).toContainText('Draft one, revised');
 
     // Ctrl+S saves the canvas from the keyboard.
     await mine.click();
-    await owner.page.keyboard.press('Control+s');
+    await owner.page.keyboard.press('ControlOrMeta+s');
     await expect(owner.page.getByRole('status').filter({ hasText: 'Canvas saved' })).toBeVisible();
   } finally {
     await owner.context.close();
@@ -227,18 +229,18 @@ test('[CANVAS-02] people on a canvas see who else is there and where they are wr
       }).toPass({ timeout: 10_000 });
     }
     await theirs.locator('[data-canvas-block]').nth(1).click();
-    await peer.page.keyboard.press('End');
+    await peer.page.keyboard.press(lineEnd);
     await caretIsIn(mine.locator('[data-canvas-block]').nth(1), 'end');
-    await peer.page.keyboard.press('Home');
+    await peer.page.keyboard.press(lineStart);
     await caretIsIn(mine.locator('[data-canvas-block]').nth(1), 'start');
     await theirs.locator('[data-canvas-block]').nth(2).click();
-    await peer.page.keyboard.press('End');
+    await peer.page.keyboard.press(lineEnd);
     await caretIsIn(mine.locator('[data-canvas-block]').nth(2), 'end');
     await expect(owner.page.locator('[data-canvas-caret]')).toHaveCount(1);
 
     // What the peer selects is shaded on the owner's page, over the words
     // selected, and the shading goes when the selection does.
-    await peer.page.keyboard.press('Shift+Home');
+    await peer.page.keyboard.press(`Shift+${lineStart}`);
     const shade = owner.page.locator('[data-canvas-selection="Peer"]');
     await expect(shade).toHaveCount(1);
     await expect(async () => {
@@ -248,7 +250,7 @@ test('[CANVAS-02] people on a canvas see who else is there and where they are wr
       expect(shaded.y + shaded.height / 2).toBeGreaterThan(block.y);
       expect(shaded.y + shaded.height / 2).toBeLessThan(block.y + block.height);
     }).toPass({ timeout: 10_000 });
-    await peer.page.keyboard.press('End');
+    await peer.page.keyboard.press(lineEnd);
     await expect(shade).toHaveCount(0);
 
     // The mark never becomes part of the text: the owner's page still reads
@@ -258,7 +260,7 @@ test('[CANVAS-02] people on a canvas see who else is there and where they are wr
     // The mark follows the words, not the position: a block added above the
     // peer's moves it down, and the mark moves with it.
     await mine.locator('[data-canvas-block]').first().click();
-    await owner.page.keyboard.press('Home');
+    await owner.page.keyboard.press(lineStart);
     await owner.page.keyboard.type('Intro');
     await owner.page.keyboard.press('Enter');
     await expect(owner.page.locator('[data-canvas-status]')).toHaveText('Saved');

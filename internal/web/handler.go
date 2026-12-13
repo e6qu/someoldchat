@@ -204,13 +204,15 @@ var liveEventTopics = []string{
 // so the partial cannot be reached with a value that is missing a field it
 // needs: that mismatch is what made every thread view fail to render.
 type messageList struct {
-	Messages    []messageView
-	ChannelName string
-	CSRFToken   string
-	IsMember    bool
-	CanReact    bool
-	CanPin      bool
-	CanReply    bool
+	ChannelStart       bool
+	ChannelDescription string
+	Messages           []messageView
+	ChannelName        string
+	CSRFToken          string
+	IsMember           bool
+	CanReact           bool
+	CanPin             bool
+	CanReply           bool
 	// ThreadPane marks the list rendered in the thread pane, whose first
 	// message is the root; ThreadReplyCount labels the divider under it.
 	ThreadPane       bool
@@ -252,9 +254,9 @@ type messageView struct {
 	// AvatarEmoji is a bot's icon_emoji, resolved to its glyph or custom
 	// image; the raw ":steam_locomotive:" code used to be printed instead.
 	AvatarEmoji template.HTML
-	// Continuation marks a message shown under the one before it without
-	// repeating name and avatar: the same author, within a few minutes.
-	Continuation bool
+	// Groupable allows hiding the author when both messages fall on the
+	// same local day. The browser may know a newer zone than the cookie.
+	Groupable bool
 	// ClockTime is the time beside the name ("10:19 AM") and FullTime the
 	// tooltip ("Saturday, September 27th at 10:19:05 AM"), both in the
 	// reader's time zone.
@@ -279,7 +281,7 @@ type messageView struct {
 	InThread bool
 	// ThreadRepliers are the avatars in the thread summary row, and
 	// LastReplyMachine/LastReplyRelative its "Last reply 5 minutes ago".
-	ThreadRepliers    []replierView
+	ThreadRepliers    []memberFace
 	LastReplyMachine  string
 	LastReplyRelative string
 	ReplyCountLabel   string
@@ -325,6 +327,7 @@ type messageView struct {
 	SaveURL          string
 	UnsaveURL        string
 	RemindURL        string
+	BroadcastURL     string
 	UpdateURL        string
 	DeleteURL        string
 	CanEdit          bool
@@ -586,15 +589,16 @@ type pageData struct {
 	KindNoun      string
 	IsChannelKind bool
 	ChannelTopic  string
-	FaceInitials  []string
+	MemberFaces   []memberFace
 	// Current is the open conversation as the sidebar sees it: its muted,
 	// starred and notification state, which the header's menu acts on. It is
 	// the zero value in preview, where the member has no such state.
 	Current conversationView
 	// Tab is the header tab being shown: "" for Messages, "pins" for Pins,
-	// "view" for one of a code channel's views.
-	Tab  string
-	Pins messageList
+	// "files" for shared files and "view" for a code channel view.
+	Tab          string
+	Pins         messageList
+	ChannelFiles channelFilesView
 	// CodeChannel is a code channel's context bar and view tabs, and CodeView
 	// the view tab being shown.
 	CodeChannel   codeChannelView
@@ -781,11 +785,12 @@ type directMessageView struct {
 	Preview     string
 	PreviewTime string
 	PreviewAt   string
-	Faces       []directMessageFace
+	Faces       []memberFace
 	Extra       int
 }
 
-type directMessageFace struct {
+type memberFace struct {
+	Name      string
 	AvatarURL string
 	Initial   string
 }
@@ -1142,11 +1147,6 @@ type searchData struct {
 	Searched           bool
 	// Summary is the sentence under the tabs ("1 result for “x”").
 	Summary string
-	// ScopeName names the conversation a Ctrl/Cmd+F search is confined to,
-	// shown as the "in:" chip, and WorkspaceScopeURL is the same search
-	// without it.
-	ScopeName         string
-	WorkspaceScopeURL string
 	// DatePreset is the Date chip's choice and DateOptions its menu.
 	DatePreset  string
 	DateOptions []filesOptionView
@@ -1564,9 +1564,9 @@ func scopeConsentViews(scopes []string) []scopeConsentView {
 //     --line is a decorative separator at 1.35:1 and cannot serve both.
 //   - --focus-chrome is the focus ring over the purple topbar and sidebar,
 //     where --focus measures 1.65:1 — and where every primary control lives.
-const lightTokens = `color-scheme:light;--bg:#fff;--panel:#f7f5f8;--panel-strong:#fff;--text:#1d1c1d;--muted:#5b565c;--line:#d9d4da;--field-line:#6b6570;--accent:#611f69;--chrome:#3f0e40;--chrome-top:#350d36;--chrome-line:#ffffff1f;--chrome-muted:#cfc3d0;--on-accent:#fff;--on-strong:#fff;--action:#5c1a64;--hover:#f1edf2;--focus:#0b5cad;--focus-chrome:#fff;--danger:#a01133;--danger-bg:#fdeef1;--ok:#0a6b4f;--mark-bg:#fbe9a8;--shadow:0 8px 24px #1d1c1d1f`
+const lightTokens = `color-scheme:light;--bg:#fff;--panel:#f7f5f8;--panel-strong:#fff;--text:#1d1c1d;--muted:#5b565c;--line:#d9d4da;--field-line:#6b6570;--accent:#611f69;--chrome:#512056;--chrome-top:#350d36;--chrome-glow:#65276d;--pane-top:#733679;--pane-bottom:#4c1c50;--pane-selected:#f9edff;--pane-ink:#48144e;--chrome-line:#ffffff38;--chrome-muted:#ead7ed;--on-accent:#fff;--on-strong:#fff;--action:#5c1a64;--hover:#f1edf2;--focus:#0b5cad;--focus-chrome:#fff;--danger:#a01133;--danger-bg:#fdeef1;--ok:#0a6b4f;--mark-bg:#fbe9a8;--shadow:0 8px 24px #1d1c1d1f`
 
-const darkTokens = `color-scheme:dark;--bg:#1a1d21;--panel:#222529;--panel-strong:#1e2125;--text:#e9e7ea;--muted:#aca7ae;--line:#3b3f45;--field-line:#8a8f96;--accent:#4a1750;--chrome:#231e26;--chrome-top:#1b171d;--chrome-line:#ffffff17;--chrome-muted:#b9b2bb;--on-accent:#fff;--on-strong:#141719;--action:#8fd7f4;--hover:#2c3035;--focus:#7cc4ff;--focus-chrome:#fff;--danger:#ff9db4;--danger-bg:#3a1622;--ok:#3fbf95;--mark-bg:#5a4a12;--shadow:0 8px 24px #0006`
+const darkTokens = `color-scheme:dark;--bg:#1a1d21;--panel:#222529;--panel-strong:#1e2125;--text:#e9e7ea;--muted:#aca7ae;--line:#3b3f45;--field-line:#8a8f96;--accent:#4a1750;--chrome:#231e26;--chrome-top:#1b171d;--chrome-glow:#38253c;--pane-top:#35293a;--pane-bottom:#241c28;--pane-selected:#604367;--pane-ink:#fff;--chrome-line:#ffffff2e;--chrome-muted:#d8cedd;--on-accent:#fff;--on-strong:#141719;--action:#8fd7f4;--hover:#2c3035;--focus:#7cc4ff;--focus-chrome:#fff;--danger:#ff9db4;--danger-bg:#3a1622;--ok:#3fbf95;--mark-bg:#5a4a12;--shadow:0 8px 24px #0006`
 
 const sharedStyle = `*{box-sizing:border-box}
 html[data-pref-zoom]{zoom:var(--zoom)}html[data-pref-zoom="80"]{--zoom:.8}html[data-pref-zoom="90"]{--zoom:.9}html[data-pref-zoom="110"]{--zoom:1.1}html[data-pref-zoom="125"]{--zoom:1.25}html[data-pref-zoom="150"]{--zoom:1.5}
@@ -1630,7 +1630,7 @@ const layoutMarkup = `<!doctype html>
 // an aria-keyshortcuts value by hand. Every advertised chord is looked up in
 // keyboardSections, which is what keeps the announced binding, the documented
 // binding and the implemented binding the same thing.
-var templateFunctions = withFunctions(template.FuncMap{"ariaKeyshortcuts": ariaKeyshortcuts, "icon": icon, "reminderMenu": reminderMenu, "emojiSkinTones": emojiSkinTones, "emojiCategoryTabs": emojiCategoryTabs}, localeFunctions(l10n.Default))
+var templateFunctions = withFunctions(template.FuncMap{"ariaKeyshortcuts": ariaKeyshortcuts, "icon": icon, "avatarTone": avatarTone, "reminderMenu": reminderMenu, "emojiSkinTones": emojiSkinTones, "emojiCategoryTabs": emojiCategoryTabs}, localeFunctions(l10n.Default))
 
 // withFunctions is base with extra added: the source locale's t and tn, which
 // a page's clone for another locale rebinds (see localizedPages).
@@ -1674,21 +1674,11 @@ const pageStyle = `<style>
 .search input[name=q]{flex:1 1 auto;min-width:0;border:0;outline:0;background:transparent;color:var(--on-accent)}
 .search input[name=q]::placeholder{color:#ffffffd6}
 .top-actions{display:flex;align-items:center;gap:8px;margin-left:auto;flex:0 0 auto}
-.workspace{display:grid;grid-template-columns:256px minmax(0,1fr);min-height:0}
-.sidebar{background:var(--chrome);color:var(--on-accent);padding:8px 0 16px;display:flex;flex-direction:column;gap:2px;overflow:auto}
 .connect-invites{list-style:none;margin:8px 0;padding:0;display:grid;gap:8px}
 .connect-invites li{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding:8px;border:1px solid var(--line);border-radius:8px}
 .connect-actions{display:flex;gap:8px}
 .connect-invite{display:flex;flex-wrap:wrap;gap:8px;align-items:end;margin-top:8px}
 .connect-invite label{display:grid;gap:4px;font-size:12px;color:var(--muted)}
-.side-section{display:grid;gap:2px}
-.side-link{display:flex;align-items:center;gap:9px;width:100%;min-height:28px;padding:2px 16px;border:0;border-radius:0;background:transparent;color:var(--chrome-muted);font:inherit;line-height:1.3;text-align:left;text-decoration:none}
-.side-link:hover{background:#ffffff14;color:var(--on-accent)}
-.side-link[aria-current=page]{background:#1164a3;color:#fff}
-.side-link[aria-current=page]{font-weight:700}
-.side-icon{flex:0 0 auto;display:inline-block;min-width:1em;text-align:center}
-.side-text{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.side-empty{margin:0;padding:6px 10px;color:#e8cbe9;font-size:13px}
 .badge{margin-left:auto;background:var(--on-accent);color:var(--accent);border-radius:12px;min-width:20px;text-align:center;padding:1px 6px;font-size:12px;font-weight:800}
 .draft-badge{margin-left:auto;color:#f3e3f4;font-size:11px;font-style:italic}
 .signed-in{display:flex;align-items:center;gap:9px;padding:4px 10px 10px;min-width:0}
@@ -1696,7 +1686,6 @@ const pageStyle = `<style>
 .channel-header{grid-area:head;display:flex;align-items:center;gap:16px;flex-wrap:wrap;border-bottom:1px solid var(--line);padding:12px 26px}
 .channel-title{margin:0;font-size:18px;font-weight:800}
 .channel-meta{margin:2px 0 0;color:var(--muted);font-size:13px}
-.channel-actions{margin-left:auto;display:flex;align-items:center;gap:12px;font-size:13px}
 .action-feedback{margin:0;max-width:520px;padding:7px 10px;border:1px solid var(--danger);border-radius:6px;background:var(--danger-bg);color:var(--danger);font-weight:700}
 .timeline-wrap{grid-area:timeline;min-height:0;display:grid;grid-template-rows:auto minmax(0,1fr) auto}
 .pager-older{grid-row:1}
@@ -1724,7 +1713,7 @@ a.time{display:inline-flex;align-items:center;min-height:24px;padding:0 4px;marg
 .message-block.header{font-size:17px;font-weight:800}
 .message-block.context{color:var(--muted);font-size:12px}
 .message-block.divider{border:0;border-top:1px solid var(--line);margin:5px 0}
-.message-block-fields,.attachment-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:6px 14px;margin:6px 0 0;padding:0;list-style:none}
+.message-block-fields,.attachment-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr));gap:6px 14px;margin:6px 0 0;padding:0;list-style:none}
 .message-block-fields li,.attachment-fields li{white-space:pre-wrap}
 .block-table-wrap{max-width:100%;overflow:auto}.block-table{border-collapse:collapse;width:max-content;min-width:100%;font-size:13px}.block-table th,.block-table td{border:1px solid var(--line);padding:6px 9px;vertical-align:top;white-space:pre-wrap}.block-table th{background:var(--hover);font-weight:700;text-align:left}
 .message-block.task-card{max-width:560px;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--panel)}.message-block.task-card.error{border-color:var(--danger)}.message-block.task-card.plan{border-left:4px solid var(--accent)}.message-block.task-card.dense{padding:6px 10px;font-size:13px}.stream-task-title{display:flex;align-items:center;justify-content:space-between;gap:12px}.stream-task-status{color:var(--muted);font-size:12px;font-weight:700}.stream-task-details,.stream-task-output{margin-top:6px;color:var(--muted)}.stream-task-sources{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 0;padding:0;list-style:none}.streaming-label{display:inline-flex;align-items:center;gap:5px;color:var(--muted);font-size:12px}.streaming-label::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--ok);animation:stream-pulse 1.2s ease-in-out infinite}@keyframes stream-pulse{50%{opacity:.3}}
@@ -1753,21 +1742,33 @@ a.time{display:inline-flex;align-items:center;min-height:24px;padding:0 4px;marg
 .inline-form{display:inline-flex;gap:6px;align-items:center}
 .inline-form input[type=text]{width:130px;border:1px solid var(--field-line);border-radius:4px;background:var(--panel-strong);color:var(--text);padding:3px 6px}
 .empty{color:var(--muted);padding:26px;text-align:center}
-.live-status{margin:0 0 6px;min-height:18px;color:var(--muted);font-size:12px}
+.live-status{margin:0;overflow-wrap:anywhere;color:var(--muted);font-size:12px}
+.live-status:not(:empty){margin-bottom:6px}
 /* Slack keeps a channel's secondary actions behind one overflow control rather
    than spreading them across the header, so the header reads as the channel's
    name and topic first. */
 .channel-meta .member-count{color:inherit;font-weight:600}
-.channel-overflow{position:relative}
-.channel-overflow>summary{display:inline-flex;align-items:center;justify-content:center;min-width:28px;height:26px;border-radius:5px;background:transparent;color:var(--muted);cursor:pointer;list-style:none;font-weight:700}
-.channel-overflow>summary::-webkit-details-marker{display:none}
-.channel-overflow>summary:hover,.channel-overflow>summary:focus-visible{background:var(--panel);color:var(--text)}
-.channel-overflow[open]>.channel-overflow-menu{position:absolute;z-index:7;right:0;top:30px;display:grid;gap:2px;min-width:200px;border:1px solid var(--line);border-radius:7px;background:var(--panel-strong);box-shadow:var(--shadow);padding:5px}
-.channel-overflow-menu button{width:100%;border:0;border-radius:5px;background:transparent;color:var(--text);text-align:left;padding:6px 9px;cursor:pointer}
-.channel-overflow-menu button:hover,.channel-overflow-menu button:focus-visible{background:var(--hover)}
 .custom-emoji{display:inline-block;width:20px;height:20px;object-fit:contain;vertical-align:-4px}.standard-emoji{font-size:18px;line-height:20px;text-align:center}.reaction-emoji{display:inline-grid;min-width:20px;place-items:center}.reaction-picker-form{display:none}
 .shortcut-browser{width:min(620px,calc(100vw / var(--zoom, 1) - 28px));height:min(620px,calc(100vh / var(--zoom, 1) - 28px));border:1px solid var(--line);border-radius:12px;background:var(--panel-strong);color:var(--text);box-shadow:var(--shadow);padding:0}.shortcut-browser::backdrop{background:#0008}.shortcut-browser-head{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;padding:14px;border-bottom:1px solid var(--line)}.shortcut-browser-head label{display:grid;gap:5px;font-weight:800}.shortcut-browser-head input{width:100%;border:1px solid var(--field-line);border-radius:7px;background:var(--panel);color:var(--text);padding:9px 11px}.shortcut-browser-head button{align-self:end;border:0;background:transparent;color:var(--muted);font-size:22px}.shortcut-browser-results{display:grid;gap:4px;padding:10px;overflow:auto;max-height:calc(100% - 78px)}.shortcut-browser-results>button,.shortcut-browser-results form>button{display:grid;grid-template-columns:minmax(110px,auto) minmax(0,1fr);align-items:start;gap:12px;width:100%;border:0;border-radius:7px;background:transparent;color:var(--text);padding:10px;text-align:left}.shortcut-browser-results>button:hover,.shortcut-browser-results>button:focus-visible,.shortcut-browser-results form>button:hover,.shortcut-browser-results form>button:focus-visible{background:var(--hover)}.shortcut-browser-results span{display:grid;gap:2px}.shortcut-browser-results small{color:var(--muted)}.shortcut-browser-empty{padding:30px;text-align:center;color:var(--muted)}
-.clip-recorder{width:min(560px,calc(100vw / var(--zoom, 1) - 28px));border:1px solid var(--line);border-radius:12px;background:var(--panel-strong);color:var(--text);box-shadow:var(--shadow);padding:18px}.clip-recorder::backdrop{background:#0008}.clip-recorder h2{margin:0 0 6px;font-size:18px}.clip-recorder p{margin:0 0 14px;color:var(--muted)}.clip-recorder video{display:block;width:100%;max-height:min(360px,calc(55vh / var(--zoom, 1)));margin:0 0 14px;border-radius:9px;background:#111;object-fit:contain}.clip-recorder-actions{display:flex;justify-content:flex-end;gap:8px}.clip-recorder-actions button{border:1px solid var(--field-line);border-radius:6px;background:var(--panel);color:var(--text);padding:8px 12px;font-weight:800}.clip-recorder-actions .clip-stop{border-color:var(--danger);background:var(--danger);color:var(--on-strong)}
+.clip-recorder{width:min(560px,calc(100vw / var(--zoom, 1) - 28px));border:1px solid var(--line);border-radius:12px;background:var(--panel-strong);color:var(--text);box-shadow:var(--shadow);padding:20px}
+.clip-recorder::backdrop{background:#0008}
+.clip-recorder [hidden]{display:none}
+.clip-recorder h2{margin:0 0 6px;font-size:22px}
+.clip-recorder p{margin:0 0 16px;color:var(--muted)}
+.clip-recorder video{display:block;width:100%;max-height:min(310px,calc(46vh / var(--zoom, 1)));margin:0 0 14px;border-radius:9px;background:#111;object-fit:contain}
+.clip-sources,.clip-devices,.clip-recorder-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.clip-devices,.clip-sources{margin-bottom:16px}
+.clip-devices label,.clip-sources button{flex:1 1 144px;min-width:0;font-size:14px;font-weight:600}
+.clip-devices select{display:block;margin-top:4px;width:100%;height:34px;background:var(--panel-strong);color:inherit;border:1px solid var(--field-line);border-radius:6px}
+.clip-recorder button{border:1px solid var(--field-line);border-radius:6px;background:var(--panel-strong);color:var(--text);padding:7px 12px;font-size:14px;font-weight:700;cursor:pointer}
+.clip-sources button{display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px}
+.clip-recorder button:hover,.clip-recorder button[aria-pressed=true]{background:var(--hover);border-color:var(--action);color:var(--action)}
+.clip-recorder-actions{justify-content:flex-end}
+#clip-recorder-cancel{margin-right:auto}
+#clip-time{font-size:13px;font-variant-numeric:tabular-nums}
+.clip-recorder .clip-record{border-color:var(--ok);background:var(--ok);color:var(--on-strong)}
+.clip-recorder .clip-stop{border-color:var(--danger);background:var(--danger);color:var(--on-strong)}
+.clip-recorder button:disabled{background:var(--hover);border-color:transparent;color:var(--muted);cursor:default}
 .conversation-switcher{width:min(560px,calc(100vw / var(--zoom, 1) - 32px));max-height:min(620px,calc(100vh / var(--zoom, 1) - 32px));border:1px solid var(--line);border-radius:12px;background:var(--panel-strong);color:var(--text);box-shadow:var(--shadow);padding:0}
 .conversation-switcher::backdrop{background:#0008}.switcher-head{display:flex;align-items:center;gap:10px;padding:14px;border-bottom:1px solid var(--line)}.switcher-head label{flex:1}.switcher-head input{width:100%;border:1px solid var(--field-line);border-radius:7px;background:var(--panel);color:var(--text);padding:9px 11px}.switcher-close{border:0;background:transparent;color:var(--muted);font-size:20px}.switcher-results{list-style:none;margin:0;padding:8px;overflow:auto}.switcher-results a{display:flex;gap:8px;border-radius:6px;color:var(--text);padding:8px 10px;text-decoration:none}.switcher-results a:hover,.switcher-results a:focus-visible{background:var(--hover)}
 .thread{grid-area:thread;min-height:0;border-left:1px solid var(--line);background:var(--panel);padding:16px 18px;overflow:auto}
@@ -1778,7 +1779,6 @@ a.time{display:inline-flex;align-items:center;min-height:24px;padding:0 4px;marg
 .topbar{padding:0 8px;gap:8px}
 .timeline,.composer-wrap,.channel-header{padding-left:12px;padding-right:12px}
 .thread{border-left:0;border-top:1px solid var(--line)}
-.content:has(>.thread) .channel-composer-wrap>.composer-outbox,.content:has(>.thread) .channel-composer-wrap>.composer,.content:has(>.thread) .channel-composer-wrap>.composer-below{display:none}
 }
 </style>`
 
@@ -1807,11 +1807,7 @@ const workspaceRefinements = `<style>
 .assistant-prompts form{margin:0}
 .assistant-prompt{display:block;width:100%;min-height:32px;padding:7px 10px;border:1px solid var(--field-line);border-radius:7px;background:var(--panel-strong);color:var(--text);text-align:left;font-weight:600}
 .assistant-prompt:hover{background:var(--hover)}
-.workspace{grid-template-columns:260px minmax(0,1fr)}
-.sidebar{padding:8px 0 16px;background:var(--chrome)}
 .presence-dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#2eb67d;box-shadow:0 0 0 2px #ffffff2e}
-.side-link{min-height:28px}
-.side-link[aria-current=page]{background:#1264a3;color:#fff}
 .content{background:var(--panel-strong)}
 .channel-header{min-height:52px;padding:8px 20px;background:var(--panel-strong)}
 .channel-identity{display:flex;align-items:center;gap:10px;min-width:0}
@@ -1821,8 +1817,6 @@ const workspaceRefinements = `<style>
    its topic, who is in it — and keeps its controls light so they do not compete
    with it. These were bordered, bold and filled, which made five of them read
    as the most important thing on the row. */
-.channel-actions button{border:1px solid transparent;border-radius:6px;background:transparent;color:var(--muted);padding:4px 8px;font-weight:600;font-size:13px}
-.channel-actions button:hover{border-color:var(--line);color:var(--text)}
 /* A quiet line under the channel header rather than a banner across the top of
    the conversation. The sentence stays: HUDDLE-01 requires the control to say
    what pressing it does, and a control that silently connected nothing is the
@@ -1944,13 +1938,12 @@ const workspaceRefinements = `<style>
 .huddle-tiles{grid-auto-flow:row;grid-auto-columns:auto;grid-template-columns:repeat(2,minmax(0,1fr));max-height:calc(40vh / var(--zoom, 1));overflow-y:auto}
 .huddle-tiles[data-huddle-presenter] [data-huddle-tile][data-huddle-presenting="true"]{grid-column:1/-1}
 .huddle-window[data-huddle-expanded="true"]{width:min(720px,calc(100vw / var(--zoom, 1) - 32px))}
-.huddle-window[data-huddle-expanded="true"] .huddle-tiles{grid-template-columns:repeat(auto-fill,minmax(200px,1fr));max-height:calc(60vh / var(--zoom, 1))}
+.huddle-window[data-huddle-expanded="true"] .huddle-tiles{grid-template-columns:repeat(auto-fill,minmax(min(100%,200px),1fr));max-height:calc(60vh / var(--zoom, 1))}
 }
 @media(max-width:800px){
 .huddle-window{margin:6px 10px}
 .huddle-window [data-huddle-toggle="expanded"]{display:none}
 }
-.channel-actions button:hover{background:var(--hover)}
 .channel-actions a{color:var(--muted);text-decoration:none;font-weight:600;font-size:13px}
 .channel-actions a:hover{color:var(--text);text-decoration:underline}
 .timeline{padding-top:12px}
@@ -1991,14 +1984,6 @@ const workspaceRefinements = `<style>
 .message-actions details{display:inline-block;position:relative}
 .message-actions summary{color:var(--muted);font-size:12px;cursor:pointer;list-style:none}
 .message-actions summary::-webkit-details-marker{display:none}
-.side-section-custom{margin-top:6px}.side-section-head{display:flex;align-items:center;gap:2px}
-.section-collapse{flex:1;min-width:0;margin:0}.section-collapse button{width:100%;text-align:left;border:0;background:transparent;color:#f5eaf6;font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.04em;padding:5px 8px;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.side-row{display:flex;align-items:center}.side-row .side-link{flex:1;min-width:0}
-.section-menu,.channel-menu{margin:0 4px 0 0}.section-menu>summary,.channel-menu>summary{list-style:none;cursor:pointer;color:#f5eaf6cc;padding:2px 6px;font-size:15px;line-height:1}.section-menu>summary::-webkit-details-marker,.channel-menu>summary::-webkit-details-marker{display:none}
-.section-menu form,.channel-menu form{display:grid;gap:4px;background:#241426;border:1px solid #ffffff33;border-radius:6px;padding:8px;margin:4px 6px}
-.section-menu label,.channel-menu label{display:grid;gap:3px;color:#f5eaf6;font-size:12px}
-.section-menu input[type=text],.channel-menu input[type=text]{min-width:0;border:1px solid #ffffff8a;border-radius:4px;background:#ffffff1f;color:#fff;padding:5px 6px}
-.section-menu button,.channel-menu button{border:0;border-radius:4px;background:#ffffff26;color:#fff;font-weight:700;padding:5px 8px;text-align:left;cursor:pointer;width:100%}
 .conversation-gate{border:1px solid var(--line);border-radius:9px;background:var(--panel);padding:14px 16px;display:flex;align-items:center;justify-content:space-between;gap:18px}
 .posting-restricted{margin:8px 12px;border:1px solid var(--line);border-radius:9px;background:var(--panel);padding:10px 12px;color:var(--muted)}
 .conversation-gate-copy{min-width:0}
@@ -2012,7 +1997,7 @@ const workspaceRefinements = `<style>
 .conversation-setting{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:9px}.conversation-setting label{display:grid;gap:4px;font-size:12px;font-weight:700}
 .conversation-setting input,.conversation-setting textarea,.conversation-setting select{width:100%;min-width:0;border:1px solid var(--field-line);border-radius:6px;background:var(--bg);color:var(--text);padding:8px 9px;font:inherit}.conversation-setting textarea{min-height:70px;resize:vertical}
 .conversation-setting button{border:1px solid var(--field-line);border-radius:6px;background:var(--panel-strong);color:var(--text);padding:8px 12px;font-weight:800}.conversation-setting button:hover{background:var(--hover)}
-.conversation-members{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:7px;margin:0;padding:0;list-style:none}.conversation-member{display:flex;align-items:center;gap:8px;padding:7px 9px;border:1px solid var(--line);border-radius:7px}.conversation-member-avatar{width:26px;height:26px;display:grid;place-items:center;border-radius:5px;background:var(--hover);font-size:11px;font-weight:800}.conversation-member-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.conversation-member-status{display:inline-flex;align-items:center}.conversation-member-status .standard-emoji,.conversation-member-status .custom-emoji{width:16px;height:16px;font-size:15px;line-height:16px}
+.conversation-members{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,190px),1fr));gap:7px;margin:0;padding:0;list-style:none}.conversation-member{display:flex;align-items:center;gap:8px;padding:7px 9px;border:1px solid var(--line);border-radius:7px}.conversation-member-avatar{width:26px;height:26px;display:grid;place-items:center;border-radius:5px;background:var(--hover);font-size:11px;font-weight:800}.conversation-member-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.conversation-member-status{display:inline-flex;align-items:center}.conversation-member-status .standard-emoji,.conversation-member-status .custom-emoji{width:16px;height:16px;font-size:15px;line-height:16px}
 .conversation-details-note{margin:0;color:var(--muted);font-size:13px}
 .modal-backdrop{position:fixed;inset:0;z-index:20;display:grid;place-items:center;padding:24px;background:#0009}
 .app-modal{display:grid;grid-template-rows:auto minmax(0,1fr) auto;width:min(620px,calc(100vw / var(--zoom, 1) - 32px));max-height:min(760px,calc(100vh / var(--zoom, 1) - 32px));border:1px solid var(--line);border-radius:12px;background:var(--panel-strong);box-shadow:0 24px 80px #0007;overflow:hidden}
@@ -2049,16 +2034,6 @@ const workspaceRefinements = `<style>
    these lines too. */
 .system-message>.message-body{grid-column:2}
 @media(max-width:800px){
-html.js .nav-toggle{display:grid;place-items:center;flex:0 0 auto;width:34px;height:34px;border:1px solid #ffffff8a;border-radius:6px;background:transparent;color:var(--on-accent);font-size:21px;line-height:1}
-html.js .nav-toggle:hover{background:#ffffff2b}
-html.js .nav-scrim{position:fixed;inset:48px 0 0;z-index:7;border:0;background:#0008}
-html.js .nav-scrim.is-open{display:block}
-.workspace{grid-template-columns:minmax(0,1fr)}
-html.js .sidebar{position:fixed;inset:48px auto 0 0;z-index:8;width:min(320px,calc(100vw / var(--zoom, 1) - 48px));padding:12px 8px;transform:translateX(-105%);transition:transform .18s ease;box-shadow:var(--shadow)}
-html.js .sidebar.is-open{transform:translateX(0)}
-.side-text{display:block}
-.side-link{justify-content:flex-start;padding:7px 10px}
-.side-icon{font-size:inherit}
 .channel-header{padding-left:12px;padding-right:12px}
 .conversation-gate{align-items:stretch;flex-direction:column}
 .join-button{width:100%}
@@ -2082,12 +2057,16 @@ const attachmentPartial = `{{define "attachment"}}
 </article>
 {{end}}`
 
-var pageMarkup = attachmentPartial + composerPartial + `{{define "title"}}{{.ChannelPrefix}}{{.ChannelName}} · {{.WorkspaceName}}{{end}}
+var pageMarkup = attachmentPartial + composerPartial + channelFilesPartial + `{{define "title"}}{{.ChannelPrefix}}{{.ChannelName}} · {{.WorkspaceName}}{{end}}
 {{define "styles"}}` + pageStyle + workspaceRefinements + messageStyle + composerStyle + shellStyle + conversationShellStyle + `<style>` + viewControlRules + profilePanelStyle + agentSessionStyle + `
 .message-head a.author{color:var(--text);text-decoration:none}.message-head a.author:hover{text-decoration:underline}.message-gutter [data-profile-user]{cursor:pointer}</style>{{end}}
 {{define "scripts"}}` + shellScript + progressiveEnhancementScript + messageScript + composerScript + searchSuggestionsScript + appOptionsScript + viewInputScript + huddleMediaScript + rowLinkScript + profilePanelScript + `{{end}}
 {{define "content"}}
-<a class="skip-link" href="#timeline">Skip to the messages</a>
+<a class="skip-link skip-thread" href="#thread-heading">Skip to replies</a>
+{{if eq .Tab "pins"}}<a class="skip-link" href="#pins">Skip to pinned messages</a>
+{{else if eq .Tab "files"}}<a class="skip-link" href="#channel-files">Skip to files</a>
+{{else if eq .Tab "view"}}<a class="skip-link" href="#code-view">Skip to the view</a>
+{{else}}<a class="skip-link" href="#timeline">Skip to the messages</a>{{end}}
 <div class="shell" data-channel="{{.Channel}}" data-conversation-open="{{if or .IsMember .Directs}}true{{else}}false{{end}}" data-browser-notifications="{{if .BrowserNotifications}}true{{else}}false{{end}}" data-notifications-paused="{{if .NotificationsPaused}}true{{else}}false{{end}}" data-channel-name="{{.ChannelName}}"{{if .CanonicalURL}} data-canonical-url="{{.CanonicalURL}}"{{end}}{{if .Shell.Preferences}} data-preferences="{{.Shell.Preferences}}" data-preferences-csrf="{{.Shell.CSRFToken}}"{{end}}>
   {{template "shell-top" .Shell}}
   {{template "message-dialogs" .}}
@@ -2102,6 +2081,7 @@ var pageMarkup = attachmentPartial + composerPartial + `{{define "title"}}{{.Cha
         {{if .OlderURL}}<p class="pager pager-older"><a href="{{.OlderURL}}">Show older messages</a></p>{{end}}
         <div id="huddle" data-fragment="{{.HuddleURL}}" data-live="true">{{template "huddle" .Huddle}}</div>
         {{if eq .Tab "pins"}}<section id="pins" class="timeline pins-view" tabindex="0" aria-label="Pinned messages">{{if .Pins.Messages}}{{template "messages" .Pins}}{{else}}<div class="empty"><strong>No pinned messages yet</strong><p>Pin a message from its More actions menu to keep it here for everyone in {{.ChannelPrefix}}{{.ChannelName}}.</p></div>{{end}}</section>
+        {{else if eq .Tab "files"}}{{template "channel-files" .ChannelFiles}}
         {{else if eq .Tab "view"}}{{with .CodeView}}<section id="code-view" class="code-view code-view-{{.Type}}" tabindex="0" aria-label="{{.Label}}">
           {{if .FrameURL}}<iframe class="code-view-frame" title="{{.Label}}" sandbox="allow-scripts" referrerpolicy="no-referrer" src="{{.FrameURL}}"></iframe>
           {{else if .Diff}}{{if or .BaseBranch .HeadBranch}}<p class="code-view-branches">{{.BaseBranch}} ← {{.HeadBranch}}</p>{{end}}<pre class="code-view-diff">{{range .Diff}}<span class="diff-{{.Kind}}">{{.Text}}</span>{{end}}</pre>
@@ -2118,13 +2098,13 @@ var pageMarkup = attachmentPartial + composerPartial + `{{define "title"}}{{.Cha
         <div class="thread-heading"><h2 id="thread-heading" tabindex="-1">Thread</h2><span class="thread-channel">{{.ChannelPrefix}}{{.ChannelName}}</span><a class="thread-close" href="/app?channel={{.Channel}}" data-thread-close aria-label="Close thread" title="Close" aria-keyshortcuts="Escape">×</a></div>
         <div id="assistant-thread" data-fragment="{{.Assistant.FragmentURL}}" data-live="true">{{template "assistant-thread" .Assistant}}</div>
         <div id="agent-session" data-fragment="{{.AgentSession.FragmentURL}}" data-live="true">{{template "agent-session" .AgentSession}}</div>
-        <div id="thread-messages" tabindex="-1" data-fragment="{{.ThreadURL}}" data-live="true"{{if .MediaCollapsed}} data-media="collapsed"{{end}}>{{template "messages" .Thread}}</div>
+        <div id="thread-messages" tabindex="0" role="region" aria-label="Thread messages" data-fragment="{{.ThreadURL}}" data-live="true"{{if .MediaCollapsed}} data-media="collapsed"{{end}}>{{template "messages" .Thread}}</div>
         {{if .CanReply}}<div class="composer-wrap thread-composer-wrap">{{template "composer" .ThreadComposer}}</div>{{else if .CanPost}}<p class="posting-restricted" role="note">Only some members can reply to threads in {{.ChannelPrefix}}{{.ChannelName}}.</p>{{end}}
       </aside>
       {{end}}
       <div class="composer-wrap channel-composer-wrap">
         <p class="live-status" id="live-status" role="status" aria-live="polite"></p>
-        {{if or (eq .Tab "pins") (eq .Tab "view")}}{{else if .PostingRestricted}}
+        {{if .Tab}}{{else if .PostingRestricted}}
         <section class="conversation-gate" aria-label="Conversation access">
           <div class="conversation-gate-copy">
             <strong>Only some members can post in {{.ChannelPrefix}}{{.ChannelName}}.</strong>
@@ -2298,14 +2278,14 @@ const membersMarkup = `{{define "title"}}People · SameOldChat{{end}}
 .people-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(280px,340px);gap:22px;align-items:start}
 .people-section+.people-section{margin-top:22px}
 .people-section h2{margin:0 0 10px;font-size:16px}
-.people-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:14px;margin:0;padding:0;list-style:none}
+.people-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,168px),1fr));gap:14px;margin:0;padding:0;list-style:none}
 .person-card{min-width:0}
-.person-open{display:grid;align-content:start;gap:2px;height:100%;padding:0 0 10px;border:1px solid var(--line);border-radius:10px;background:var(--panel-strong);color:var(--text);text-decoration:none;overflow:hidden}
+.person-open{display:grid;grid-template-columns:minmax(0,1fr);align-content:start;gap:2px;height:100%;padding:0 0 10px;border:1px solid var(--line);border-radius:10px;background:var(--panel-strong);color:var(--text);text-decoration:none;overflow:hidden}
 .person-open:hover{box-shadow:var(--shadow);border-color:var(--field-line)}
 .person-photo{display:grid;place-items:center;aspect-ratio:1;margin-bottom:8px;background:linear-gradient(135deg,#2f7f9c,#0a6b4f);color:#fff;font-size:48px;font-weight:800;text-transform:uppercase}
 .person-photo img{width:100%;height:100%;object-fit:cover}
 .person-name{display:flex;align-items:center;gap:6px;padding:0 10px;font-weight:800;overflow:hidden}
-.person-name span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.person-name span:first-child{min-width:0;overflow-wrap:anywhere}.person-name .presence{flex:none}
 .person-line{padding:0 10px;color:var(--muted);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .person-status .standard-emoji,.person-status .custom-emoji{width:15px;height:15px;font-size:14px}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:18px}
@@ -2329,7 +2309,11 @@ const membersMarkup = `{{define "title"}}People · SameOldChat{{end}}
 .availability-row select{flex:1 1 140px;min-width:0;min-height:34px;border:1px solid var(--field-line);border-radius:6px;background:var(--bg);color:var(--text);padding:0 8px;font:inherit}
 .scheduled-statuses{margin-top:20px;padding-top:16px;border-top:1px solid var(--line)}.scheduled-status{margin:12px 0;padding:12px;border:1px solid var(--line);border-radius:8px;background:var(--panel-strong)}.scheduled-status h4{margin:0}.scheduled-actions{display:flex;gap:8px;align-items:center}.danger{border:1px solid var(--danger);color:var(--danger);border-radius:6px;background:transparent;padding:7px 12px;font-weight:700}
 @media(max-width:860px){.people-layout{grid-template-columns:minmax(0,1fr)}}
-@media(max-width:520px){.people-page{width:calc(100% - 20px)}.people-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.person-photo{font-size:36px}}
+@media(max-width:520px){.people-page{width:calc(100% - 20px)}.people-grid{grid-template-columns:minmax(0,1fr);gap:0}
+.person-open{grid-template-columns:44px minmax(0,1fr);align-content:center;column-gap:10px;min-height:60px;padding:8px 4px;border:0;border-bottom:1px solid var(--line);border-radius:0}
+.person-open:hover{background:var(--hover);box-shadow:none}
+.person-photo{grid-row:1/4;width:44px;border-radius:8px;margin:0;font-size:20px;align-self:center;overflow:hidden}
+.person-name,.person-line{grid-column:2;padding:0;align-self:center}.person-name:last-child{grid-row:1/4}}
 </style>{{end}}
 {{define "content"}}{{template "shell-open" .Shell}}{{template "people-view" .}}
 {{if .Panel}}<aside id="profile-panel" class="profile-panel" aria-labelledby="profile-panel-heading">{{template "profile-panel" .Panel}}</aside>{{else if .PanelError}}<aside id="profile-panel" class="profile-panel" aria-labelledby="profile-panel-heading"><div class="pp-head"><h2 id="profile-panel-heading" tabindex="-1">Profile</h2><button type="button" class="v-icon" data-profile-close aria-label="Close profile">×</button></div><p class="pp-error" role="alert">{{.PanelError}}</p></aside>{{end}}{{template "shell-close" .Shell}}
@@ -2338,7 +2322,7 @@ const membersMarkup = `{{define "title"}}People · SameOldChat{{end}}
   <div class="v-head"><h1>People</h1></div>
   <p class="v-sub">Find teammates, open their profile, and keep your own profile current.</p>
   <form class="people-filters" role="search" method="get" action="/app/members" data-live-filter="#people-directory">
-    <label class="v-search"><span aria-hidden="true">⌕</span><span class="visually-hidden">Search for people</span><input type="search" name="q" value="{{.Query}}" placeholder="Search for people" autocomplete="off"></label>
+    <label class="v-search">{{icon "search"}}<span class="visually-hidden">Search for people</span><input type="search" name="q" value="{{.Query}}" placeholder="Search for people" autocomplete="off"></label>
     <label class="v-chip"><span class="visually-hidden">Account type</span><select name="type" aria-label="Account type"><option value=""{{if eq .Type ""}} selected{{end}}>Everyone</option><option value="members"{{if eq .Type "members"}} selected{{end}}>Members</option><option value="guests"{{if eq .Type "guests"}} selected{{end}}>Guests</option><option value="apps"{{if eq .Type "apps"}} selected{{end}}>Apps</option></select></label>
     <noscript><button class="v-btn" type="submit">Search</button></noscript>
   </form>
@@ -2348,8 +2332,8 @@ const membersMarkup = `{{define "title"}}People · SameOldChat{{end}}
     {{if ne .Type "apps"}}<section class="people-section" aria-labelledby="people-heading">
       <h2 id="people-heading">Workspace members</h2>
       {{if .Members}}<ul class="people-grid">{{range .Members}}
-        <li class="person-card"><a class="person-open" href="/app/members?user={{.ID}}" data-profile-user="{{.ID}}" aria-label="{{.Name}}{{if .Profile.Title}}, {{.Profile.Title}}{{end}}{{if eq .Presence "away"}}, away{{else}}, active{{end}}. Open profile">
-          <span class="person-photo" aria-hidden="true">{{if .AvatarURL}}<img src="{{.AvatarURL}}" alt="" loading="lazy">{{else}}{{.AuthorInitial}}{{end}}</span>
+        <li class="person-card"><a class="person-open" href="/app/members?user={{.ID}}" data-profile-user="{{.ID}}" aria-description="{{if eq .Presence "away"}}Away{{else}}Active{{end}}. Open profile">
+          <span class="person-photo" aria-hidden="true">{{if .AvatarURL}}<img src="{{.AvatarURL}}" alt="" loading="lazy">{{else}}<span data-initial="{{.AuthorInitial}}"></span>{{end}}</span>
           <span class="person-name"><span>{{.Name}}</span>{{if .IsSelf}}<span class="v-badge">you</span>{{end}}<span class="presence {{.Presence}}" aria-hidden="true"></span></span>
           {{if .Profile.Title}}<span class="person-line">{{.Profile.Title}}</span>{{else if and .RealName (ne .RealName .Name)}}<span class="person-line full-name">{{.RealName}}</span>{{end}}
           {{if .Profile.StatusText}}<span class="person-line person-status">{{if .StatusDisplay}}{{.StatusDisplay}}{{else}}💬{{end}} {{.Profile.StatusText}}</span>{{end}}
@@ -2361,8 +2345,8 @@ const membersMarkup = `{{define "title"}}People · SameOldChat{{end}}
     {{if .Apps}}<section class="people-section" aria-labelledby="people-apps-heading">
       <h2 id="people-apps-heading">Apps</h2>
       <ul class="people-grid">{{range .Apps}}
-        <li class="person-card"><a class="person-open" href="/app/members?user={{.ID}}" data-profile-user="{{.ID}}" aria-label="{{.Name}}, app. Open profile">
-          <span class="person-photo" aria-hidden="true">{{if .AvatarURL}}<img src="{{.AvatarURL}}" alt="" loading="lazy">{{else}}{{.AuthorInitial}}{{end}}</span>
+        <li class="person-card"><a class="person-open" href="/app/members?user={{.ID}}" data-profile-user="{{.ID}}" aria-description="Open profile">
+          <span class="person-photo" aria-hidden="true">{{if .AvatarURL}}<img src="{{.AvatarURL}}" alt="" loading="lazy">{{else}}<span data-initial="{{.AuthorInitial}}"></span>{{end}}</span>
           <span class="person-name"><span>{{.Name}}</span><span class="v-badge">App</span></span>
         </a></li>{{end}}
       </ul>
@@ -2457,7 +2441,7 @@ const directMessagesMarkup = `{{define "title"}}Direct messages · SameOldChat{{
 .rename-form input{min-height:32px;padding:4px 8px;border:1px solid var(--field-line);border-radius:6px;background:var(--bg);color:var(--text);font:inherit}
 .new-dm{margin-top:22px;padding:16px;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
 .new-dm h2{margin:0 0 4px;font-size:17px}
-.people{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px;margin:12px 0 0;padding:0;list-style:none}
+.people{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,220px),1fr));gap:8px;margin:12px 0 0;padding:0;list-style:none}
 .person-choice{display:grid;grid-template-columns:auto auto minmax(0,1fr);gap:10px;align-items:center;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--panel-strong);cursor:pointer}
 .person-choice:has(input:checked){border-color:var(--action);box-shadow:inset 0 0 0 1px var(--action)}
 .person-choice strong{display:block}
@@ -2471,19 +2455,19 @@ const directMessagesMarkup = `{{define "title"}}Direct messages · SameOldChat{{
 {{define "scripts"}}` + shellScript + searchSuggestionsScript + localTimeScript + liveFilterScript + rowLinkScript + profilePanelScript + `{{end}}
 {{define "content"}}{{template "shell-open" .Shell}}{{template "dms-view" .}}{{template "shell-close" .Shell}}{{end}}
 {{define "dms-view"}}<main class="v-page dms-page">
-  <div class="v-head"><h1>Direct messages</h1>{{if .CanMessage}}<a class="v-btn primary" href="#new-dm"><span aria-hidden="true">✎</span> New message</a>{{end}}</div>
+  <div class="v-head"><h1>Direct messages</h1>{{if .CanMessage}}<a class="v-btn primary" href="#new-dm">{{icon "compose"}} New message</a>{{end}}</div>
   <p class="v-sub">Find a conversation or start a DM with up to nine people total.</p>
-  <form class="dm-search" role="search" method="get" action="/app/dms" data-live-filter="#dm-results"><label class="v-search"><span aria-hidden="true">⌕</span><span class="visually-hidden">Search direct messages and people</span><input id="dm-search" type="search" name="q" value="{{.Query}}" placeholder="Search direct messages and people" aria-label="Search direct messages and people" autocomplete="off"></label><noscript><button class="v-btn" type="submit">Search</button></noscript></form>
+  <form class="dm-search" role="search" method="get" action="/app/dms" data-live-filter="#dm-results"><label class="v-search">{{icon "search"}}<span class="visually-hidden">Search direct messages and people</span><input id="dm-search" type="search" name="q" value="{{.Query}}" placeholder="Search DMs and people" aria-label="Search direct messages and people" autocomplete="off"></label><noscript><button class="v-btn" type="submit">Search</button></noscript></form>
   {{if .Error}}<p class="error" role="alert">{{.Error}}</p>{{end}}
   <p class="visually-hidden" id="view-status" aria-live="polite"></p>
   <div id="dm-results">
   <section aria-labelledby="recent-dms"><h2 class="dm-section-title" id="recent-dms">Recent</h2>
     <ul class="v-list" aria-label="Recent direct messages">{{range .Recent}}<li class="v-row{{if .UnreadCount}} unread{{end}}"{{if not $.Query}} data-row-href="/app?channel={{.ID}}"{{end}}>
-      <span class="dm-faces{{if gt (len .Faces) 1}} pair{{end}}" aria-hidden="true">{{range .Faces}}<span class="v-avatar">{{if .AvatarURL}}<img src="{{.AvatarURL}}" alt="">{{else}}{{.Initial}}{{end}}</span>{{else}}<span class="v-avatar">@</span>{{end}}{{if .Extra}}<span class="dm-extra">+{{.Extra}}</span>{{end}}</span>
+      <span class="dm-faces{{if gt (len .Faces) 1}} pair{{end}}" aria-hidden="true">{{range .Faces}}<span class="v-avatar" data-avatar="{{avatarTone .Name}}">{{if .AvatarURL}}<img src="{{.AvatarURL}}" alt="">{{else}}{{.Initial}}{{end}}</span>{{else}}<span class="v-avatar">@</span>{{end}}{{if .Extra}}<span class="dm-extra">+{{.Extra}}</span>{{end}}</span>
       <div class="v-row-main">{{if $.Query}}<form method="post" action="/app/conversation/open"><input type="hidden" name="_csrf" value="{{$.CSRFToken}}"><input type="hidden" name="users" value="{{.OpenUsers}}"><button class="v-btn quiet" type="submit">Open {{.Name}}{{if .UnreadCount}} ({{.UnreadCount}} unread){{end}}</button></form>{{else}}<a class="dm-name" href="/app?channel={{.ID}}">{{.Name}}{{if .UnreadCount}}<span class="visually-hidden">, {{.UnreadCount}} unread</span>{{end}}</a>{{end}}
       {{if .Preview}}<p class="dm-preview">{{.Preview}}</p>{{end}}</div>
       <div class="v-row-side">{{if .PreviewAt}}<time class="v-row-time" datetime="{{.PreviewAt}}">{{.PreviewTime}}</time>{{end}}{{if .UnreadCount}}<span class="dm-unread" aria-hidden="true">{{.UnreadCount}}</span>{{end}}{{if .IsGroupDirect}}<div class="v-hover-actions"><details class="v-menu"><summary class="v-icon" role="button" aria-label="More actions for {{.Name}}"><span aria-hidden="true">⋮</span></summary><div class="v-menu-list"><form class="rename-form" method="post" action="/app/conversation/rename?channel={{.ID}}&return=dms"><input type="hidden" name="_csrf" value="{{$.CSRFToken}}"><label class="v-menu-label" for="name-{{.ID}}">Rename group DM</label><input id="name-{{.ID}}" name="name" maxlength="80" value="{{.Name}}" required><button class="v-btn primary" type="submit">Save name</button></form></div></details></div>{{end}}</div>
-    </li>{{else}}<li class="v-empty">No recent DMs. Start one below.</li>{{end}}</ul>
+    </li>{{else}}<li class="v-empty">{{icon "dms"}}No recent DMs. Start one below.</li>{{end}}</ul>
   </section>
   </div>
   <section class="new-dm" id="new-dm" aria-labelledby="new-dm-heading"><h2 id="new-dm-heading">New message</h2><p class="muted">Select one person for a one-to-one DM, or several people for a group DM.</p>
@@ -2576,14 +2560,6 @@ var oauthConsentTemplate = mustPage(oauthConsentMarkup)
 
 const searchMarkup = `{{define "title"}}Search · SameOldChat{{end}}
 {{define "styles"}}` + shellStyle + shellPageStyle + viewStyle + `<style>
-.page-search{padding:16px 24px 0}
-.page-search form{position:relative;display:flex;align-items:center;max-width:720px;gap:6px;padding:0 6px 0 10px;border:1px solid var(--field-line);border-radius:8px;background:var(--bg)}
-.page-search form:focus-within{outline:3px solid var(--focus);outline-offset:1px}
-.page-search input[type=search]{flex:1 1 auto;min-width:0;border:0;outline:0;padding:8px 2px;background:transparent;color:var(--text);font:inherit}
-.page-search button[type=submit]{border:0;border-radius:5px;background:transparent;color:var(--action);padding:6px 8px;font-weight:700}
-.scope-chip{display:inline-flex;align-items:center;gap:4px;flex:0 0 auto;max-width:45%;padding:2px 4px 2px 8px;border-radius:5px;background:var(--panel-strong);color:var(--text);font-size:13px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.scope-chip a{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:4px;color:var(--text);text-decoration:none}
-.scope-chip a:hover{background:var(--hover)}
 .search-page h1{margin:0 auto 0 0;font-size:22px}
 .search-summary{margin:0 0 12px;color:var(--muted)}
 .scope-note{margin:0 0 12px;color:var(--muted);font-size:13px}
@@ -2610,13 +2586,19 @@ const searchMarkup = `{{define "title"}}Search · SameOldChat{{end}}
 .recent-searches li:first-child a{border-top:0}
 .recent-searches a:hover{background:var(--hover)}
 .pager{text-align:center;margin-top:16px}.pager a{color:var(--action);font-weight:800}
-@media(max-width:720px){.search-filters{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px}.search-filters>*{flex:0 0 auto}.search-filters .v-menu-list{position:fixed;left:10px;right:10px;top:auto}}
+@media(max-width:720px){
+.search-page .v-tabs{flex-wrap:wrap}
+.search-page .v-tabs a{padding:6px 8px}
+.search-filters .v-chip{padding-inline:8px;max-width:100%;font-size:12px}
+.search-filters .v-chip select{max-width:min(100%,108px)}
+.search-filters .v-menu-list{position:fixed;left:10px;right:10px;top:66px;max-height:calc(100dvh / var(--zoom, 1) - 138px);overflow:auto}
+}
 </style>{{end}}
 {{define "scripts"}}` + shellScript + localTimeScript + searchSuggestionsScript + liveFilterScript + rowLinkScript + profilePanelScript + `{{end}}
-{{define "content"}}{{template "shell-open" .Shell}}<div class="page-search"><form method="get" action="/app/search" role="search" aria-label="Search the workspace">{{if .CurrentOnly}}<span class="scope-chip">in: {{.ScopeName}}<a href="{{.WorkspaceScopeURL}}" aria-label="Remove in: {{.ScopeName}}, search the whole workspace"><span aria-hidden="true">×</span></a></span>{{end}}<label class="visually-hidden" for="search-query">Search the workspace</label><input id="search-query" type="search" name="q" maxlength="500" value="{{.Query}}" placeholder="{{if .CurrentOnly}}Search {{.ScopeName}}{{else}}Search messages, files, people, and channels{{end}}" role="combobox" autocomplete="off" aria-autocomplete="list" aria-haspopup="listbox" aria-expanded="false" required autofocus><button type="submit">Search</button><input type="hidden" name="channel" value="{{.Channel}}"><input type="hidden" name="type" value="{{.Type}}">{{if .CurrentOnly}}<input type="hidden" name="scope" value="channel">{{end}}</form></div>{{template "search-view" .}}{{template "shell-close" .Shell}}{{end}}
+{{define "content"}}{{template "shell-open" .Shell}}{{template "search-view" .}}{{template "shell-close" .Shell}}{{end}}
 {{define "search-view"}}<main class="v-page search-page"><div class="v-head"><h1>Search results</h1></div>{{if .Error}}<p class="form-error" role="alert">{{.Error}}</p>{{else if not .Searched}}<p class="search-summary">Enter a search term or choose a recent search.</p>{{end}}{{if .Warning}}<p class="notice" role="status">{{.Warning}}</p>{{end}}
 {{if and (not .Searched) .Recent}}<section class="recent-searches" aria-labelledby="recent-searches-title"><h2 id="recent-searches-title">Recent searches</h2><ul class="v-list">{{range .Recent}}<li><a href="{{.URL}}"><span aria-hidden="true">🕘</span>{{.Query}}</a></li>{{end}}</ul></section>{{end}}
-{{if .CurrentOnly}}<p class="scope-note">Searching only this conversation. <a href="{{.WorkspaceScopeURL}}">Search the whole workspace</a></p>{{end}}
+{{if .CurrentOnly}}<p class="scope-note">Searching only this conversation. <a href="{{.Shell.WorkspaceScopeURL}}">Search the whole workspace</a></p>{{end}}
 {{if .Searched}}<nav class="v-tabs" aria-label="Search result types">{{range .Tabs}}<a href="{{.URL}}"{{if .Current}} aria-current="page"{{end}}>{{.Label}}</a>{{end}}</nav>
 {{if or (eq .Type "messages") (eq .Type "files")}}<form class="search-filters" method="get" action="/app/search" aria-label="Search filters" data-live-filter="#search-results"><input type="hidden" name="q" value="{{.Query}}"><input type="hidden" name="channel" value="{{.Channel}}"><input type="hidden" name="type" value="{{.Type}}">{{if .CurrentOnly}}<input type="hidden" name="scope" value="channel">{{end}}
 <label class="v-chip{{if .SelectedMember}} on{{end}}"><span aria-hidden="true">From</span><select name="from" aria-label="From"><option value="">Anyone</option>{{range .MemberOptions}}<option value="{{.ID}}"{{if eq .ID $.SelectedMember}} selected{{end}}>{{.Name}}</option>{{end}}</select></label>
@@ -2631,7 +2613,7 @@ const searchMarkup = `{{define "title"}}Search · SameOldChat{{end}}
 <p class="visually-hidden" id="view-status" aria-live="polite"></p>
 <div id="search-results" data-live-summary="{{.Summary}}">{{if .Searched}}<p class="search-summary">{{.Summary}}</p>{{end}}
 <section class="results" aria-label="{{.Type}} search results">
-{{if eq .Type "messages"}}{{if .Messages}}<ul class="v-list">{{range .Messages}}<li class="v-row result" data-row-href="{{.Permalink}}"><span class="v-avatar" aria-hidden="true">{{if .AvatarURL}}<img src="{{.AvatarURL}}" alt="">{{else}}{{.AuthorInitial}}{{end}}</span><div class="v-row-main"><div class="v-row-meta"><span class="result-context">{{if .ChannelPrivate}}<span aria-label="Private">🔒</span>{{end}}{{if .DirectLabel}}{{.DirectLabel}}{{else}}{{.ChannelPrefix}}{{.ChannelName}}{{end}}</span></div><p class="result-title">{{if .AuthorID}}<a class="author" href="/app/members?user={{.AuthorID}}" data-profile-user="{{.AuthorID}}">{{.AuthorName}}</a>{{else}}<span class="author">{{.AuthorName}}</span>{{end}}{{if .AuthorStatus}} <span class="author-status"{{if .AuthorStatusText}} title="{{.AuthorStatusText}}"{{end}}>{{.AuthorStatus}}</span>{{end}} <a class="v-row-time" href="{{.Permalink}}"><time datetime="{{.MachineTime}}">{{.DisplayTime}}</time></a></p><div class="text v-text">{{.DisplayText}}</div></div></li>{{end}}</ul>{{else}}{{if $.Searched}}<p class="v-empty">No matching messages.</p>{{end}}{{end}}
+{{if eq .Type "messages"}}{{if .Messages}}<ul class="v-list">{{range .Messages}}<li class="v-row result" data-row-href="{{.Permalink}}"><span class="v-avatar" aria-hidden="true" data-avatar="{{avatarTone .AuthorName}}">{{if .AvatarURL}}<img src="{{.AvatarURL}}" alt="">{{else}}{{.AuthorInitial}}{{end}}</span><div class="v-row-main"><div class="v-row-meta"><span class="result-context">{{if .ChannelPrivate}}<span aria-label="Private">🔒</span>{{end}}{{if .DirectLabel}}{{.DirectLabel}}{{else}}{{.ChannelPrefix}}{{.ChannelName}}{{end}}</span></div><p class="result-title">{{if .AuthorID}}<a class="author" href="/app/members?user={{.AuthorID}}" data-profile-user="{{.AuthorID}}">{{.AuthorName}}</a>{{else}}<span class="author">{{.AuthorName}}</span>{{end}}{{if .AuthorStatus}} <span class="author-status"{{if .AuthorStatusText}} title="{{.AuthorStatusText}}"{{end}}>{{.AuthorStatus}}</span>{{end}} <a class="v-row-time" href="{{.Permalink}}"><time datetime="{{.MachineTime}}">{{.DisplayTime}}</time></a></p><div class="text v-text">{{.DisplayText}}</div></div></li>{{end}}</ul>{{else}}{{if $.Searched}}<p class="v-empty">No matching messages.</p>{{end}}{{end}}
 {{else if eq .Type "files"}}{{if .Files}}<ul class="v-list">{{range .Files}}<li class="v-row result file-result" data-row-href="{{.ViewURL}}"><span class="result-glyph" aria-hidden="true">{{if .ThumbnailURL}}<img src="{{.ThumbnailURL}}" alt="" loading="lazy">{{else}}{{.Icon}}{{end}}</span><div class="v-row-main"><p class="result-title"><a href="{{.ViewURL}}">{{if .Title}}{{.Title}}{{else}}{{.Name}}{{end}}</a></p><div class="v-row-meta">{{if .External}}<span>{{.KindLabel}}</span><span aria-hidden="true">·</span><time datetime="{{.MachineTime}}">{{.DisplayTime}}</time>{{else}}<span>{{.KindLabel}} ({{.MIMEType}})</span><span aria-hidden="true">·</span><span>{{.Size}}</span><span aria-hidden="true">·</span><span>Shared by {{.Uploader}}</span><span aria-hidden="true">·</span><time datetime="{{.MachineTime}}">{{.DisplayTime}}</time>{{end}}</div></div>{{if .DownloadURL}}<div class="result-side"><a class="v-icon" href="{{.DownloadURL}}" aria-label="Download {{.Name}}" title="Download"><span aria-hidden="true">⤓</span></a></div>{{end}}</li>{{end}}</ul>{{else}}<p class="v-empty">No matching files.</p>{{end}}
 {{else if eq .Type "canvases"}}{{if .Canvases}}<ul class="v-list">{{range .Canvases}}<li class="v-row result canvas-result" data-row-href="{{.URL}}"><span class="result-glyph" aria-hidden="true">📝</span><div class="v-row-main"><p class="result-title"><a href="{{.URL}}">{{.Title}}</a></p><div class="v-row-meta"><span>Canvas · {{.Owner}}</span><span aria-hidden="true">·</span><time datetime="{{.MachineTime}}">{{.DisplayTime}}</time></div>{{if .Snippet}}<p class="text">{{.Snippet}}</p>{{end}}</div></li>{{end}}</ul>{{else}}<p class="v-empty">No matching canvases.</p>{{end}}
 {{else if eq .Type "lists"}}{{if .Lists}}<ul class="v-list">{{range .Lists}}<li class="v-row result list-result" data-row-href="{{.URL}}"><span class="result-glyph" aria-hidden="true">☑</span><div class="v-row-main"><p class="result-title"><a href="{{.URL}}">{{.Title}}</a></p><div class="v-row-meta"><span>List · {{.Owner}}</span><span aria-hidden="true">·</span><time datetime="{{.MachineTime}}">{{.DisplayTime}}</time></div>{{if .Snippet}}<p class="text">{{.Snippet}}</p>{{end}}</div></li>{{end}}</ul>{{else}}<p class="v-empty">No matching lists.</p>{{end}}
@@ -2648,6 +2630,7 @@ var activityMarkup = `{{define "title"}}Activity · SameOldChat{{end}}
 .activity-tabbar{display:flex;align-items:flex-end;gap:4px;margin:0 0 12px;border-bottom:1px solid var(--line)}
 .activity-tabbar .v-tabs{flex:1 1 auto;min-width:0;margin:0;border-bottom:0}
 .activity-tabbar>.v-menu{flex:0 0 auto;margin-bottom:4px}
+@media(max-width:650px){.activity-tabbar{flex-wrap:wrap;justify-content:flex-end}.activity-tabbar .v-tabs{flex-basis:100%}}
 .saved-view-form{display:grid;gap:8px;min-width:260px;padding:6px}
 .saved-view-form label{display:grid;gap:4px;font-size:13px;font-weight:700}
 .saved-view-form fieldset{display:grid;grid-template-columns:1fr 1fr;gap:4px 12px;margin:0;padding:8px;border:1px solid var(--line);border-radius:6px}
@@ -2741,7 +2724,7 @@ if(window.EventSource){var stream=` + liveStreamOpen + `;activityTopics.forEach(
 {{if .Text}}<div class="v-row-text v-text clamp{{if .Unavailable}} unavailable{{end}}">{{.Text}}</div>{{end}}</div>
 <div class="v-row-side"><time class="v-row-time" datetime="{{.MachineTime}}">{{.DisplayTime}}</time>
 <div class="v-hover-actions"><input class="activity-select" type="checkbox" name="activity_id" value="{{.IDs}}" aria-label="Select activity from {{.ActorName}}">{{if .ReactionURL}}<button class="v-icon" type="button" data-activity-react="{{.ReactionURL}}" aria-label="Add a reaction to this message" title="Add reaction"><span aria-hidden="true">☺</span></button>{{end}}{{if $.ClearedOnly}}<button class="v-icon" type="submit" name="single_id" value="{{.IDs}}" formaction="/app/activity/mutate?channel={{$.Channel}}&mutation=restore" data-clear-button aria-label="Restore this activity" title="Restore"><span aria-hidden="true">↺</span></button>{{else}}{{if .Unread}}<button class="v-icon" type="submit" name="single_id" value="{{.IDs}}" formaction="/app/activity/mutate?channel={{$.Channel}}&mutation=read" data-read-button aria-label="Mark this activity read" title="Mark as read"><span aria-hidden="true">✓</span></button>{{else}}<button class="v-icon" type="submit" name="single_id" value="{{.IDs}}" formaction="/app/activity/mutate?channel={{$.Channel}}&mutation=unread" aria-label="Mark this activity unread" title="Mark as unread"><span aria-hidden="true">●</span></button>{{end}}<button class="v-icon" type="submit" name="single_id" value="{{.IDs}}" formaction="/app/activity/mutate?channel={{$.Channel}}&mutation=clear" data-clear-button aria-label="Clear this activity" title="Clear"><span aria-hidden="true">✕</span></button>{{end}}</div></div>
-</li>{{end}}</ul>{{else}}<p class="v-empty">{{if .ClearedOnly}}No cleared activity.{{else if .UnreadOnly}}<strong>You’re all caught up.</strong>New activity will appear here.{{else}}<strong>No activity yet</strong>New DMs, mentions, thread replies, reactions, invitations, app messages, and delivered reminders will appear here.{{end}}</p>{{end}}
+</li>{{end}}</ul>{{else}}<p class="v-empty">{{icon "activity"}}{{if .ClearedOnly}}No cleared activity.{{else if .UnreadOnly}}<strong>You’re all caught up.</strong>New activity will appear here.{{else}}<strong>No activity yet</strong>New DMs, mentions, thread replies, reactions, invitations, app messages, and delivered reminders will appear here.{{end}}</p>{{end}}
 </form>{{if .MoreURL}}<p class="pager"><a href="{{.MoreURL}}">Show more activity</a></p>{{end}}</div>
 <dialog class="activity-reaction-dialog" id="activity-reaction-dialog" aria-labelledby="activity-reaction-heading"><div class="activity-reaction-shell"><div class="activity-reaction-head"><h3 id="activity-reaction-heading">Add reaction</h3><button id="activity-reaction-close" type="button" aria-label="Close reaction picker">×</button></div><form id="activity-reaction-form" method="post"><input type="hidden" name="_csrf" value="{{.CSRFToken}}"><div class="activity-reaction-controls"><label class="visually-hidden" for="activity-reaction-search">Search emoji</label><input id="activity-reaction-search" type="search" autocomplete="off" placeholder="Search emoji"><label class="visually-hidden" for="activity-reaction-category">Category</label><select id="activity-reaction-category"><option value="">All categories</option></select><label class="visually-hidden" for="activity-reaction-tone">Skin tone</label><select id="activity-reaction-tone"><option value="">Default tone</option><option value="2">Skin tone 2</option><option value="3">Skin tone 3</option><option value="4">Skin tone 4</option><option value="5">Skin tone 5</option><option value="6">Skin tone 6</option></select></div><p class="activity-reaction-status" id="activity-reaction-status" role="status"></p><ul class="activity-reaction-results" id="activity-reaction-results" aria-label="Emoji results"></ul><noscript><p>Open the message to add a reaction.</p></noscript></form></div></dialog>
 </main>{{end}}`
@@ -2854,11 +2837,11 @@ const notificationPauseScript = `<script>(function(){var preset=document.querySe
 var notificationsTemplate = mustPage(notificationsMarkup)
 
 const draftsAndSentMarkup = `{{define "title"}}Drafts &amp; sent · SameOldChat{{end}}
-{{define "styles"}}` + shellStyle + shellPageStyle + `<style>
+{{define "styles"}}` + shellStyle + shellPageStyle + `<style>` + emptyViewRules + `
 .bar h1{margin:0 auto 0 0;font-size:18px}
 .layout{width:min(900px,calc(100% - 32px));margin:28px auto 48px}.heading{margin-bottom:14px}.heading h2{margin:0 0 5px;font-size:25px}.heading p{margin:0;color:var(--muted)}
 .tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-bottom:18px}.tabs a{padding:10px 14px;color:var(--muted);text-decoration:none;font-weight:800;border-bottom:3px solid transparent}.tabs a[aria-current="page"]{color:var(--text);border-color:var(--action)}
-.work-list{display:grid;gap:9px;margin:0;padding:0;list-style:none}.work-item{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;padding:15px;border:1px solid var(--line);border-radius:9px;background:var(--panel)}.work-meta{display:flex;align-items:center;gap:8px;flex-wrap:wrap;color:var(--muted);font-size:12px}.work-channel{font-weight:800;color:var(--text);text-decoration:none}.work-channel:hover{color:var(--action)}.work-text{margin:7px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}.work-actions{display:flex;align-items:center;gap:7px;flex-wrap:wrap}.work-actions form{margin:0}.work-actions button,.work-actions summary{border:1px solid var(--field-line);border-radius:6px;background:var(--panel-strong);color:var(--text);padding:7px 10px;font-weight:800;cursor:pointer}.work-actions .danger{color:var(--danger)}.edit-panel{position:absolute;right:0;z-index:3;width:min(380px,calc(100vw / var(--zoom, 1) - 32px));padding:14px;border:1px solid var(--line);border-radius:9px;background:var(--panel);box-shadow:0 12px 30px var(--shadow)}.edit-panel label{display:grid;gap:5px;margin-bottom:10px;font-weight:700}.edit-panel textarea,.edit-panel input{box-sizing:border-box;width:100%;padding:8px;border:1px solid var(--field-line);border-radius:6px;background:var(--field);color:var(--text)}.failed{color:var(--danger);font-weight:800}.empty{padding:28px;border:1px dashed var(--line);border-radius:9px;color:var(--muted);text-align:center}.pager{text-align:center;margin-top:18px}
+.work-list{display:grid;gap:9px;margin:0;padding:0;list-style:none}.work-item{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;padding:15px;border:1px solid var(--line);border-radius:9px;background:var(--panel)}.work-meta{display:flex;align-items:center;gap:8px;flex-wrap:wrap;color:var(--muted);font-size:12px}.work-channel{font-weight:800;color:var(--text);text-decoration:none}.work-channel:hover{color:var(--action)}.work-text{margin:7px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}.work-actions{display:flex;align-items:center;gap:7px;flex-wrap:wrap}.work-actions form{margin:0}.work-actions button,.work-actions summary{border:1px solid var(--field-line);border-radius:6px;background:var(--panel-strong);color:var(--text);padding:7px 10px;font-weight:800;cursor:pointer}.work-actions .danger{color:var(--danger)}.edit-panel{position:absolute;right:0;z-index:3;width:min(380px,calc(100vw / var(--zoom, 1) - 32px));padding:14px;border:1px solid var(--line);border-radius:9px;background:var(--panel);box-shadow:0 12px 30px var(--shadow)}.edit-panel label{display:grid;gap:5px;margin-bottom:10px;font-weight:700}.edit-panel textarea,.edit-panel input{box-sizing:border-box;width:100%;padding:8px;border:1px solid var(--field-line);border-radius:6px;background:var(--field);color:var(--text)}.failed{color:var(--danger);font-weight:800}.pager{text-align:center;margin-top:18px}
 @media(max-width:600px){.layout{width:min(100% - 20px,900px);margin-top:18px}.work-item{grid-template-columns:minmax(0,1fr)}.work-actions{align-items:stretch}.work-actions form,.work-actions button,.work-actions details{width:100%}.work-actions summary{box-sizing:border-box;width:100%;text-align:center}}
 </style>{{end}}
 {{define "scripts"}}` + shellScript + searchSuggestionsScript + `` + localTimeScript + `<script>(function(){
@@ -2886,9 +2869,9 @@ form.addEventListener('submit',setPostAt);setPostAt();
 <a href="/app/drafts?channel={{.Channel}}&amp;tab=sent" {{if eq .ActiveTab "sent"}}aria-current="page"{{end}}>Sent</a>
 </nav>
 {{if .Notice}}<p class="notice" role="status">{{.Notice}}</p>{{end}}
-{{if eq .ActiveTab "drafts"}}<ul class="work-list" aria-label="Drafts">{{range .Drafts}}<li class="work-item"><div><div class="work-meta">{{if .OpenURL}}<a class="work-channel" href="{{.OpenURL}}">{{.ChannelPrefix}}{{.ChannelName}}</a>{{else}}<span class="work-channel">{{.ChannelName}}</span>{{end}}<span>Updated <time datetime="{{.MachineTime}}">{{.DisplayTime}}</time></span>{{if .AttachmentCount}}<span>{{.AttachmentCount}} attachment{{if ne .AttachmentCount 1}}s{{end}}</span>{{end}}</div><p class="work-text">{{if .Text}}{{.Text}}{{else}}Attachment draft{{end}}</p></div><div class="work-actions">{{if .OpenURL}}<a href="{{.OpenURL}}">Continue</a>{{end}}<form method="post" action="{{.DeleteURL}}"><input type="hidden" name="_csrf" value="{{$.CSRFToken}}"><button class="danger" type="submit" aria-label="Delete draft in {{.ChannelName}}">Delete</button></form></div></li>{{else}}<li class="empty">You have no drafts.</li>{{end}}</ul>{{end}}
-{{if eq .ActiveTab "scheduled"}}<ul class="work-list" aria-label="Scheduled messages">{{range .Scheduled}}<li class="work-item scheduled-item"><div><div class="work-meta">{{if .ConversationURL}}<a class="work-channel" href="{{.ConversationURL}}">{{.ChannelPrefix}}{{.ChannelName}}</a>{{else}}<span class="work-channel">{{.ChannelName}}</span>{{end}}<span>{{.Status}} for <time datetime="{{.MachineTime}}">{{.DisplayTime}}</time></span>{{if .AttachmentCount}}<span>{{.AttachmentCount}} attachment{{if ne .AttachmentCount 1}}s{{end}}</span>{{end}}{{if .Failure}}<span class="failed">{{.Failure}}</span>{{end}}</div><p class="work-text">{{.DisplayText}}</p></div><div class="work-actions"><details><summary>Edit</summary><form class="edit-panel" method="post" action="{{.UpdateURL}}"><input type="hidden" name="_csrf" value="{{$.CSRFToken}}"><label>Message<textarea name="text" maxlength="40000" {{if not .AttachmentCount}}required{{end}}>{{.Text}}</textarea></label>{{if .AttachmentCount}}<p class="work-meta">Attached files stay with this scheduled message.</p>{{end}}<label>Send date and time<input type="datetime-local" name="schedule_at" data-schedule-at data-local-datetime="{{.MachineTime}}" required></label><input type="hidden" name="post_at"><button type="submit">Save changes</button></form></details><form method="post" action="{{.SendNowURL}}"><input type="hidden" name="_csrf" value="{{$.CSRFToken}}"><button type="submit">Send now</button></form><form method="post" action="{{.CancelURL}}"><input type="hidden" name="_csrf" value="{{$.CSRFToken}}"><button class="danger" type="submit" aria-label="Cancel scheduled message in {{.ChannelName}}">Cancel message</button></form></div></li>{{else}}<li class="empty">You have no scheduled messages.</li>{{end}}</ul>{{end}}
-{{if eq .ActiveTab "sent"}}<ul class="work-list" aria-label="Sent messages">{{range .Sent}}<li class="work-item"><div><div class="work-meta">{{if .OpenURL}}<a class="work-channel" href="{{.OpenURL}}">{{.ChannelPrefix}}{{.ChannelName}}</a>{{else}}<span class="work-channel">{{.ChannelName}}</span>{{end}}<span>Sent <time datetime="{{.MachineTime}}">{{.DisplayTime}}</time></span></div><p class="work-text">{{.Text}}</p></div>{{if .OpenURL}}<div class="work-actions"><a href="{{.OpenURL}}">View conversation</a></div>{{end}}</li>{{else}}<li class="empty">You have no recently sent messages.</li>{{end}}</ul>{{end}}
+{{if eq .ActiveTab "drafts"}}<ul class="work-list" aria-label="Drafts">{{range .Drafts}}<li class="work-item"><div><div class="work-meta">{{if .OpenURL}}<a class="work-channel" href="{{.OpenURL}}">{{.ChannelPrefix}}{{.ChannelName}}</a>{{else}}<span class="work-channel">{{.ChannelName}}</span>{{end}}<span>Updated <time datetime="{{.MachineTime}}">{{.DisplayTime}}</time></span>{{if .AttachmentCount}}<span>{{.AttachmentCount}} attachment{{if ne .AttachmentCount 1}}s{{end}}</span>{{end}}</div><p class="work-text">{{if .Text}}{{.Text}}{{else}}Attachment draft{{end}}</p></div><div class="work-actions">{{if .OpenURL}}<a href="{{.OpenURL}}">Continue</a>{{end}}<form method="post" action="{{.DeleteURL}}"><input type="hidden" name="_csrf" value="{{$.CSRFToken}}"><button class="danger" type="submit" aria-label="Delete draft in {{.ChannelName}}">Delete</button></form></div></li>{{else}}<li class="v-empty">{{icon "compose"}}You have no drafts.</li>{{end}}</ul>{{end}}
+{{if eq .ActiveTab "scheduled"}}<ul class="work-list" aria-label="Scheduled messages">{{range .Scheduled}}<li class="work-item scheduled-item"><div><div class="work-meta">{{if .ConversationURL}}<a class="work-channel" href="{{.ConversationURL}}">{{.ChannelPrefix}}{{.ChannelName}}</a>{{else}}<span class="work-channel">{{.ChannelName}}</span>{{end}}<span>{{.Status}} for <time datetime="{{.MachineTime}}">{{.DisplayTime}}</time></span>{{if .AttachmentCount}}<span>{{.AttachmentCount}} attachment{{if ne .AttachmentCount 1}}s{{end}}</span>{{end}}{{if .Failure}}<span class="failed">{{.Failure}}</span>{{end}}</div><p class="work-text">{{.DisplayText}}</p></div><div class="work-actions"><details><summary>Edit</summary><form class="edit-panel" method="post" action="{{.UpdateURL}}"><input type="hidden" name="_csrf" value="{{$.CSRFToken}}"><label>Message<textarea name="text" maxlength="40000" {{if not .AttachmentCount}}required{{end}}>{{.Text}}</textarea></label>{{if .AttachmentCount}}<p class="work-meta">Attached files stay with this scheduled message.</p>{{end}}<label>Send date and time<input type="datetime-local" name="schedule_at" data-schedule-at data-local-datetime="{{.MachineTime}}" required></label><input type="hidden" name="post_at"><button type="submit">Save changes</button></form></details><form method="post" action="{{.SendNowURL}}"><input type="hidden" name="_csrf" value="{{$.CSRFToken}}"><button type="submit">Send now</button></form><form method="post" action="{{.CancelURL}}"><input type="hidden" name="_csrf" value="{{$.CSRFToken}}"><button class="danger" type="submit" aria-label="Cancel message scheduled in {{.ChannelName}}">Cancel message</button></form></div></li>{{else}}<li class="v-empty">{{icon "clock"}}You have no scheduled messages.</li>{{end}}</ul>{{end}}
+{{if eq .ActiveTab "sent"}}<ul class="work-list" aria-label="Sent messages">{{range .Sent}}<li class="work-item"><div><div class="work-meta">{{if .OpenURL}}<a class="work-channel" href="{{.OpenURL}}">{{.ChannelPrefix}}{{.ChannelName}}</a>{{else}}<span class="work-channel">{{.ChannelName}}</span>{{end}}<span>Sent <time datetime="{{.MachineTime}}">{{.DisplayTime}}</time></span></div><p class="work-text">{{.Text}}</p></div>{{if .OpenURL}}<div class="work-actions"><a href="{{.OpenURL}}">View conversation</a></div>{{end}}</li>{{else}}<li class="v-empty">{{icon "send"}}You have no recently sent messages.</li>{{end}}</ul>{{end}}
 {{if .MoreURL}}<p class="pager"><a href="{{.MoreURL}}">{{.MoreLabel}}</a></p>{{end}}
 </main>{{template "shell-close" .Shell}}{{end}}`
 
@@ -2930,19 +2913,19 @@ a{font-weight:700}
 var errorTemplate = mustPage(errorMarkup)
 
 const documentsMarkup = `{{define "title"}}{{.Title}} · SameOldChat{{end}}
-{{define "styles"}}` + shellStyle + shellPageStyle + `<style>
+{{define "styles"}}` + shellStyle + shellPageStyle + `<style>` + emptyViewRules + `
 .bar h1{margin:0 auto 0 0;font-size:18px}
 .layout{width:min(940px,calc(100% - 32px));margin:28px auto 56px}.heading{display:flex;align-items:start;justify-content:space-between;gap:20px;margin-bottom:20px}.heading h2,.heading p{margin:0}.heading p{color:var(--muted);margin-top:5px}
 .create{padding:16px;border:1px solid var(--line);border-radius:10px;background:var(--panel);margin-bottom:18px}.create summary{cursor:pointer;font-weight:800;min-height:24px;padding:3px 0}.create form{display:grid;gap:10px;margin-top:14px}.create label{display:grid;gap:6px;font-weight:700}.create input,.create textarea{padding:9px;border:1px solid var(--field-line);border-radius:6px;background:var(--field);color:var(--text)}.create textarea{min-height:130px;resize:vertical}.create button{justify-self:start;border:0;border-radius:7px;padding:9px 14px;background:var(--action);color:var(--on-strong);font-weight:800}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}.card{display:grid;gap:10px;min-height:150px;padding:17px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--text);text-decoration:none}.card:hover{border-color:var(--action);background:var(--hover)}.card h3,.card p{margin:0}.card p{color:var(--muted);white-space:pre-wrap;overflow-wrap:anywhere}.card time{align-self:end;color:var(--muted);font-size:12px}.empty{padding:32px;border:1px dashed var(--line);border-radius:10px;text-align:center;color:var(--muted)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr));gap:12px}.card{display:grid;gap:10px;min-height:150px;padding:17px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--text);text-decoration:none}.card:hover{border-color:var(--action);background:var(--hover)}.card h3,.card p{margin:0;overflow-wrap:anywhere}.card p{color:var(--muted);white-space:pre-wrap}.card time{align-self:end;color:var(--muted);font-size:12px}
 </style>{{end}}
 {{define "scripts"}}` + shellScript + searchSuggestionsScript + `` + localTimeScript + `{{end}}
 {{define "content"}}{{template "shell-open" .Shell}}<main class="layout">
-<div class="heading"><div><h1>{{.Title}}</h1><p>{{if eq .Kind "canvas"}}Create, read, and revise shared workspace documents.{{else}}Track work in persisted, structured rows.{{end}}</p></div></div>
+<div class="heading"><div><h1>{{.Title}}</h1><p>{{if eq .Kind "canvas"}}Share notes and edit documents with your team.{{else}}Track tasks, owners and due dates together.{{end}}</p></div></div>
 {{if .Notice}}<p class="notice" role="status">{{.Notice}}</p>{{end}}
 {{if .CanWrite}}<details class="create"><summary>Create {{if eq .Kind "canvas"}}a canvas{{else}}a list{{end}}</summary><form method="post" action="/app/{{if eq .Kind "canvas"}}canvases{{else}}lists{{end}}/create"><input type="hidden" name="_csrf" value="{{.CSRFToken}}"><label>Name<input name="title" maxlength="255" required></label>{{if eq .Kind "canvas"}}<label>Content<textarea name="body" maxlength="100000" placeholder="Start writing…"></textarea></label>{{else}}{{if .Templates}}<label>Start from<select name="template"><option value="">Blank list</option>{{range .Templates}}<option value="{{.ID}}">{{.Name}} ({{.Kind}})</option>{{end}}</select><small>A template brings its columns and starter rows; a name is still required.</small></label>{{end}}<label><span><input type="checkbox" name="todo_mode" value="true"> Use as a to-do list</span></label>{{end}}<button type="submit">Create</button></form></details>{{end}}
 {{if and (eq .Kind "list") .Templates}}<details class="create"><summary>Templates ({{len .Templates}})</summary><ul class="connections">{{range .Templates}}<li class="connection"><span class="connection-name">{{.Name}} <span class="status">{{.Kind}}</span></span>{{if $.CanWrite}}<form method="post" action="/app/lists/templates/delete"><input type="hidden" name="_csrf" value="{{$.CSRFToken}}"><input type="hidden" name="template" value="{{.ID}}"><button type="submit">Remove {{.Name}}</button></form>{{end}}</li>{{end}}</ul></details>{{end}}
-<div class="grid">{{if eq .Kind "canvas"}}{{range .Canvases}}<a class="card" href="{{.URL}}"><h3>{{.Title}}</h3><p>{{.Preview}}</p><time datetime="{{.UpdatedAt}}">{{.UpdatedAt}}</time></a>{{else}}<p class="empty">No canvases yet.</p>{{end}}{{else}}{{range .Lists}}<a class="card" href="{{.URL}}"><h3>{{.Title}}</h3><p>{{.Preview}}</p><time datetime="{{.UpdatedAt}}">{{.UpdatedAt}}</time></a>{{else}}<p class="empty">No lists yet.</p>{{end}}{{end}}</div>
+<div class="grid">{{if eq .Kind "canvas"}}{{range .Canvases}}<a class="card" href="{{.URL}}"><h3>{{.Title}}</h3><p>{{.Preview}}</p><time datetime="{{.UpdatedAt}}">{{.UpdatedAt}}</time></a>{{else}}<p class="v-empty">{{icon "canvas"}}No canvases yet.</p>{{end}}{{else}}{{range .Lists}}<a class="card" href="{{.URL}}"><h3>{{.Title}}</h3><p>{{.Preview}}</p><time datetime="{{.UpdatedAt}}">{{.UpdatedAt}}</time></a>{{else}}<p class="v-empty">{{icon "list"}}No lists yet.</p>{{end}}{{end}}</div>
 {{if .MoreURL}}<p class="pager"><a href="{{.MoreURL}}">Show more</a></p>{{end}}</main>{{template "shell-close" .Shell}}{{end}}`
 
 var documentsTemplate = mustPage(documentsMarkup)
@@ -3028,7 +3011,7 @@ const canvasMarkup = `{{define "title"}}{{.Title}} · Canvas · SameOldChat{{end
 {{define "content"}}<header class="bar"><a href="/app/canvases">← Canvases</a><h1>Canvas</h1><button class="theme-toggle" id="theme-toggle" type="button" aria-pressed="false">Theme</button></header><main class="v-page canvas-page">{{if .Notice}}<p class="notice" role="status">{{.Notice}}</p>{{end}}<article class="canvas" data-event-canvas="{{.ID}}"><div class="canvas-top"><h2>{{.Title}}</h2><div class="canvas-top-actions"><a class="v-btn primary" href="#sharing-heading">Share</a></div></div><p class="canvas-present" data-canvas-present role="status" hidden></p><p class="meta">Updated <time datetime="{{.UpdatedAt}}">{{.UpdatedAt}}</time></p>{{if .ReadOnlyReason}}<p class="notice" role="note">{{.ReadOnlyReason}}</p>{{end}}{{if .CanWrite}}<details class="rename"><summary>Rename canvas</summary><form class="editor" method="post" action="/app/canvases/{{.ID}}/rename"><input type="hidden" name="_csrf" value="{{.CSRFToken}}"><label>Title<input name="title" maxlength="255" value="{{.Title}}" required></label><div class="actions"><button type="submit">Rename</button></div></form></details>
 <form class="canvas-editor" method="post" action="/app/canvases/{{.ID}}/document" data-canvas-document data-canvas-id="{{.ID}}" data-canvas-blocks-url="/app/canvases/{{.ID}}/blocks" data-canvas-text-url="/app/canvases/{{.ID}}/text" data-canvas-text="{{.TextState}}" data-canvas-replica="{{.Replica}}"{{if .Problem}} data-draft{{end}}><input type="hidden" name="_csrf" value="{{.CSRFToken}}"><input type="hidden" name="version" value="{{.Version}}">
 {{if .Problem}}<p class="notice" role="alert">{{.Problem}}</p>{{end}}
-<div class="format-bar" role="toolbar" aria-label="Formatting" aria-controls="canvas-document" data-canvas-toolbar hidden><button type="button" data-command="bold" aria-label="Bold" title="Bold (Ctrl+B)"><b>B</b></button><button type="button" data-command="italic" aria-label="Italic" title="Italic (Ctrl+I)"><i>I</i></button><button type="button" data-command="strike" aria-label="Strikethrough" title="Strikethrough"><s>S</s></button><button type="button" data-command="code" aria-label="Code" title="Code">&lt;/&gt;</button><button type="button" data-command="link" aria-label="Link" title="Link">🔗</button><span class="sep" aria-hidden="true"></span><button type="button" data-command="h1" aria-label="Heading 1" title="Heading 1">H1</button><button type="button" data-command="h2" aria-label="Heading 2" title="Heading 2">H2</button><button type="button" data-command="h3" aria-label="Heading 3" title="Heading 3">H3</button><button type="button" data-command="paragraph" aria-label="Paragraph" title="Paragraph">¶</button><span class="sep" aria-hidden="true"></span><button type="button" data-command="bullet" aria-label="Bulleted list" title="Bulleted list">•</button><button type="button" data-command="number" aria-label="Numbered list" title="Numbered list">1.</button><button type="button" data-command="check" aria-label="Checklist, or mark the item done" title="Checklist; in a checklist, marks the item done">☑</button><button type="button" data-command="quote" aria-label="Quote" title="Quote">❝</button><button type="button" data-command="mention" aria-label="Mention someone" title="Mention someone (@)">@</button></div>
+<div class="format-bar" role="toolbar" aria-label="Formatting" aria-controls="canvas-document" data-canvas-toolbar hidden><button type="button" data-command="bold" aria-label="Bold" title="Bold (Ctrl+B)"><b>B</b></button><button type="button" data-command="italic" aria-label="Italic" title="Italic (Ctrl+I)"><i>I</i></button><button type="button" data-command="strike" aria-label="Strikethrough" title="Strikethrough"><s>S</s></button><button type="button" data-command="code" aria-label="Code" title="Code">&lt;/&gt;</button><button type="button" data-command="link" aria-label="Link" title="Link">🔗</button><span class="sep" aria-hidden="true"></span><button type="button" data-command="h1" aria-label="H1 Heading 1" title="Heading 1">H1</button><button type="button" data-command="h2" aria-label="H2 Heading 2" title="Heading 2">H2</button><button type="button" data-command="h3" aria-label="H3 Heading 3" title="Heading 3">H3</button><button type="button" data-command="paragraph" aria-label="Paragraph" title="Paragraph">¶</button><span class="sep" aria-hidden="true"></span><button type="button" data-command="bullet" aria-label="Bulleted list" title="Bulleted list">•</button><button type="button" data-command="number" aria-label="1. Numbered list" title="Numbered list">1.</button><button type="button" data-command="check" aria-label="Checklist, or mark the item done" title="Checklist; in a checklist, marks the item done">☑</button><button type="button" data-command="quote" aria-label="Quote" title="Quote">❝</button><button type="button" data-command="mention" aria-label="Mention someone" title="Mention someone (@)">@</button></div>
 <div class="canvas-body canvas-document" id="canvas-document" aria-label="Canvas content" data-canvas-editor>{{range .Sections}}<div class="canvas-block{{if .App}} app-block{{end}}" id="block-{{.Position}}" data-canvas-block data-markdown="{{.Source}}"{{if .App}} title="{{.Type}} content from an app; it keeps its kind as you edit it"{{end}}>{{if eq .Heading 1}}<h3>{{.Text}}</h3>{{else if eq .Heading 2}}<h4>{{.Text}}</h4>{{else if eq .Heading 3}}<h5>{{.Text}}</h5>{{else}}{{.EditorHTML}}{{end}}</div>{{end}}</div>
 <ul class="canvas-suggestions" id="canvas-mention-list" role="listbox" aria-label="People to mention" hidden></ul>
 <details class="canvas-source"{{if .Problem}} open{{end}}><summary>Edit as markdown</summary><label for="canvas-markdown">Canvas content as markdown</label><textarea id="canvas-markdown" name="markdown" maxlength="400000">{{.Markdown}}</textarea><p class="read-only">Headings start with #, ## or ###; a blank line starts a new paragraph; mention someone as &lt;@U…&gt;.</p></details>
@@ -3344,7 +3327,7 @@ const listMarkup = `{{define "title"}}{{.Name}} · List · SameOldChat{{end}}
 .list-views{display:flex;gap:6px;margin:14px 0 4px}.list-views a{padding:6px 12px;border:1px solid var(--line);border-radius:7px;text-decoration:none;color:var(--text);font-weight:700}.list-views a.current{background:var(--action);color:var(--on-strong);border-color:var(--action)}
 .list-groups{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:8px 0 4px;font-size:13px}.list-groups .group-label{color:var(--muted);font-weight:700}.list-groups a{padding:4px 9px;border:1px solid var(--line);border-radius:6px;text-decoration:none;color:var(--text)}.list-groups a.current{background:var(--panel-strong);font-weight:800}
 .list-filter{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:8px 0}.list-filter label{font-weight:700;font-size:13px;color:var(--muted)}.list-filter select{padding:7px;border:1px solid var(--field-line);border-radius:6px;background:var(--field);color:var(--text)}.list-filter .clear-filter{color:var(--action);font-size:13px;font-weight:700}
-.board{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:14px;margin-top:12px}.lane{background:var(--panel-strong);border:1px solid var(--line);border-radius:10px;padding:10px}.lane-head{margin:2px 4px 10px;font-size:14px;display:flex;align-items:center;gap:8px}.lane-count{color:var(--muted);font-weight:700;font-size:12px}.lane-items{border:0;border-radius:0;background:transparent;overflow:visible}.lane-items .item{display:flex;flex-direction:column;align-items:flex-start;gap:6px;border:1px solid var(--line);border-radius:8px;margin-bottom:8px}.lane-items .item:last-child{margin-bottom:0}.lane-items .empty{padding:12px}
+.board{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr));gap:14px;margin-top:12px}.lane{background:var(--panel-strong);border:1px solid var(--line);border-radius:10px;padding:10px}.lane-head{margin:2px 4px 10px;font-size:14px;display:flex;align-items:center;gap:8px}.lane-count{color:var(--muted);font-weight:700;font-size:12px}.lane-items{border:0;border-radius:0;background:transparent;overflow:visible}.lane-items .item{display:flex;flex-direction:column;align-items:flex-start;gap:6px;border:1px solid var(--line);border-radius:8px;margin-bottom:8px}.lane-items .item:last-child{margin-bottom:0}.lane-items .empty{padding:12px}
 .table-wrap{overflow-x:auto;margin-top:12px}.list-table{width:100%;border-collapse:collapse;border:1px solid var(--line);border-radius:10px}.list-table th,.list-table td{text-align:left;padding:9px 11px;border-bottom:1px solid var(--line);vertical-align:top}.list-table thead th{background:var(--panel-strong);font-size:13px;white-space:nowrap}.list-table thead th a{color:var(--text);text-decoration:none;font-weight:800}.list-table tbody tr:last-child td{border-bottom:0}.list-table tr.archived td{color:var(--muted)}.list-table td.overdue{color:var(--danger);font-weight:700}.list-table .row-actions{display:flex;flex-wrap:wrap;gap:6px}.list-table .row-actions form{margin:0}.list-table .row-actions button{background:var(--panel-strong);color:var(--text);border:1px solid var(--field-line)}.list-table td.empty{text-align:center;color:var(--muted);padding:24px}
 .calendar-nav{display:flex;align-items:center;gap:14px;margin:10px 0}.calendar-nav a{color:var(--action);font-weight:700;text-decoration:none}.calendar-month{font-weight:800}
 .calendar{width:100%;border-collapse:collapse;table-layout:fixed;border:1px solid var(--line)}.calendar th{background:var(--panel-strong);padding:6px;font-size:12px;border:1px solid var(--line)}.calendar td.cal-day{border:1px solid var(--line);vertical-align:top;height:88px;padding:4px;background:var(--panel)}.calendar td.cal-out{background:var(--field);color:var(--muted)}.calendar td.cal-today{outline:2px solid var(--focus);outline-offset:-2px}.cal-num{display:block;font-size:12px;font-weight:700;color:var(--muted);margin-bottom:3px}.cal-item{display:block;font-size:12px;padding:2px 5px;margin-bottom:3px;border-radius:5px;background:var(--action);color:var(--on-strong);text-decoration:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cal-item.cal-done{background:var(--panel-strong);color:var(--muted);text-decoration:line-through}
@@ -3411,27 +3394,121 @@ if(Math.abs(seconds)<60)return 'just now';
 for(var index=0;index<units.length;index++){if(Math.abs(seconds)>=units[index][1]){var amount=Math.round(seconds/units[index][1]);return window.Intl&&Intl.RelativeTimeFormat?new Intl.RelativeTimeFormat(undefined,{numeric:'always'}).format(amount,units[index][0]):Math.abs(amount)+' '+units[index][0]+(Math.abs(amount)===1?'':'s')+' ago'}}
 return 'just now';
 }
+function localDate(value){
+return [value.getFullYear(),String(value.getMonth()+1).padStart(2,'0'),String(value.getDate()).padStart(2,'0')].join('-');
+}
+var jump=document.getElementById('jump-dialog');
+if(jump){
+var field=jump.querySelector('#jump-date');
+document.addEventListener('click',function(event){
+var marker=event.target.closest('button[aria-controls="jump-dialog"]');
+if(!marker)return;
+field.max=localDate(new Date());
+field.value=marker.querySelector('time').dateTime;
+jump.showModal();
+field.focus();
+});
+jump.addEventListener('click',function(event){
+var shortcut=event.target.closest('[data-jump]');
+if(!shortcut)return;
+var date=new Date();
+switch(shortcut.dataset.jump){
+case 'yesterday':date.setDate(date.getDate()-1);break;
+case 'week':date.setDate(date.getDate()-7-(date.getDay()+6)%7);break;
+case 'month':date.setMonth(date.getMonth()-1,1);break;
+}
+field.value=localDate(date);
+field.form.requestSubmit();
+});
+}
+function reconcileDays(region){
+var previous='';
+region.querySelectorAll(':scope > .message[data-ts]').forEach(function(message){
+var value=new Date(Number(message.dataset.ts)*1000);
+if(isNaN(value.getTime()))return;
+var day=localDate(value);
+var before=message.previousElementSibling;
+var anchor=before&&before.matches('.unread-divider')?before:message;
+var divider=anchor.previousElementSibling;
+if(divider&&!divider.matches('.day-separator'))divider=null;
+if(day!==previous){
+if(!divider){
+divider=document.createElement('div');
+divider.className='day-separator';
+divider.setAttribute('role','separator');
+var pill=document.createElement('time');
+pill.className='day-pill';
+pill.dataset.format='day';
+divider.appendChild(pill);
+anchor.before(divider);
+}
+var time=divider.querySelector('time');
+time.dateTime=day;
+if(region.id==='timeline'&&jump&&time.parentElement===divider){
+var trigger=document.createElement('button');
+trigger.type='button';
+trigger.className='day-pill';
+trigger.setAttribute('aria-haspopup','dialog');
+trigger.setAttribute('aria-controls','jump-dialog');
+divider.setAttribute('role','group');
+time.classList.remove('day-pill');
+time.replaceWith(trigger);
+trigger.appendChild(time);
+}
+}else if(divider)divider.remove();
+message.classList.toggle('is-continuation',day===previous&&anchor===message&&!!message.querySelector('.gutter-time'));
+previous=day;
+});
+}
 window.sameoldchatLocalTimes=function(root){
 if(!root)return;
 var zone='UTC';try{zone=Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC'}catch(error){}
 Array.prototype.forEach.call(root.querySelectorAll('[data-browser-timezone]'),function(input){input.value=zone});
 if(!window.Intl)return;
+var regions='#timeline,#thread-messages';
+if(root.matches&&root.matches(regions))reconcileDays(root);
+root.querySelectorAll(regions).forEach(reconcileDays);
 var nodes=root.querySelectorAll('time[datetime]');var now=new Date();
 for(var index=0;index<nodes.length;index++){
 var node=nodes[index];var format=node.getAttribute('data-format')||'';var raw=node.getAttribute('datetime');
-if(format==='day'){var parts=raw.split('-');if(parts.length!==3)continue;node.textContent=dayName(new Date(+parts[0],+parts[1]-1,+parts[2]),now);continue}
+if(format==='day'){
+var parts=raw.split('-');if(parts.length!==3)continue;
+node.textContent=dayName(new Date(+parts[0],+parts[1]-1,+parts[2]),now);
+var separator=node.closest('.day-separator');
+if(separator)separator.setAttribute('aria-label',node.textContent);
+if(node.parentElement.matches('button'))node.parentElement.setAttribute('aria-label',node.textContent+', jump to date');
+continue
+}
 var value=new Date(raw);if(isNaN(value.getTime()))continue;
-if(format==='time'){node.textContent=clock(value);node.title=full(value);continue}
+if(format==='time'){
+var local=clock(value);
+var article=node.closest('.message-head')&&node.closest('article[aria-label]');
+if(article){
+var label=article.getAttribute('aria-label');
+if(label.endsWith(' at '+node.textContent))article.setAttribute('aria-label',label.slice(0,-node.textContent.length)+local);
+}
+node.textContent=local;node.title=full(value);continue
+}
 if(format==='clock'){node.textContent=clock(value).replace(/\s?[AP]\.?M\.?$/i,'');node.title=full(value);continue}
 if(format==='relative'){node.textContent=relative(value,now);node.title=full(value);continue}
 node.textContent=value.toLocaleString(undefined,{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'});
 }
 };
 window.sameoldchatLocalTimes(document);
+if(document.getElementById('timeline')||document.getElementById('thread-messages')){
+var midnightTimer;
+function nextDay(){
+var now=new Date();
+var midnight=new Date(now.getFullYear(),now.getMonth(),now.getDate()+1);
+midnightTimer=window.setTimeout(function(){window.sameoldchatLocalTimes(document);nextDay()},midnight-now+100);
+}
+nextDay();
+window.sameoldchatLifecycle.hold(function(){window.clearTimeout(midnightTimer)});
+}
 })();</script>`
 
-// searchSuggestionsScript progressively enhances both workspace search inputs
-// with the same accessible listbox. The anchors remain real destinations, and
+// searchSuggestionsScript enhances the workspace search field with an
+// accessible listbox. The anchors remain real destinations, and
 // the form remains a complete non-JavaScript fallback.
 const searchSuggestionsScript = `<script>(function(){
 var acted=false;
@@ -3494,6 +3571,7 @@ kind.className='search-suggestion-kind';
 kind.textContent=value.description||value.kind||'Result';
 link.appendChild(label);
 link.appendChild(kind);
+link.addEventListener('mousedown',function(event){if(event.button===0)event.preventDefault()});
 link.addEventListener('pointermove',function(event){activate(items.indexOf(event.currentTarget))});
 list.appendChild(link);
 items.push(link);
@@ -3563,7 +3641,7 @@ form.addEventListener('submit',close);
 form.addEventListener('focusout',function(event){if(!event.relatedTarget||!form.contains(event.relatedTarget))window.setTimeout(function(){if(!form.contains(document.activeElement))close()},0)});
 document.addEventListener('pointerdown',function(event){if(!form.contains(event.target))close()});
 }
-var inputs=document.querySelectorAll('#workspace-search,#search-query');
+var inputs=document.querySelectorAll('#workspace-search');
 for(var index=0;index<inputs.length;index++)bind(inputs[index]);
 })();</script>`
 
@@ -3718,7 +3796,6 @@ for(var index=0;index<inputs.length;index++)bind(inputs[index]);
 // navigation, aborting it.
 var progressiveEnhancementScript = localTimeScript + `<script>(function(){
 var topics=` + liveEventTopicsLiteral() + `;
-var search=document.getElementById('workspace-search');
 var actionBox=document.getElementById('action-feedback');
 var status=document.getElementById('live-status');
 var browserTimezone='UTC';
@@ -3930,12 +4007,18 @@ if(event.key==='Escape'){
 var modalClose=document.getElementById('modal-close-form');
 if(modalClose){event.preventDefault();if(typeof modalClose.requestSubmit==='function')modalClose.requestSubmit();else modalClose.submit();return}
 }
-if(primaryShortcut(event)&&!event.shiftKey&&!event.altKey&&key==='f'){
-if(!search)return;
+if(primaryShortcut(event)&&!event.shiftKey&&!event.altKey&&key==='j'&&!document.querySelector('dialog[open]')){
 event.preventDefault();
-var channelInput=search.form?search.form.querySelector('input[name=channel]'):null;
-var searchParams=new URLSearchParams({channel:channelInput?channelInput.value:'',scope:'channel',type:'messages'});
-window.location.assign('/app/search?'+searchParams.toString());
+var firstUnread=document.querySelector('#timeline .unread-divider + .message');
+if(firstUnread){firstUnread.focus();firstUnread.scrollIntoView({block:'center'})}
+else announce('No unread messages in this view.');
+return;
+}
+if(primaryShortcut(event)&&!event.shiftKey&&!event.altKey&&key==='f'){
+var find=document.getElementById('search-conversation');
+if(!find)return;
+event.preventDefault();
+find.click();
 return;
 }
 if(primaryShortcut(event)&&event.shiftKey&&!event.altKey&&key==='i'){
@@ -3944,7 +4027,7 @@ if(detailsTrigger){event.preventDefault();detailsTrigger.click();return}
 }
 var target=event.target;
 var editing=target&&(target.tagName==='INPUT'||target.tagName==='TEXTAREA'||target.isContentEditable);
-if(event.key==='Escape'&&search&&document.activeElement===search&&window.sameoldchatComposer){
+if(event.key==='Escape'&&target&&target.id==='workspace-search'&&window.sameoldchatComposer){
 event.preventDefault();
 window.sameoldchatComposer.focus();
 return;
@@ -4345,6 +4428,7 @@ func (h Handler) Register(serveMux *http.ServeMux) {
 	mux.HandleFunc("POST /app/options", h.appOptions)
 	mux.HandleFunc("POST /app-response/{token}", h.appResponse)
 	mux.HandleFunc("POST /app/message/update", h.updateMessage)
+	mux.HandleFunc("POST /app/message/broadcast", h.broadcastReply)
 	mux.HandleFunc("POST /app/message/delete", h.deleteMessage)
 	mux.HandleFunc("POST /app/conversation/create", h.createConversation)
 	mux.HandleFunc("POST /app/conversation/open", h.openConversation)
@@ -4711,16 +4795,7 @@ func (h Handler) archivePermalink(w http.ResponseWriter, r *http.Request) {
 		h.writeStoreError(w, err, "That message is no longer available.")
 		return
 	}
-	// The window is built to CONTAIN the target: the cursor is one nanosecond
-	// after the message, which is the same trick search results use to land
-	// on a hit rather than just above it.
-	before := ""
-	boundary := message
-	boundary.CreatedAt = boundary.CreatedAt.Add(time.Nanosecond)
-	if cursor, cursorErr := domain.NewMessageCursor(boundary); cursorErr == nil {
-		before = string(cursor)
-	}
-	http.Redirect(w, r, appURL(string(channel), string(message.ThreadTimestamp), before, messageAnchor(message.ID), ""), http.StatusSeeOther)
+	http.Redirect(w, r, messageLocation(channel, message), http.StatusSeeOther)
 }
 
 func (h Handler) index(w http.ResponseWriter, r *http.Request) {
@@ -4738,7 +4813,47 @@ func (h Handler) index(w http.ResponseWriter, r *http.Request) {
 		h.writeAuthError(w, r, err)
 		return
 	}
+	if r.URL.Query().Has("jump") {
+		h.jumpToDate(w, r, reader)
+		return
+	}
 	h.renderApp(w, r, reader, composerState{Status: http.StatusOK})
+}
+
+// jumpToDate uses the same visibility and root filtering as the timeline.
+// A quiet day lands on the next message instead of opening an empty window.
+func (h Handler) jumpToDate(w http.ResponseWriter, r *http.Request, reader historyReader) {
+	principal := reader.principal
+	channel := h.requestChannel(r)
+	date, err := time.ParseInLocation(time.DateOnly, r.URL.Query().Get("jump"), readerLocation(r))
+	if err != nil || date.Year() < 1970 || date.After(time.Now()) {
+		h.writePageError(w, http.StatusBadRequest, "Choose a valid date", "Use a calendar date in the conversation's history.")
+		return
+	}
+	page, err := h.Messages.History(r.Context(), principal.WorkspaceID, principal.UserID, channel, domain.HistoryRequest{
+		Page: domain.PageRequest{Limit: 1}, Window: domain.MessageWindow{Oldest: date, Inclusive: true}, RootsOnly: true,
+	})
+	if err != nil {
+		h.writeStoreError(w, err, "This conversation's history is temporarily unavailable.")
+		return
+	}
+	if len(page.Messages) == 0 {
+		http.Redirect(w, r, commandNoticeURL(channel, "", "No messages on or after "+date.Format(time.DateOnly)+"."), http.StatusSeeOther)
+		return
+	}
+	http.Redirect(w, r, messageLocation(channel, page.Messages[0]), http.StatusSeeOther)
+}
+
+// messageLocation anchors a search hit, saved item, permalink or date jump.
+// A descending page excludes its cursor, so put the boundary just after the
+// target to include the message itself.
+func messageLocation(channel domain.ConversationID, message domain.Message) string {
+	message.CreatedAt = message.CreatedAt.Add(time.Nanosecond)
+	before, err := domain.NewMessageCursor(message)
+	if err != nil {
+		before = ""
+	}
+	return appURL(string(channel), string(message.ThreadTimestamp), string(before), messageAnchor(message.ID), "")
 }
 
 func (h Handler) oauthAuthorize(w http.ResponseWriter, r *http.Request) {
@@ -5205,7 +5320,7 @@ func (h Handler) renderApp(w http.ResponseWriter, r *http.Request, reader histor
 			forwardDestinations = options
 		}
 	}
-	timeline, timelineNotice := h.newMessageList(r.Context(), principal, messageListRequest{Conversation: conversation, CSRFToken: csrfToken, Messages: history.Messages, Thread: threadTimestamp, Before: string(before), Member: isMember, Names: names, IncludeEphemeral: before == "", ThreadSummaries: timelineSummaries, LastRead: timelineLastRead, Location: readerLocation(r), RecentEmoji: recentReactionNames(r), Editing: strings.TrimSpace(r.URL.Query().Get("edit"))})
+	timeline, timelineNotice := h.newMessageList(r.Context(), principal, messageListRequest{AtStart: history.OlderCursor == "", Conversation: conversation, CSRFToken: csrfToken, Messages: history.Messages, Thread: threadTimestamp, Before: string(before), Member: isMember, Names: names, IncludeEphemeral: before == "", ThreadSummaries: timelineSummaries, LastRead: timelineLastRead, Location: readerLocation(r), RecentEmoji: recentReactionNames(r), Editing: strings.TrimSpace(r.URL.Query().Get("edit"))})
 	if timelineNotice != "" {
 		notices = append(notices, timelineNotice)
 	}
@@ -5374,6 +5489,9 @@ func (h Handler) renderApp(w http.ResponseWriter, r *http.Request, reader histor
 		MemberCount: memberCount, CanUpload: canUpload, Member: isMember, AtLatest: history.AtLatest,
 		State: state,
 	})
+	if postingRestricted {
+		threadComposer.BroadcastLabel = ""
+	}
 	notices = append(notices, composerNotices...)
 
 	kind := conversationKind(conversation)
@@ -5397,7 +5515,7 @@ func (h Handler) renderApp(w http.ResponseWriter, r *http.Request, reader histor
 		KindNoun:             kindNounFor(kind),
 		IsChannelKind:        !conversation.IsDirectOrGroup(),
 		ChannelTopic:         strings.TrimSpace(conversation.Topic),
-		FaceInitials:         h.faceInitials(r.Context(), principal, conversation),
+		MemberFaces:          h.memberFaces(r.Context(), principal, conversation),
 		Current:              currentRow,
 		CanonicalURL:         canonicalPageURL(r, appURL(string(channel), threadTimestamp, "", "", "")),
 		Timeline:             timeline,
@@ -5466,7 +5584,11 @@ func (h Handler) renderApp(w http.ResponseWriter, r *http.Request, reader histor
 	if dnd, dndErr := h.Messages.DoNotDisturbInfo(r.Context(), principal.WorkspaceID, principal.UserID, principal.UserID); dndErr == nil && dnd.SnoozeUntil.After(time.Now()) {
 		data.NotificationsPaused = true
 	}
-	if strings.TrimSpace(r.URL.Query().Get("tab")) == "pins" {
+	if shell.CanReadFiles && r.URL.Query().Get("tab") == "files" {
+		data.Tab = "files"
+		data.ChannelFiles = h.channelFiles(r, principal, channel, names)
+	}
+	if shell.CanReadPins && strings.TrimSpace(r.URL.Query().Get("tab")) == "pins" {
 		data.Tab = "pins"
 		pins, _, _, pinsErr := h.Messages.Pins(r.Context(), principal.WorkspaceID, principal.UserID, channel, domain.PageRequest{Limit: 100})
 		if pinsErr != nil {
@@ -5501,19 +5623,21 @@ func (h Handler) renderApp(w http.ResponseWriter, r *http.Request, reader histor
 	// form for it rather than performing it while rendering. The client submits
 	// the form once the timeline has settled; a reader without JavaScript sees
 	// the control and decides for themselves.
-	if isMember && history.AtLatest && conversations.CurrentUnread > 0 && len(history.Messages) > 0 {
+	if data.Tab == "" && isMember && history.AtLatest && conversations.CurrentUnread > 0 && len(history.Messages) > 0 {
 		last := history.Messages[len(history.Messages)-1]
 		data.MarkReadURL = mutationURL("/app/read", string(channel), "", threadTimestamp, "")
 		data.MarkReadTimestamp = string(domain.NewMessageTimestamp(last.CreatedAt))
 	}
-	if history.OlderCursor != "" {
-		data.OlderURL = appURL(string(channel), threadTimestamp, string(history.OlderCursor), "", "")
-	}
-	if history.NewerCursor != "" {
-		data.NewerURL = appAfterURL(string(channel), threadTimestamp, string(history.NewerCursor))
-	}
-	if !history.AtLatest {
-		data.LatestURL = appURL(string(channel), threadTimestamp, "", "", "")
+	if data.Tab == "" {
+		if history.OlderCursor != "" {
+			data.OlderURL = appURL(string(channel), threadTimestamp, string(history.OlderCursor), "", "")
+		}
+		if history.NewerCursor != "" {
+			data.NewerURL = appAfterURL(string(channel), threadTimestamp, string(history.NewerCursor))
+		}
+		if !history.AtLatest {
+			data.LatestURL = appURL(string(channel), threadTimestamp, "", "", "")
+		}
 	}
 	status := state.Status
 	if status == 0 {
@@ -5551,6 +5675,7 @@ func (h Handler) timeline(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var messages []domain.Message
+	atStart := false
 	if threadTimestamp != "" {
 		if _, parseErr := domain.ParseMessageTimestamp(domain.MessageTimestamp(threadTimestamp)); parseErr != nil {
 			secureHeaders(w, workspaceContentSecurityPolicy())
@@ -5575,6 +5700,7 @@ func (h Handler) timeline(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		messages = history.Messages
+		atStart = history.OlderCursor == ""
 	}
 	fragmentSummaries, fragmentLastRead := h.timelineChrome(r.Context(), principal, conversation.ID, messages, isMember)
 	if threadTimestamp != "" {
@@ -5583,7 +5709,7 @@ func (h Handler) timeline(w http.ResponseWriter, r *http.Request) {
 		// had just sent, because every reply is newer than the channel cursor.
 		fragmentLastRead = ""
 	}
-	list, _ := h.newMessageList(r.Context(), principal, messageListRequest{Conversation: conversation, CSRFToken: auth.CSRFToken(sessionCookie.Value), Messages: messages, Thread: threadTimestamp, Before: string(before), ThreadPane: threadTimestamp != "", Member: isMember, Names: h.newUserNames(r.Context(), principal), IncludeEphemeral: before == "", ThreadSummaries: fragmentSummaries, LastRead: fragmentLastRead, Location: readerLocation(r), RecentEmoji: recentReactionNames(r)})
+	list, _ := h.newMessageList(r.Context(), principal, messageListRequest{Conversation: conversation, CSRFToken: auth.CSRFToken(sessionCookie.Value), Messages: messages, AtStart: atStart, Thread: threadTimestamp, Before: string(before), ThreadPane: threadTimestamp != "", Member: isMember, Names: h.newUserNames(r.Context(), principal), IncludeEphemeral: before == "", ThreadSummaries: fragmentSummaries, LastRead: fragmentLastRead, Location: readerLocation(r), RecentEmoji: recentReactionNames(r)})
 	h.writeFragment(w, list)
 }
 
@@ -5696,6 +5822,7 @@ func (h Handler) historyWindowForward(ctx context.Context, principal auth.Princi
 // conversation it belongs to, the messages in it, and the view state that its
 // controls have to return to.
 type messageListRequest struct {
+	AtStart          bool
 	Conversation     domain.Conversation
 	CSRFToken        string
 	Messages         []domain.Message
@@ -5804,7 +5931,7 @@ func markDaysAndFirstUnread(views []messageView, messages []domain.Message, last
 			}
 		}
 		if index > 0 && !views[index].ThreadRoot {
-			views[index].Continuation = !startsGroup(views[index-1], views[index], messages[index-1].CreatedAt, messages[index].CreatedAt)
+			views[index].Groupable = !startsGroup(views[index-1], views[index], messages[index-1].CreatedAt, messages[index].CreatedAt)
 		}
 	}
 }
@@ -5938,13 +6065,20 @@ func (h Handler) newMessageList(ctx context.Context, principal auth.Principal, r
 		channelLabel = "#" + conversationName(conversation)
 	}
 	list := messageList{
-		ChannelName: conversationName(conversation),
-		CSRFToken:   csrfToken,
-		IsMember:    request.Member,
-		CanReact:    request.Member && principal.HasScope(auth.ScopeReactionsWrite),
-		CanPin:      request.Member && principal.HasScope(auth.ScopePinsWrite),
-		CanReply:    request.Member && principal.HasScope(auth.ScopeChatWrite),
-		Messages:    make([]messageView, 0, len(messages)),
+		ChannelStart:       request.AtStart && !conversation.IsDirectOrGroup(),
+		ChannelDescription: strings.TrimSpace(conversation.Purpose),
+		ChannelName:        conversationName(conversation),
+		CSRFToken:          csrfToken,
+		IsMember:           request.Member,
+		CanReact:           request.Member && principal.HasScope(auth.ScopeReactionsWrite),
+		CanPin:             request.Member && principal.HasScope(auth.ScopePinsWrite),
+		CanReply:           request.Member && principal.HasScope(auth.ScopeChatWrite),
+		Messages:           make([]messageView, 0, len(messages)),
+	}
+	canBroadcast := false
+	if request.ThreadPane && !conversation.Archived && list.CanReply && !conversation.IsDirectOrGroup() {
+		permissions, err := h.Messages.PostingPermissions(ctx, principal.WorkspaceID, principal.UserID, conversation.ID)
+		canBroadcast = err == nil && permissions.Messages && permissions.Replies
 	}
 	// The thread pane's first message is its root when the window starts at
 	// the root. A single reply rendered for the pane after a post is not.
@@ -6120,6 +6254,9 @@ func (h Handler) newMessageList(ctx context.Context, principal auth.Principal, r
 		view.HiddenAuthor = names.hidden(message.AuthorID)
 		if message.AppID == "" && presentation.Username == "" && message.AuthorID != "" {
 			view.ProfileID = string(message.AuthorID)
+			if view.AvatarURL == "" && view.AvatarEmoji == "" && !view.HiddenAuthor {
+				view.AvatarURL = names.avatarURL(message.AuthorID)
+			}
 			if emoji := names.statusEmoji(message.AuthorID); emoji != "" {
 				view.AuthorStatus = renderReactionEmoji(emoji, emojiImages)
 				view.AuthorStatusText = names.statusText(message.AuthorID)
@@ -6140,6 +6277,9 @@ func (h Handler) newMessageList(ctx context.Context, principal auth.Principal, r
 			}
 			here := appURL(channel, threadTimestamp, before, "", "")
 			view.ForwardLinkURL = here + "&forward=" + url.QueryEscape(timestamp) + "#" + view.Anchor
+			if canBroadcast && ownsMessage && !message.ReplyBroadcast && message.ThreadTimestamp != "" {
+				view.BroadcastURL = mutationURL("/app/message/broadcast", channel, timestamp, threadTimestamp, before)
+			}
 			if view.CanEdit {
 				view.EditLinkURL = here + "&edit=" + url.QueryEscape(timestamp) + "#" + view.Anchor
 				view.Editing = request.Editing == timestamp
@@ -6164,7 +6304,7 @@ func (h Handler) newMessageList(ctx context.Context, principal auth.Principal, r
 					break
 				}
 				name := names.name(participant)
-				view.ThreadRepliers = append(view.ThreadRepliers, replierView{Name: name, Initial: initial(name)})
+				view.ThreadRepliers = append(view.ThreadRepliers, memberFace{Name: name, Initial: initial(name), AvatarURL: names.avatarURL(participant)})
 			}
 			if !summary.LastReplyAt.IsZero() {
 				view.LastReplyTime = formatTime(summary.LastReplyAt)
@@ -8207,23 +8347,25 @@ func (h Handler) search(w http.ResponseWriter, r *http.Request) {
 	if sessionCookie, cookieErr := r.Cookie(auth.SessionCookieName); cookieErr == nil && strings.TrimSpace(sessionCookie.Value) != "" {
 		data.CSRFToken = auth.CSRFToken(sessionCookie.Value)
 	}
+	data.Shell = h.newShell(r, principal, shellRequest{Channel: domain.ConversationID(channel)})
+	data.Shell.SearchType, data.Shell.SearchQuery = resultType, query
 	if data.CurrentOnly {
-		data.ScopeName = "this conversation"
+		data.Shell.ScopeName = "this conversation"
 		if conversation, infoErr := h.Messages.ConversationInfo(r.Context(), principal.WorkspaceID, principal.UserID, domain.ConversationID(channel)); infoErr == nil {
-			data.ScopeName = conversationName(conversation)
+			data.Shell.ScopeName = conversationName(conversation)
 			if conversation.IsDirectOrGroup() {
 				if participants := h.participantNames(r.Context(), principal, conversation.ID); participants != "" {
-					data.ScopeName = participants
+					data.Shell.ScopeName = participants
 				}
-			} else if !strings.HasPrefix(data.ScopeName, "#") {
-				data.ScopeName = "#" + data.ScopeName
+			} else if !strings.HasPrefix(data.Shell.ScopeName, "#") {
+				data.Shell.ScopeName = "#" + data.Shell.ScopeName
 			}
 		}
 		unscoped := cloneURLValues(r.URL.Query())
 		unscoped.Del("scope")
 		unscoped.Del("cursor")
 		unscoped.Del("page")
-		data.WorkspaceScopeURL = "/app/search?" + unscoped.Encode()
+		data.Shell.WorkspaceScopeURL = "/app/search?" + unscoped.Encode()
 	}
 	for _, option := range []struct{ value, label string }{{"", "Any time"}, {"today", "Today"}, {"yesterday", "Yesterday"}, {"week", "Last 7 days"}, {"month", "Last 30 days"}, {"quarter", "Last 3 months"}, {"year", "Last 12 months"}} {
 		data.DateOptions = append(data.DateOptions, filesOptionView{Value: option.value, Label: option.label, Selected: data.DatePreset == option.value})
@@ -8235,7 +8377,6 @@ func (h Handler) search(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		data.Recent = searchHistoryViews(recent, channel)
-		data.Shell = h.newShell(r, principal, shellRequest{Destination: "", SearchQuery: data.Query})
 		h.writeHTML(w, searchTemplate, data, http.StatusOK, "search rendering unavailable")
 		return
 	}
@@ -8260,7 +8401,6 @@ func (h Handler) search(w http.ResponseWriter, r *http.Request) {
 	// bad query, and refusing it here keeps that answer the same on every tab.
 	textTokens, tokenErr := domain.SearchQueryTokens(query)
 	if tokenErr != nil {
-		data.Shell = h.newShell(r, principal, shellRequest{SearchQuery: data.Query})
 		h.writeSearchError(w, data, domain.ErrInvalidSearch)
 		return
 	}
@@ -8280,7 +8420,6 @@ func (h Handler) search(w http.ResponseWriter, r *http.Request) {
 		}
 		results, searchErr := h.Messages.SearchMessages(r.Context(), principal.WorkspaceID, principal.UserID, request)
 		if searchErr != nil {
-			data.Shell = h.newShell(r, principal, shellRequest{SearchQuery: data.Query})
 			h.writeSearchError(w, data, searchErr)
 			return
 		}
@@ -8297,7 +8436,6 @@ func (h Handler) search(w http.ResponseWriter, r *http.Request) {
 			pageNumber, err = strconv.Atoi(raw)
 		}
 		if err != nil || pageNumber <= 0 || pageNumber > 100 {
-			data.Shell = h.newShell(r, principal, shellRequest{SearchQuery: data.Query})
 			h.writeSearchError(w, data, domain.ErrInvalidCursor)
 			return
 		}
@@ -8309,7 +8447,6 @@ func (h Handler) search(w http.ResponseWriter, r *http.Request) {
 		}
 		results, searchErr := h.Messages.SearchFiles(r.Context(), principal.WorkspaceID, principal.UserID, request)
 		if searchErr != nil {
-			data.Shell = h.newShell(r, principal, shellRequest{SearchQuery: data.Query})
 			h.writeSearchError(w, data, searchErr)
 			return
 		}
@@ -8323,13 +8460,9 @@ func (h Handler) search(w http.ResponseWriter, r *http.Request) {
 				DisplayTime: row.DisplayTime, MachineTime: row.MachineTime,
 				DownloadURL: row.DownloadURL, ViewURL: row.ViewURL,
 			})
-			if file.IsExternal() {
+			if row.External {
 				view := &data.Files[len(data.Files)-1]
-				view.External, view.KindLabel, view.MIMEType, view.Size, view.Uploader, view.DownloadURL, view.ThumbnailURL = true, "Remote file", "", "", "", "", ""
-				view.ViewURL = ""
-				if link, err := url.Parse(file.External.URL); err == nil && (link.Scheme == "https" || link.Scheme == "http") {
-					view.ViewURL = link.String()
-				}
+				view.External, view.MIMEType = true, ""
 			}
 		}
 		data.ResultCount = results.Total
@@ -8343,7 +8476,6 @@ func (h Handler) search(w http.ResponseWriter, r *http.Request) {
 			Limit: searchWindow, Cursor: domain.Cursor(strings.TrimSpace(r.URL.Query().Get("cursor"))),
 		})
 		if searchErr != nil {
-			data.Shell = h.newShell(r, principal, shellRequest{SearchQuery: data.Query})
 			h.writeSearchError(w, data, searchErr)
 			return
 		}
@@ -8367,7 +8499,6 @@ func (h Handler) search(w http.ResponseWriter, r *http.Request) {
 			Page: domain.PageRequest{Limit: searchWindow, Cursor: domain.Cursor(strings.TrimSpace(r.URL.Query().Get("cursor")))},
 		})
 		if searchErr != nil {
-			data.Shell = h.newShell(r, principal, shellRequest{SearchQuery: data.Query})
 			h.writeSearchError(w, data, searchErr)
 			return
 		}
@@ -8394,7 +8525,6 @@ func (h Handler) search(w http.ResponseWriter, r *http.Request) {
 			Page: domain.PageRequest{Limit: searchWindow, Cursor: domain.Cursor(strings.TrimSpace(r.URL.Query().Get("cursor")))},
 		})
 		if searchErr != nil {
-			data.Shell = h.newShell(r, principal, shellRequest{SearchQuery: data.Query})
 			h.writeSearchError(w, data, searchErr)
 			return
 		}
@@ -8420,7 +8550,6 @@ func (h Handler) search(w http.ResponseWriter, r *http.Request) {
 			Limit: searchWindow, Cursor: domain.Cursor(strings.TrimSpace(r.URL.Query().Get("cursor"))),
 		})
 		if searchErr != nil {
-			data.Shell = h.newShell(r, principal, shellRequest{SearchQuery: data.Query})
 			h.writeSearchError(w, data, searchErr)
 			return
 		}
@@ -8439,7 +8568,6 @@ func (h Handler) search(w http.ResponseWriter, r *http.Request) {
 	if err := h.Messages.RecordSearch(r.Context(), principal.WorkspaceID, principal.UserID, query); err != nil {
 		data.Warning = "Search completed, but it could not be added to recent searches."
 	}
-	data.Shell = h.newShell(r, principal, shellRequest{Destination: "", SearchQuery: data.Query})
 	data.Summary = pluralCount(data.ResultCount, "result", "results") + " for “" + query + "”"
 	h.writeHTML(w, searchTemplate, data, http.StatusOK, "search rendering unavailable")
 }
@@ -9055,6 +9183,10 @@ func (h Handler) newResultViews(ctx context.Context, principal auth.Principal, m
 	}
 	for _, message := range messages {
 		author := names.name(message.AuthorID)
+		presentation := decodeMessageStreamPresentation(message.StreamState)
+		if presentation.Username != "" {
+			author = presentation.Username
+		}
 		channelName := string(message.Conversation)
 		channelPrefix := "#"
 		private, directLabel := false, ""
@@ -9071,18 +9203,6 @@ func (h Handler) newResultViews(ctx context.Context, principal auth.Principal, m
 				}
 				directLabel = "Direct message with " + channelName
 			}
-		}
-		// A search hit is opened where it lives: the window that includes the
-		// message, the message anchored, and the thread pane only when the hit
-		// really is a threaded reply. Message cursors are exclusive, so the hit's
-		// own cursor would remove it from the descending page. A boundary one
-		// nanosecond later includes the exact stored row without changing the
-		// repository-wide cursor contract.
-		before := ""
-		boundary := message
-		boundary.CreatedAt = boundary.CreatedAt.Add(time.Nanosecond)
-		if cursor, err := domain.NewMessageCursor(boundary); err == nil {
-			before = string(cursor)
 		}
 		// A result is one line about the message, so it shows the message's
 		// text, which is Slack's fallback for its blocks, rather than the
@@ -9105,15 +9225,15 @@ func (h Handler) newResultViews(ctx context.Context, principal auth.Principal, m
 			ChannelPrefix:  channelPrefix,
 			ChannelPrivate: private,
 			DirectLabel:    directLabel,
-			AvatarURL:      names.avatarURL(message.AuthorID),
-			Permalink:      appURL(string(message.Conversation), string(message.ThreadTimestamp), before, messageAnchor(message.ID), ""),
+			AvatarURL:      presentation.IconURL,
+			Permalink:      messageLocation(message.Conversation, message),
 		}
-		if message.AppID == "" && message.AuthorID != "" {
+		// A custom sender or app must not inherit the posting member's face or status.
+		if message.AppID == "" && presentation.Username == "" && message.AuthorID != "" {
 			view.AuthorID = string(message.AuthorID)
-		}
-		// A search hit shows its author's current status beside their name, the
-		// same projection the timeline makes and only for a human author.
-		if message.AppID == "" && message.AuthorID != "" {
+			if view.AvatarURL == "" && presentation.IconEmoji == "" {
+				view.AvatarURL = names.avatarURL(message.AuthorID)
+			}
 			if emoji := names.statusEmoji(message.AuthorID); emoji != "" {
 				view.AuthorStatus = renderReactionEmoji(emoji, emojiImages)
 				view.AuthorStatusText = names.statusText(message.AuthorID)
@@ -10717,14 +10837,14 @@ func (h Handler) directMessages(w http.ResponseWriter, r *http.Request) {
 		}
 		names := make([]string, 0, len(memberPage.Users))
 		ids := make([]string, 0, len(memberPage.Users))
-		var faces []directMessageFace
+		var faces []memberFace
 		for _, user := range memberPage.Users {
 			if user.ID == principal.UserID {
 				continue
 			}
 			names = append(names, displayName(user))
 			ids = append(ids, string(user.ID))
-			faces = append(faces, directMessageFace{AvatarURL: profileImageURL(user.Profile), Initial: initial(displayName(user))})
+			faces = append(faces, faceFor(user))
 		}
 		sort.Strings(names)
 		sort.Strings(ids)
@@ -11717,6 +11837,8 @@ func (h Handler) scheduleMessage(w http.ResponseWriter, r *http.Request) {
 			status, reason = http.StatusBadRequest, "Choose a delivery time within the next 120 days."
 		case errors.Is(err, domain.ErrScheduledTooMany):
 			status, reason = http.StatusConflict, "This channel already has 30 messages scheduled in that five-minute window."
+		case errors.Is(err, domain.ErrConversationPostingRestricted):
+			status, reason = http.StatusForbidden, "Posting in this channel is restricted, so the message was not scheduled."
 		case errors.Is(err, domain.ErrNotInConversation):
 			status, reason = http.StatusForbidden, "You are not a member of this conversation, so the message was not scheduled."
 		case errors.Is(err, domain.ErrConversationAlreadyArchived):
@@ -12503,6 +12625,20 @@ func (h Handler) responseBaseURL(r *http.Request) string {
 	return scheme + "://" + r.Host
 }
 
+// broadcastReply changes the existing reply, keeping the thread's identity
+// and reactions. The same service path handles chat.update.
+func (h Handler) broadcastReply(w http.ResponseWriter, r *http.Request) {
+	principal, _, channel, timestamp, ok := h.messageMutation(w, r, "The reply could not be read.")
+	if !ok {
+		return
+	}
+	if _, err := h.Messages.UpdateMessage(r.Context(), principal.WorkspaceID, principal.UserID, channel, timestamp, domain.MessagePatch{ReplyBroadcast: true}); err != nil {
+		h.writeMessageMutationError(w, r, err, "sent to the channel")
+		return
+	}
+	h.completeMutation(w, r)
+}
+
 func (h Handler) updateMessage(w http.ResponseWriter, r *http.Request) {
 	principal, fields, channel, timestamp, ok := h.messageMutation(w, r, "The edited message could not be read from the form.")
 	if !ok {
@@ -12562,6 +12698,8 @@ func (h Handler) writeMessageMutationError(w http.ResponseWriter, r *http.Reques
 	case errors.Is(err, domain.ErrNotInConversation):
 		status = http.StatusForbidden
 		reason = "You are no longer a member of this conversation."
+	case errors.Is(err, domain.ErrConversationAlreadyArchived):
+		status, reason = http.StatusConflict, "This conversation is archived."
 	case errors.Is(err, domain.ErrConversationPostingRestricted):
 		status = http.StatusForbidden
 		reason = "Posting in that channel is restricted, so the message was not " + action + "."

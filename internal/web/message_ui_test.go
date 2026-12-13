@@ -68,6 +68,40 @@ func TestTimelineGroupsMessagesAndUsesTheReadersTimeZone(t *testing.T) {
 	requireMissing(t, "day divider", body, "12:00 AM")
 }
 
+func TestJumpToDateUsesLocalMidnightAndVisibleHistory(t *testing.T) {
+	s, mux := browserWorkspace(t, auth.AllScopes())
+	midnight := time.Date(2024, 3, 10, 8, 0, 0, 0, time.UTC)
+	seedMessage(t, s, "M1", "yesterday", midnight.Add(-time.Second))
+	seedMessage(t, s, "M2", "midnight", midnight)
+	seedMessage(t, s, "M3", "next day after DST", midnight.Add(23*time.Hour))
+	for day, anchor := range map[string]string{
+		"2024-03-08": "#message-M1",
+		"2024-03-10": "#message-M2",
+		"2024-03-11": "#message-M3",
+	} {
+		request := httptest.NewRequest(http.MethodGet, "/app?channel=Cdev&jump="+day, nil)
+		addBrowserCookies(request)
+		request.AddCookie(&http.Cookie{Name: timezoneCookie, Value: "America/Los_Angeles"})
+		response := httptest.NewRecorder()
+		mux.ServeHTTP(response, request)
+		location := response.Header().Get("Location")
+		if response.Code != http.StatusSeeOther || !strings.HasSuffix(location, anchor) {
+			t.Fatalf("jump %s = %d %q, want %s", day, response.Code, location, anchor)
+		}
+		page := get(t, mux, strings.SplitN(location, "#", 2)[0])
+		requireContains(t, "jump destination", page.Body.String(), "id=\""+anchor[1:]+"\"")
+	}
+	if response := get(t, mux, "/app?channel=Cdev&jump=2024-02-31"); response.Code != http.StatusBadRequest {
+		t.Fatalf("invalid day = %d", response.Code)
+	}
+	if response := get(t, mux, "/app?channel=Cdev&jump=2024-03-12"); !strings.Contains(response.Header().Get("Location"), "notice=") {
+		t.Fatal("empty result did not explain why no message was selected")
+	}
+	if response := get(t, mux, "/app?channel=Cmissing&jump=2024-03-10"); response.Code != http.StatusNotFound {
+		t.Fatalf("missing channel = %d", response.Code)
+	}
+}
+
 // MSG-03: the editor opens in place of the message body, with Slack's Cancel
 // and Save, for a reader following the no-script Edit message link too.
 func TestEditMessageLinkOpensTheEditorInPlace(t *testing.T) {
@@ -283,6 +317,21 @@ func TestThreadsViewListsThreadsWithTheirLatestReplies(t *testing.T) {
 	body := get(t, mux, "/app/threads?channel=Cdev").Body.String()
 	requireContains(t, "threads view", body, "<strong>ship</strong> it?", "yes, <code>today</code>", "1 reply", "Last reply", "data-thread-reply-slot", `placeholder="Reply…"`, "#general", "Reply to the thread in #general")
 	requireMissing(t, "threads view", body, "a lonely message", "0 replies", "Jan 1", "1 replies")
+
+	for i := 1; i < timelineWindow; i++ {
+		text := "earlier update"
+		if i == timelineWindow-1 {
+			text = "latest decision"
+		}
+		if _, err := messages.PostMessageAs(ctx, "T1", "U1", domain.MessagePostRequest{
+			Conversation: "Cdev", Text: text, ThreadTimestamp: domain.NewMessageTimestamp(root.CreatedAt),
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	body = get(t, mux, "/app/threads?channel=Cdev").Body.String()
+	requireContains(t, "long thread", body, "<strong>ship</strong> it?", "latest decision", "49 more replies")
+	requireMissing(t, "long thread", body, "yes, <code>today</code>")
 }
 
 // NAV-07: a Threads card hosts the thread composer, as Slack's Threads view

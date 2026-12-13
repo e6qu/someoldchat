@@ -1,0 +1,17 @@
+{
+  "name": "sameoldchat-storybook",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "capture": "playwright test -c capture.config.js",
+    "dev": "npm run capture && storybook dev --no-open -p 6006",
+    "build": "npm run capture && storybook build -o ../../dist/pages/someoldchat/storybook && cp index.html ../../dist/pages/someoldchat/index.html",
+    "test": "playwright test -c smoke.config.js"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.0",
+    "@storybook/html-vite": "11.0.5",
+    "storybook": "11.0.5",
+    "vite": "8.4.2"
+  }
+}

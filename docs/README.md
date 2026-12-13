@@ -3,6 +3,7 @@
 Start with the [repository overview](../README.md). This directory explains
 how the application is structured, built, operated, and deployed.
 
+- [Storybook](storybook/README.md) covers workspace components, themes and the GitHub Pages deployment.
 - [Architecture](architecture.md) describes component boundaries and data flow.
 - [Separable module architecture](modules.md) describes local and distributed
   composition.

@@ -1030,15 +1030,11 @@ func (m Messages) SearchMessages(ctx context.Context, workspaceID domain.Workspa
 		Sort: sortOrder, Direction: direction, Page: request.Page,
 	}
 	search.Page.Descending = direction == domain.SearchDirectionDescending
-	if request.Conversation != "" {
-		if _, err := m.ConversationInfo(ctx, workspaceID, userID, request.Conversation); err != nil {
-			return domain.MessagePage{}, err
-		}
-		search.Conversation = request.Conversation
+	conversation, match, err := m.searchConversation(ctx, workspaceID, userID, request.Conversation, parsed.conversation)
+	if err != nil || !match {
+		return domain.MessagePage{}, err
 	}
-	if parsed.conversation != "" {
-		search.Conversation = m.resolveSearchConversation(ctx, workspaceID, userID, parsed.conversation)
-	}
+	search.Conversation = conversation
 	if parsed.excludedConversation != "" {
 		search.ExcludedConversation = m.resolveSearchConversation(ctx, workspaceID, userID, parsed.excludedConversation)
 	}
@@ -1082,20 +1078,16 @@ func (m Messages) SearchFiles(ctx context.Context, workspaceID domain.WorkspaceI
 		FileType: parsed.fileType, After: parsed.after, Before: parsed.before,
 		Sort: sortOrder, Direction: direction, Count: request.Count, Page: request.Page,
 	}
-	if request.Conversation != "" {
-		if _, err := m.ConversationInfo(ctx, workspaceID, userID, request.Conversation); err != nil {
-			return domain.FilePage{}, err
-		}
-		search.Conversation = request.Conversation
+	conversation, match, err := m.searchConversation(ctx, workspaceID, userID, request.Conversation, parsed.conversation)
+	if err != nil || !match {
+		return domain.FilePage{}, err
 	}
+	search.Conversation = conversation
 	if parsed.author != "" {
 		search.Uploader = m.resolveSearchUser(ctx, workspaceID, userID, parsed.author)
 	}
 	if parsed.excludedAuthor != "" {
 		search.ExcludedUploader = m.resolveSearchUser(ctx, workspaceID, userID, parsed.excludedAuthor)
-	}
-	if parsed.conversation != "" {
-		search.Conversation = m.resolveSearchConversation(ctx, workspaceID, userID, parsed.conversation)
 	}
 	if parsed.excludedConversation != "" {
 		search.ExcludedConversation = m.resolveSearchConversation(ctx, workspaceID, userID, parsed.excludedConversation)
@@ -1401,6 +1393,21 @@ func parseSearchQuery(raw string, clock searchClock) (parsedSearchQuery, error) 
 		return parsedSearchQuery{}, domain.ErrInvalidSearch
 	}
 	return result, nil
+}
+
+// A conversation selected in the UI and an in: modifier are simultaneous
+// constraints. Disjoint scopes have no hits, even when both are readable.
+func (m Messages) searchConversation(ctx context.Context, workspaceID domain.WorkspaceID, userID domain.UserID, scope domain.ConversationID, reference string) (domain.ConversationID, bool, error) {
+	if scope != "" {
+		if _, err := m.ConversationInfo(ctx, workspaceID, userID, scope); err != nil {
+			return "", false, err
+		}
+	}
+	if reference == "" || reference == string(scope) {
+		return scope, true, nil
+	}
+	selected := m.resolveSearchConversation(ctx, workspaceID, userID, reference)
+	return selected, scope == "" || scope == selected, nil
 }
 
 func (m Messages) resolveSearchConversation(ctx context.Context, workspaceID domain.WorkspaceID, userID domain.UserID, reference string) domain.ConversationID {
@@ -7736,7 +7743,7 @@ func (m Messages) AddReminder(ctx context.Context, workspaceID domain.WorkspaceI
 	// the requested time when it falls on one of them, else the next of them
 	// at that time of day.
 	weekdays := domain.NormalizeReminderWeekdays(schedule.Weekdays)
-	if len(weekdays) > 0 && schedule.Recurrence != domain.ReminderWeekly {
+	if len(weekdays) > 0 && (schedule.Recurrence != domain.ReminderWeekly || !domain.ValidReminderWeekdays(weekdays)) {
 		return domain.Reminder{}, domain.ErrInvalidReminder
 	}
 	due := schedule.Due.UTC()
@@ -7746,8 +7753,11 @@ func (m Messages) AddReminder(ctx context.Context, workspaceID domain.WorkspaceI
 	}
 	if len(weekdays) > 0 {
 		local := due.In(location)
-		for !slices.Contains(weekdays, local.Weekday()) {
-			local = time.Date(local.Year(), local.Month(), local.Day()+1, local.Hour(), local.Minute(), local.Second(), 0, location)
+		if !slices.Contains(weekdays, local.Weekday()) {
+			local = domain.AdvanceReminder(domain.ReminderWeekly, weekdays, local, local, location)
+			if local.IsZero() {
+				return domain.Reminder{}, domain.ErrInvalidReminder
+			}
 		}
 		// The named weekdays position the series, so its first occurrence
 		// is its anchor.
@@ -9962,6 +9972,19 @@ func (m Messages) PostingPermissions(ctx context.Context, workspaceID domain.Wor
 	return m.memberPostingPermissions(ctx, workspaceID, userID, target)
 }
 
+// A broadcast reaches both the thread and the channel. A member allowed
+// to reply in a read-only channel may still only post inside the thread.
+func (m Messages) requirePostingPermission(ctx context.Context, workspace domain.WorkspaceID, user domain.UserID, target domain.Conversation, thread domain.MessageTimestamp, broadcast bool) error {
+	permissions, err := m.memberPostingPermissions(ctx, workspace, user, target)
+	if err != nil {
+		return err
+	}
+	if (thread != "" && !permissions.Replies) || ((thread == "" || broadcast) && !permissions.Messages) {
+		return domain.ErrConversationPostingRestricted
+	}
+	return nil
+}
+
 // memberPostingPermissions applies a channel's posting preferences to a
 // member. They restrict only a member posting to a channel: direct and group
 // messages carry no such preference, and an app posting with its own identity
@@ -10281,7 +10304,7 @@ func (m Messages) ScheduleMessageAs(ctx context.Context, workspaceID domain.Work
 			return domain.ScheduledMessage{}, domain.ErrInvalidMessage
 		}
 	}
-	streamState, err := normalizeScheduledMessageState(request.StreamState, text, normalizedBlocks, request.ThreadTimestamp)
+	streamState, broadcast, err := normalizeScheduledMessageState(request.StreamState, text, normalizedBlocks, request.ThreadTimestamp)
 	if err != nil {
 		return domain.ScheduledMessage{}, err
 	}
@@ -10311,6 +10334,11 @@ func (m Messages) ScheduleMessageAs(ctx context.Context, workspaceID domain.Work
 	}
 	if target.Archived {
 		return domain.ScheduledMessage{}, domain.ErrConversationAlreadyArchived
+	}
+	if request.AppID == "" {
+		if err := m.requirePostingPermission(ctx, workspaceID, userID, target, request.ThreadTimestamp, broadcast); err != nil {
+			return domain.ScheduledMessage{}, err
+		}
 	}
 	if request.ThreadTimestamp != "" {
 		createdAt, parseErr := domain.ParseMessageTimestamp(request.ThreadTimestamp)
@@ -10407,13 +10435,13 @@ var scheduledReplyBroadcastState = func() string {
 	return string(encoded)
 }()
 
-func normalizeScheduledMessageState(raw, text, blocks string, threadTimestamp domain.MessageTimestamp) (string, error) {
+func normalizeScheduledMessageState(raw, text, blocks string, threadTimestamp domain.MessageTimestamp) (string, bool, error) {
 	if strings.TrimSpace(raw) == "" {
-		return "", nil
+		return "", false, nil
 	}
 	var state domain.MessageStreamState
 	if err := json.Unmarshal([]byte(raw), &state); err != nil {
-		return "", domain.ErrInvalidMessage
+		return "", false, domain.ErrInvalidMessage
 	}
 	if state.Active || state.TaskDisplayMode != "" || state.BotID != "" || state.PlanTitle != "" ||
 		len(state.Tasks) != 0 || len(state.ChunkBlocks) != 0 || len(state.Warnings) != 0 ||
@@ -10423,16 +10451,16 @@ func normalizeScheduledMessageState(raw, text, blocks string, threadTimestamp do
 		utf8.RuneCountInString(state.Username) > 80 ||
 		(state.IconURL != "" && !validMessageIconURL(state.IconURL)) ||
 		(state.IconEmoji != "" && (!strings.HasPrefix(state.IconEmoji, ":") || !strings.HasSuffix(state.IconEmoji, ":"))) {
-		return "", domain.ErrInvalidMessage
+		return "", false, domain.ErrInvalidMessage
 	}
 	encoded, err := json.Marshal(state)
 	if err != nil {
-		return "", err
+		return "", false, err
 	}
 	if string(encoded) == "{}" {
-		return "", nil
+		return "", false, nil
 	}
-	return string(encoded), nil
+	return string(encoded), state.ReplyBroadcast, nil
 }
 
 // PostEphemeralWithBlocksAndAttachments is chat.postEphemeral. presentation
@@ -10648,16 +10676,8 @@ func (m Messages) postMessageAs(ctx context.Context, workspaceID domain.Workspac
 	}
 	// Channel posting permissions; see memberPostingPermissions.
 	if authorID != "" && request.AppID == "" {
-		permissions, err := m.memberPostingPermissions(ctx, workspaceID, authorID, target)
-		if err != nil {
+		if err := m.requirePostingPermission(ctx, workspaceID, authorID, target, request.ThreadTimestamp, request.ReplyBroadcast); err != nil {
 			return domain.Message{}, err
-		}
-		permitted := permissions.Messages
-		if request.ThreadTimestamp != "" {
-			permitted = permissions.Replies
-		}
-		if !permitted {
-			return domain.Message{}, domain.ErrConversationPostingRestricted
 		}
 	}
 	threadTimestampValue := domain.MessageTimestamp("")
@@ -10860,7 +10880,19 @@ func (m Messages) UpdateMessage(ctx context.Context, workspaceID domain.Workspac
 	if patch.Metadata != nil {
 		message.Metadata = metadata
 	}
-	if patch.ReplyBroadcast && message.ThreadTimestamp != "" {
+	if patch.ReplyBroadcast && message.ThreadTimestamp != "" && !message.ReplyBroadcast {
+		target, err := m.Store.GetConversation(ctx, conversation)
+		if err != nil {
+			return domain.Message{}, err
+		}
+		if target.Archived {
+			return domain.Message{}, domain.ErrConversationAlreadyArchived
+		}
+		if message.AppID == "" || message.AppID != patch.AppID {
+			if err := m.requirePostingPermission(ctx, workspaceID, userID, target, message.ThreadTimestamp, true); err != nil {
+				return domain.Message{}, err
+			}
+		}
 		message.ReplyBroadcast = true
 	}
 	if patch.FileIDs != nil {
@@ -11195,6 +11227,9 @@ func (m Messages) completeExternalUploads(ctx context.Context, workspaceID domai
 		}
 		if conversation.Archived {
 			return nil, domain.ErrConversationAlreadyArchived
+		}
+		if err := m.requirePostingPermission(ctx, workspaceID, userID, conversation, threadTimestamp, replyBroadcast); err != nil {
+			return nil, err
 		}
 	}
 	threadTimestampValue := domain.MessageTimestamp("")

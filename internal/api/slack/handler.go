@@ -9222,7 +9222,26 @@ func (h Handler) addReminder(w http.ResponseWriter, r *http.Request) {
 		writeError(w, "cannot_parse")
 		return
 	}
-	location := h.memberLocation(r.Context(), principal)
+	actor, err := h.Messages.UserInfo(r.Context(), principal.WorkspaceID, principal.UserID, principal.UserID)
+	if err != nil {
+		writeError(w, mapServiceError(err, "user_not_found"))
+		return
+	}
+	// Match the profile-first zone used by search and Slackbot. A failed
+	// preferences read must not silently schedule a reminder in UTC.
+	location, err := time.LoadLocation(actor.Profile.Timezone)
+	if actor.Profile.Timezone == "" || err != nil {
+		notifications, err := h.Messages.WorkspaceNotificationPreferences(r.Context(), principal.WorkspaceID, principal.UserID)
+		if err != nil {
+			writeError(w, mapServiceError(err, "fatal_error"))
+			return
+		}
+		location, err = time.LoadLocation(notifications.Schedule.TimeZone)
+		if err != nil {
+			writeError(w, "cannot_parse")
+			return
+		}
+	}
 	preferences, err := h.Messages.MemberPreferences(r.Context(), principal.WorkspaceID, principal.UserID)
 	if err != nil {
 		writeError(w, mapServiceError(err, "fatal_error"))
@@ -9250,12 +9269,28 @@ func (h Handler) addReminder(w http.ResponseWriter, r *http.Request) {
 	// current page separately notes a bot-token exception, so preserve that
 	// explicit token distinction instead of accepting the obsolete path for
 	// every credential.
-	if targetID != "" && targetID != principal.UserID && !principal.TokenType.IsBot() {
+	if targetID != "" && targetID != principal.UserID && (!principal.TokenType.IsBot() || actor.Restricted || actor.UltraRestricted) {
 		writeError(w, "cannot_add_others")
 		return
 	}
 	if targetID != "" && targetID != principal.UserID && schedule.Recurrence != domain.ReminderOnce {
 		writeError(w, "cannot_add_others_recurring")
+		return
+	}
+	if targetID == domain.SlackbotUserID {
+		writeError(w, "cannot_add_slackbot")
+		return
+	}
+	recipient := actor
+	if targetID != "" && targetID != actor.ID {
+		recipient, err = h.Messages.UserInfo(r.Context(), principal.WorkspaceID, principal.UserID, targetID)
+		if err != nil {
+			writeError(w, mapServiceError(err, "user_not_found"))
+			return
+		}
+	}
+	if recipient.BotID != "" {
+		writeError(w, "cannot_add_bot")
 		return
 	}
 	reminder, err := h.Messages.AddReminder(r.Context(), principal.WorkspaceID, principal.UserID, targetID, textValue, schedule)
@@ -14515,26 +14550,6 @@ func pageNumber(raw string) (int, error) {
 	return value, nil
 }
 
-// reminderTime reads the pinned /reminders.add `time` argument: "the Unix
-// timestamp (up to five years from now), the number of seconds until the reminder
-// (if within 24 hours), or a natural language description of the time". The
-// relative form used to be read as an absolute epoch, so `time=300` created a
-// reminder dated 1970-01-01T00:05:00Z, and a natural-language value was reported
-// as a generic argument error rather than the enumerated `cannot_parse`.
-// memberLocation is the zone a member's day is reckoned in: their
-// notification schedule's, the only zone this product records for a member,
-// and UTC when they have none (service.Messages.MemberLocation is the same
-// rule on the far side of the seam).
-func (h Handler) memberLocation(ctx context.Context, principal auth.Principal) *time.Location {
-	preferences, err := h.Messages.WorkspaceNotificationPreferences(ctx, principal.WorkspaceID, principal.UserID)
-	if err == nil && preferences.Schedule.TimeZone != "" {
-		if location, loadErr := time.LoadLocation(preferences.Schedule.TimeZone); loadErr == nil {
-			return location
-		}
-	}
-	return time.UTC
-}
-
 // reminderSchedule reads reminders.add's `time`: a Unix timestamp, a number of
 // seconds from now (under a day), or one of the phrases Slack documents - "in
 // 15 minutes", "tomorrow at 9am", "every Thursday", "every day at 9am" - read
@@ -14558,7 +14573,7 @@ func reminderSchedule(raw string, now time.Time, location *time.Location, clock 
 
 // reminderRecurrence reads reminders.add's recurrence object: a frequency of
 // daily, weekly, monthly or yearly, and for weekly the weekdays it falls on,
-// which Slack requires with it. Anything else is a recurrence the method
+// which are optional. Anything else is a recurrence the method
 // cannot read, which its pinned errors call cannot_parse.
 func reminderRecurrence(raw string) (domain.ReminderRecurrence, []time.Weekday, error) {
 	var value struct {
@@ -14578,9 +14593,7 @@ func reminderRecurrence(raw string) (domain.ReminderRecurrence, []time.Weekday, 
 		}
 		return recurrence, nil, nil
 	}
-	if len(value.Weekdays) == 0 {
-		return "", nil, decodeFailure("cannot_parse", "a weekly recurrence names its weekdays")
-	}
+
 	weekdays := make([]time.Weekday, 0, len(value.Weekdays))
 	for _, name := range value.Weekdays {
 		day, ok := domain.ParseReminderWeekday(name)
@@ -14605,7 +14618,7 @@ func reminderTime(raw string, now time.Time) (time.Time, error) {
 		return now.Add(time.Duration(seconds) * time.Second), nil
 	}
 	when := time.Unix(seconds, 0).UTC()
-	if when.After(now.AddDate(5, 0, 0)) {
+	if seconds > now.AddDate(5, 0, 0).Unix() {
 		return time.Time{}, decodeFailure("cannot_parse", "time must be within five years")
 	}
 	return when, nil

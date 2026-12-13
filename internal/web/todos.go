@@ -222,7 +222,7 @@ const todosMarkup = `{{define "title"}}To-dos · SameOldChat{{end}}
 {{if not .Done}}<details class="v-menu"><summary class="v-icon" role="button" aria-label="Edit reminder for {{.Title}}" title="Edit reminder"><span aria-hidden="true">⏰</span></summary><div class="v-menu-list"><span class="v-menu-label">Edit reminder</span>{{template "reminder-presets" (reminderMenu .ReminderURL $.CSRFToken .Title)}}{{if .Scheduled}}<hr><form method="post" action="{{.ReminderURL}}"><input type="hidden" name="_csrf" value="{{$.CSRFToken}}"><button type="submit" name="preset" value="none">Clear due date</button></form>{{end}}</div></details>{{end}}
 <details class="v-menu"><summary class="v-icon" role="button" aria-label="More actions for this to-do"><span aria-hidden="true">⋮</span></summary><div class="v-menu-list">{{if .SourceURL}}<a href="{{.SourceURL}}">Open in Home</a><hr>{{end}}<form class="todo-form" method="post" action="{{.EditURL}}"><input type="hidden" name="_csrf" value="{{$.CSRFToken}}"><span class="v-menu-label">Edit to-do</span><label>To-do<input name="title" maxlength="3000" value="{{.Title}}" required></label><label>Details<textarea name="details" maxlength="4000">{{.Details}}</textarea></label><button class="v-btn primary" type="submit">Save changes</button></form><hr><form method="post" action="{{.DeleteURL}}"><input type="hidden" name="_csrf" value="{{$.CSRFToken}}"><button class="danger" type="submit">Delete to-do</button></form></div></details>
 </div></div></li>
-{{else}}<li class="v-empty">{{if eq $.View "done"}}No done to-dos{{if $.FilterActive}} match this filter{{end}}.{{else if $.FilterActive}}No to-dos match this filter.{{else}}<strong>Nothing to do</strong>Add a to-do, or choose Remind me about this on a message.{{end}}</li>{{end}}
+{{else}}<li class="v-empty">{{icon "todos"}}{{if eq $.View "done"}}No done to-dos{{if $.FilterActive}} match this filter{{end}}.{{else if $.FilterActive}}No to-dos match this filter.{{else}}<strong>Nothing to do</strong>Add a to-do, or choose Remind me about this on a message.{{end}}</li>{{end}}
 </ul>{{end}}
 <p class="visually-hidden" id="view-status" aria-live="polite"></p>
 {{if .MoreURL}}<p class="pager"><a href="{{.MoreURL}}">Show more</a></p>{{end}}
@@ -248,7 +248,7 @@ const savedMarkup = `{{define "title"}}Saved · SameOldChat{{end}}
 {{if .RemindURL}}{{template "remindMenu" (reminderMenu .RemindURL $.CSRFToken .AuthorName)}}{{end}}
 <details class="v-menu"><summary class="v-icon" role="button" aria-label="More actions for this saved item"><span aria-hidden="true">⋮</span></summary><div class="v-menu-list">{{if .SourceAvailable}}<a href="{{.SourceURL}}">Open in Home</a><button type="button" data-copy-text="{{.SourceURL}}" data-copy-done="Link copied.">Copy link</button><form method="post" action="{{.MarkUnreadURL}}"><input type="hidden" name="_csrf" value="{{$.CSRFToken}}"><button type="submit">Mark unread</button></form><form method="post" action="{{.MoveURL}}"><input type="hidden" name="_csrf" value="{{$.CSRFToken}}"><button type="submit">Move to To-dos</button></form><hr>{{end}}<form method="post" action="{{.RemoveURL}}"><input type="hidden" name="_csrf" value="{{$.CSRFToken}}"><button class="danger" type="submit">Remove from saved items</button></form></div></details>
 </div></div>{{end}}</li>
-{{else}}<li class="v-empty"><strong>No saved items</strong>Choose Add to saved on a message or file, and it appears here.</li>{{end}}
+{{else}}<li class="v-empty">{{icon "saved"}}<strong>No saved items</strong>Choose Add to saved on a message or file, and it appears here.</li>{{end}}
 </ul>
 <p class="visually-hidden" id="view-status" aria-live="polite"></p>
 {{if .MoreURL}}<p class="pager"><a href="{{.MoreURL}}">Show more saved items</a></p>{{end}}
@@ -536,11 +536,7 @@ func messageSourceURL(source domain.TodoSource) string {
 	if err != nil {
 		return appURL(string(source.Conversation), "", "", messageAnchor(source.MessageID), "")
 	}
-	before := ""
-	if cursor, cursorErr := domain.NewMessageCursor(domain.Message{ID: source.MessageID, CreatedAt: sourceTime.Add(time.Nanosecond)}); cursorErr == nil {
-		before = string(cursor)
-	}
-	return appURL(string(source.Conversation), "", before, messageAnchor(source.MessageID), "")
+	return messageLocation(source.Conversation, domain.Message{ID: source.MessageID, CreatedAt: sourceTime})
 }
 
 func (h Handler) channelReminderRow(r *http.Request, principal auth.Principal, filter todosFilter, reminder domain.ChannelReminder) channelReminderView {
@@ -938,15 +934,7 @@ func (h Handler) savedItemRow(r *http.Request, principal auth.Principal, channel
 	view.MarkUnreadURL = "/app/read/unread?" + url.Values{"channel": {string(item.Conversation)}, "ts": {string(timestamp)}}.Encode()
 	view.MachineTime = item.Message.CreatedAt.UTC().Format(time.RFC3339Nano)
 	view.DisplayTime = formatTime(item.Message.CreatedAt)
-	boundary := item.Message
-	boundary.CreatedAt = boundary.CreatedAt.Add(time.Nanosecond)
-	before := ""
-	if cursor, cursorErr := domain.NewMessageCursor(boundary); cursorErr == nil {
-		before = string(cursor)
-	}
-	// Open in Home shows the rest of the conversation or thread the item was
-	// shared in, scrolled to it.
-	view.SourceURL = appURL(string(item.Conversation), string(item.Message.ThreadTimestamp), before, messageAnchor(item.Message.ID), "")
+	view.SourceURL = messageLocation(item.Conversation, item.Message)
 	if author, authorErr := h.Messages.UserInfo(r.Context(), principal.WorkspaceID, principal.UserID, item.Message.AuthorID); authorErr == nil {
 		view.AuthorName = displayName(author)
 	}
