@@ -11,6 +11,10 @@ of this repository, so every product audit MUST recheck the linked Slack help
 and developer documentation and record the observation date. Where Slack
 desktop and Slack in a browser differ, the files call that out explicitly.
 
+The [2026-12-13 comparison](comparison.md) reviews the source map, browser
+evidence and demo coverage for each journey. It records a separate review
+date from the original observations below.
+
 ## How to read a journey
 
 Every journey has a stable identifier and specifies:

@@ -486,6 +486,11 @@ type conversationDetailsView struct {
 	Archived            bool
 	Members             []memberView
 	Invitees            []memberView
+	InviteLimit         int
+	InviteGroups        []inviteGroup
+	ChannelApps         []channelApp
+	AppsUnavailable     bool
+	GroupsNotice        string
 	Truncated           bool
 	CloseURL            string
 	CanEdit             bool
@@ -697,8 +702,9 @@ type pageData struct {
 }
 
 type memberView struct {
-	ID   string
-	Name string
+	Email string
+	ID    string
+	Name  string
 	// MarkedName is Name with the search terms emphasised. It is a separate
 	// field rather than a marked Name because this view is also a picker option
 	// and a sidebar entry, where there is nothing to mark and an HTML-typed name
@@ -727,6 +733,7 @@ type userGroupView struct {
 }
 
 type membersData struct {
+	CanViewGroups bool
 	// Shell is the workspace frame the page renders inside.
 	Shell   shellView
 	Members []memberView
@@ -2271,6 +2278,7 @@ const typingPartial = `{{define "typing"}}<p class="typing" role="status" aria-l
 const membersMarkup = `{{define "title"}}People · SameOldChat{{end}}
 {{define "styles"}}` + shellStyle + shellPageStyle + viewStyle + `<style>
 .people-page{width:min(1180px,calc(100% - 32px))}
+.people-page .v-head{flex-wrap:wrap;gap:8px}
 .people-page h1{margin:0 auto 0 0;font-size:24px}
 .muted{color:var(--muted)}
 .people-filters{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:4px 0 16px}
@@ -2319,7 +2327,7 @@ const membersMarkup = `{{define "title"}}People · SameOldChat{{end}}
 {{if .Panel}}<aside id="profile-panel" class="profile-panel" aria-labelledby="profile-panel-heading">{{template "profile-panel" .Panel}}</aside>{{else if .PanelError}}<aside id="profile-panel" class="profile-panel" aria-labelledby="profile-panel-heading"><div class="pp-head"><h2 id="profile-panel-heading" tabindex="-1">Profile</h2><button type="button" class="v-icon" data-profile-close aria-label="Close profile">×</button></div><p class="pp-error" role="alert">{{.PanelError}}</p></aside>{{end}}{{template "shell-close" .Shell}}
 {{end}}
 {{define "people-view"}}<main class="v-page people-page">
-  <div class="v-head"><h1>People</h1></div>
+  <div class="v-head"><h1>People</h1>{{if .CanViewGroups}}<a class="v-btn" href="/app/user-groups">User groups</a>{{end}}<a class="v-btn" href="/app/apps">Apps</a></div>
   <p class="v-sub">Find teammates, open their profile, and keep your own profile current.</p>
   <form class="people-filters" role="search" method="get" action="/app/members" data-live-filter="#people-directory">
     <label class="v-search">{{icon "search"}}<span class="visually-hidden">Search for people</span><input type="search" name="q" value="{{.Query}}" placeholder="Search for people" autocomplete="off"></label>
@@ -4318,6 +4326,8 @@ func (h Handler) Register(serveMux *http.ServeMux) {
 	mux.HandleFunc("GET /app/scheduled", h.scheduledMessages)
 	mux.HandleFunc("GET /app/dms", h.directMessages)
 	mux.HandleFunc("GET /app/members", h.members)
+	mux.HandleFunc("GET /app/user-groups", h.userGroups)
+	mux.HandleFunc("POST /app/user-groups", h.changeUserGroup)
 	mux.HandleFunc("GET /app/members/profile", h.memberProfile)
 	mux.HandleFunc("GET /favicon.ico", h.favicon)
 	mux.HandleFunc("GET /favicon.svg", h.favicon)
@@ -5446,7 +5456,7 @@ func (h Handler) renderApp(w http.ResponseWriter, r *http.Request, reader histor
 	}
 	var details *conversationDetailsView
 	if strings.TrimSpace(r.URL.Query().Get("details")) == "1" {
-		details, err = h.newConversationDetails(r.Context(), principal, workspace, conversation, isMember)
+		details, err = h.newConversationDetails(r.Context(), principal, workspace, conversation, isMember, workspaceApps, appsErr != nil)
 		if err != nil {
 			notices = append(notices, "Conversation details are temporarily unavailable.")
 		} else {
@@ -6636,7 +6646,7 @@ func (h Handler) workspaceName(ctx context.Context, principal auth.Principal, id
 	return string(id)
 }
 
-func (h Handler) newConversationDetails(ctx context.Context, principal auth.Principal, workspace domain.Workspace, conversation domain.Conversation, isMember bool) (*conversationDetailsView, error) {
+func (h Handler) newConversationDetails(ctx context.Context, principal auth.Principal, workspace domain.Workspace, conversation domain.Conversation, isMember bool, apps []domain.InstalledApp, appsUnavailable bool) (*conversationDetailsView, error) {
 	const maxDirectoryPages = 10
 
 	// The member panel shows each member's presence and status the way the People
@@ -6674,6 +6684,17 @@ func (h Handler) newConversationDetails(ctx context.Context, principal auth.Prin
 
 	canManage := isMember && principal.HasScope(auth.ScopeChannelsManage)
 	isChannel := !conversation.IsDirectOrGroup()
+	var integrations []channelApp
+	bots := make(map[domain.UserID]bool)
+	for _, app := range apps {
+		_, joined := membersByID[app.BotUserID]
+		integrations = append(integrations, channelApp{InstalledApp: app, Joined: joined})
+		if app.BotUserID != "" {
+			bots[app.BotUserID] = true
+		}
+	}
+	var groups []inviteGroup
+	var groupsNotice string
 	invitees := make([]memberView, 0)
 	if canManage && !conversation.Archived && (isChannel || len(members) < 9) {
 		cursor = ""
@@ -6685,14 +6706,14 @@ func (h Handler) newConversationDetails(ctx context.Context, principal auth.Prin
 			for _, user := range page.Users {
 				// Slackbot is in every workspace's directory but cannot be
 				// added to a channel, as on Slack.
-				if user.Deleted || user.IsSlackbot() {
+				if user.Deleted || user.IsSlackbot() || (isChannel && (user.IsBot() || bots[user.ID])) {
 					continue
 				}
 				if _, exists := membersByID[user.ID]; exists {
 					continue
 				}
 				name := displayName(user)
-				invitees = append(invitees, memberView{ID: string(user.ID), Name: name, AuthorInitial: initial(name)})
+				invitees = append(invitees, memberView{ID: string(user.ID), Name: name, RealName: user.RealName, Email: directoryEmail(principal, user), AuthorInitial: initial(name)})
 			}
 			if !page.HasMore || page.NextCursor == "" {
 				break
@@ -6706,6 +6727,9 @@ func (h Handler) newConversationDetails(ctx context.Context, principal auth.Prin
 	sort.Slice(members, func(left, right int) bool { return members[left].Name < members[right].Name })
 	sort.Slice(invitees, func(left, right int) bool { return invitees[left].Name < invitees[right].Name })
 
+	if isChannel && len(invitees) > 0 && principal.HasScope(auth.ScopeUserGroupsRead) {
+		groups, groupsNotice = h.channelInviteGroups(ctx, principal, invitees)
+	}
 	required := false
 	for _, requiredChannel := range workspace.DefaultChannelIDs {
 		if requiredChannel == conversation.ID {
@@ -6849,7 +6873,12 @@ func (h Handler) newConversationDetails(ctx context.Context, principal auth.Prin
 			}
 		}
 	}
+	limit := domain.MaxChannelInvitees
+	if !isChannel {
+		limit = 9 - len(members)
+	}
 	return &conversationDetailsView{
+		InviteLimit:         limit,
 		ID:                  string(conversation.ID),
 		Name:                name,
 		IsChannel:           isChannel,
@@ -6861,6 +6890,10 @@ func (h Handler) newConversationDetails(ctx context.Context, principal auth.Prin
 		Archived:            conversation.Archived,
 		Members:             members,
 		Invitees:            invitees,
+		ChannelApps:         integrations,
+		AppsUnavailable:     appsUnavailable,
+		InviteGroups:        groups,
+		GroupsNotice:        groupsNotice,
 		Truncated:           truncated,
 		CloseURL:            appURL(string(conversation.ID), "", "", "", ""),
 		CanEdit:             canManage && isChannel && !conversation.Archived,
@@ -10767,7 +10800,7 @@ func (h Handler) directoryPage(r *http.Request, principal auth.Principal, cursor
 					continue
 				}
 			}
-			if folded != "" && !strings.Contains(domain.FoldSearchText(strings.Join([]string{user.Name, user.RealName, user.Profile.DisplayName, user.Profile.Title, user.Email}, " ")), folded) {
+			if folded != "" && !strings.Contains(domain.FoldSearchText(strings.Join([]string{user.Name, user.RealName, user.Profile.DisplayName, user.Profile.Title, directoryEmail(principal, user)}, " ")), folded) {
 				continue
 			}
 			matched.Users = append(matched.Users, user)
@@ -11073,6 +11106,7 @@ func (h Handler) renderMembers(w http.ResponseWriter, r *http.Request, principal
 		}
 	}
 	data.Shell = h.newShell(r, principal, shellRequest{Destination: destinationMore})
+	data.CanViewGroups = principal.HasScope(auth.ScopeUserGroupsRead)
 	h.writeHTML(w, membersTemplate, data, status, "member rendering unavailable")
 }
 
@@ -12880,13 +12914,7 @@ func (h Handler) addPeopleToDirectConversation(w http.ResponseWriter, r *http.Re
 		return
 	}
 	channel := h.requestChannel(r)
-	selected := make([]domain.UserID, 0)
-	for field, value := range fields {
-		if strings.HasPrefix(field, "user_") && value == "1" {
-			selected = append(selected, domain.UserID(strings.TrimPrefix(field, "user_")))
-		}
-	}
-	sort.Slice(selected, func(left, right int) bool { return selected[left] < selected[right] })
+	selected := chosenPeople(fields)
 	history := domain.DirectHistorySelection(strings.TrimSpace(fields["history"]))
 	if len(selected) == 0 {
 		h.writeMutationError(w, r, http.StatusBadRequest, "Choose who to add", "No new group DM was created. Return to the conversation details and choose at least one person.")
@@ -13049,15 +13077,11 @@ func (h Handler) createConversation(w http.ResponseWriter, r *http.Request) {
 	// The dialog's Add people step sends each chosen person as user_<ID>. The
 	// channel exists by now whatever happens next, so a failed invitation
 	// says so on the new channel instead of reporting the whole create failed.
-	var invitees []domain.UserID
-	for name, value := range fields {
-		if id, ok := strings.CutPrefix(name, "user_"); ok && value == "1" && id != "" && domain.UserID(id) != principal.UserID {
-			invitees = append(invitees, domain.UserID(id))
-		}
-	}
+	invitees := slices.DeleteFunc(chosenPeople(fields), func(id domain.UserID) bool { return id == principal.UserID })
 	target := appURL(string(conversation.ID), "", "", "", "")
-	if len(invitees) > 0 {
-		sort.Slice(invitees, func(left, right int) bool { return invitees[left] < invitees[right] })
+	if len(invitees) > domain.MaxChannelInvitees {
+		target += "&notice=" + url.QueryEscape("Channel created. Invite up to 1,000 people at a time from the Members tab.")
+	} else if len(invitees) > 0 {
 		if _, err := h.Messages.InviteConversationMembers(r.Context(), principal.WorkspaceID, principal.UserID, conversation.ID, invitees); err != nil {
 			target += "&notice=" + url.QueryEscape("The channel was created, but the people you chose could not be added. Add them from the channel details.")
 		}
@@ -13076,13 +13100,25 @@ func (h Handler) inviteConversationMember(w http.ResponseWriter, r *http.Request
 		return
 	}
 	channel := h.requestChannel(r)
-	target := domain.UserID(strings.TrimSpace(fields["user"]))
-	if target == "" {
+	targets := chosenPeople(fields)
+	// Preserve the original single-member form for clients with an open tab.
+	if single := strings.TrimSpace(fields["user"]); single != "" {
+		targets = append(targets, domain.UserID(single))
+	}
+	if len(targets) > domain.MaxChannelInvitees {
+		h.writeMutationError(w, r, http.StatusBadRequest, "Choose up to 1,000 people", "Nobody was added. Reduce the selection and try again.")
+		return
+	}
+	if len(targets) == 0 {
 		h.writeMutationError(w, r, http.StatusBadRequest, "Choose a person to add", "No workspace member was selected, so nobody was added.")
 		return
 	}
-	if _, err := h.Messages.InviteConversationMembers(r.Context(), principal.WorkspaceID, principal.UserID, channel, []domain.UserID{target}); err != nil {
+	if _, err := h.Messages.InviteConversationMembers(r.Context(), principal.WorkspaceID, principal.UserID, channel, targets); err != nil {
 		switch {
+		case errors.Is(err, domain.ErrCannotInviteSelf):
+			h.writeMutationError(w, r, http.StatusBadRequest, "You already belong to this channel", "Remove yourself from the selection. Nobody was added.")
+		case errors.Is(err, domain.ErrBarrieredFromMember):
+			h.writeMutationError(w, r, http.StatusForbidden, "Workspace policy prevents this invitation", "These people cannot share a channel. Nobody was added.")
 		case errors.Is(err, domain.ErrNotInConversation):
 			h.writeMutationError(w, r, http.StatusForbidden, "You are not a member of this channel", "Join the channel before inviting another person.")
 		case errors.Is(err, domain.ErrInvalidConversation):
@@ -13096,7 +13132,7 @@ func (h Handler) inviteConversationMember(w http.ResponseWriter, r *http.Request
 		}
 		return
 	}
-	h.redirectMutation(w, r, conversationDetailsURL(channel, detailsTabMembers))
+	h.redirectMutation(w, r, membershipReturn(channel, fields))
 }
 
 func (h Handler) renameConversation(w http.ResponseWriter, r *http.Request) {

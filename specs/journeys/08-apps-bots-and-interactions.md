@@ -157,6 +157,17 @@ and uninstall. Revocation takes effect across HTTP, Socket Mode, scheduled work,
 response URLs, and refresh flows. Uninstall removes app access and UI entries
 without deleting user-owned workspace history Slack retains.
 
+## APP-10 — Manage apps in a channel
+
+From the channel name open Agents & apps. Distinguish workspace installation
+from channel access. A member can add an eligible installed app, return to its
+channel entry, inspect it and remove it from this channel. Mentioning an app
+also provides a path to add it. A bot without membership must respect the
+same channel and scope rules after reload as any other API client.
+
+Test a private channel, an app without a bot, revoked access, and opening the
+installed app after removing it from one channel.
+
 ## Evidence
 
 - Current official Bolt/SDK clients perform OAuth, commands, shortcuts, Block
@@ -208,6 +219,7 @@ without deleting user-owned workspace history Slack retains.
 | APP-06 | [Handling user interaction](https://docs.slack.dev/interactivity/handling-user-interaction/) | Response URLs are bounded capabilities for ephemeral or in-channel interaction responses. |
 | APP-07 | [Modals](https://docs.slack.dev/surfaces/modals/) | Trigger IDs, hashes, view stacks, validation, and acknowledgement govern modal interaction. |
 | APP-08 | [Events API](https://docs.slack.dev/apis/events-api/) | Events API and Socket Mode require acknowledgements, retries, and scoped event delivery. |
+| APP-10 | [Guide to apps](https://slack.com/help/articles/360001537467-Guide-to-apps-in-Slack) | The channel header and an app mention both lead to adding an installed app to a channel. |
 | APP-09 | [Installing with OAuth](https://docs.slack.dev/authentication/installing-with-oauth/) | Revocation and uninstall disable associated tokens, commands, webhooks, and bot access. |
 
 Sources checked 2026-07-31:

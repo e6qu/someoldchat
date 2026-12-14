@@ -52,7 +52,8 @@ npm test
 The test serves `dist/pages/` from the repository root on port 18287. It checks
 the project redirect, the Storybook manager, every preview, phone widths, the
 theme switch and keyboard navigation. It also checks the demo's scripted launch,
-reset, offline messaging, search, drafts and phone navigation. The chat server
+reset, offline messaging, group DMs, membership, app access, editing, search,
+drafts and phone navigation. The chat server
 has stopped by this point.
 
 [The Storybook workflow](../../.github/workflows/storybook.yml) runs the build

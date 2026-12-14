@@ -58,15 +58,13 @@
 .choice:hover,.choice:focus-visible,.picker button:hover {background:var(--hover)}
 .choice>span:not(.avatar) {flex:1;min-width:0}
 .choice small,.choice strong {display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.choice small,#create small {color:var(--muted)}
+.choice small,.roster small {color:var(--muted)}
 .choice .icon:last-child {width:15px;margin-left:auto}
 .thumb {width:60px;border-radius:4px}
 .guide-links,.person {display:flex;gap:10px;justify-content:space-between;align-items:center;flex-wrap:wrap}
 .person {justify-content:start;padding:8px}
 .picker {display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
 .picker button {background:transparent;padding:6px;min-width:42px;border-radius:6px;border:1px solid var(--line);font-size:22px;color:var(--text)}
-#create {display:grid;gap:8px}
-#create button {justify-self:end}
 @media (max-width:800px) {
   .shell .topbar .top-search {max-width:none}
   .top-search kbd,.shell .demo-note,.channel-actions .facepile {display:none}
@@ -90,3 +88,29 @@
   .shell .composer-editor {min-height:32px;padding-block:4px}
   .shell .composer-footer {padding-block:1px}
 }
+#select-people {display:grid;gap:10px;grid-template-columns:minmax(0,1fr)}
+#select-people label {display:grid;gap:5px;font-weight:600}
+#select-people input[type=checkbox] {width:20px;height:20px;flex:none;accent-color:var(--action);margin:0}
+#select-people :is(.roster label:not([hidden]),.picker-option),.roster-row,.roster-actions,.group-pick:not([hidden]) {display:flex;align-items:center;gap:10px}
+.roster-row .choice {min-width:0}
+.roster {display:grid;grid-template-columns:minmax(0,1fr);max-height:calc(34dvh / var(--zoom, 1));overflow:auto;overscroll-behavior:contain}
+.roster label,.group-pick {padding:7px;cursor:pointer;border-radius:6px;overflow-wrap:anywhere}
+.group-pick {border:0;background:transparent;color:var(--action);text-align:left;font-weight:600}
+.roster small {display:block;font-weight:400}
+.roster label:hover,.group-pick:hover,.roster label:has(:checked) {background:var(--hover)}
+.roster-actions {justify-content:space-between;flex-wrap:wrap}
+.roster-actions button:disabled {opacity:.55;cursor:default}
+.shell-dialog .dialog-head h2 {min-width:0;overflow-wrap:anywhere}
+.shell-dialog .choice strong,.shell-dialog .choice:not([data-message],[data-room]) small {white-space:normal;overflow-wrap:anywhere}
+@media(max-width:450px) {
+  .roster-row {gap:4px}
+  .roster-row .choice {gap:7px;padding-inline:0}
+  .roster-row .choice>.icon:last-child {display:none}
+  .roster-row .button {font-size:13px;padding:6px;min-height:36px}
+  .roster-row .avatar {width:30px;height:30px}
+}
+.app-avatar {background:var(--hover);color:var(--action);align-items:center;justify-content:center}
+.app-tag {border-radius:4px;padding:2px 4px;font-size:10px;background:var(--hover);color:var(--muted)}
+#dm-settings,#message-edit,#dm-settings label,#message-edit label {display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+#message-edit textarea {resize:vertical;width:100%;font:inherit;color:var(--text);background:var(--panel);border:1px solid var(--field-line);border-radius:8px;padding:8px}
+.shell-dialog .message-text {white-space:pre-wrap;overflow-wrap:anywhere}

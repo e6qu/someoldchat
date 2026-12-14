@@ -7869,7 +7869,7 @@ func (h Handler) inviteConversation(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	rawUsers := strings.Split(fields["users"], ",")
-	if len(rawUsers) > 1000 {
+	if len(rawUsers) > domain.MaxChannelInvitees {
 		writeError(w, "too_many_users")
 		return
 	}

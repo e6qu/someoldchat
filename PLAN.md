@@ -68,9 +68,9 @@ The figures below come from `make compatibility-report` and
 | …`conforms-to-published-source` | 0 of 384 |
 | Recorded known deviations | 143 |
 | Retained legacy methods implemented | 10 of 10 |
-| User journeys in the normative catalog | 108 |
-| …cited by a browser scenario | 102 of 108 |
-| …cited by a current official Slack source assertion | 59 of 108 |
+| User journeys in the normative catalog | 110 |
+| …cited by a browser scenario | 104 of 110 |
+| …cited by a current official Slack source assertion | 61 of 110 |
 
 Delivered and gated in CI: the pinned contract catalog and compatibility
 ledger (Phase 0); portable persistence on memory, SQLite, PostgreSQL, and

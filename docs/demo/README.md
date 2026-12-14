@@ -17,6 +17,25 @@ a refresh, including queued replies. After 24 hours of inactivity the next load
 starts fresh. If storage is unavailable, changes last until the next reload.
 The demo has no accounts, real message delivery, uploads or calls.
 
+## People and apps
+
+- Open the channel name, then **Members → Add people**. Select `@creative`
+  to add Sam and Zoe to `#project-atlas`. Remove one of them to see how
+  channel membership differs from a user group. Everyone belongs to `#general`.
+- Choose **Directories → User groups** to create a handle or update a roster.
+  On phones, open the sidebar first.
+- From **DMs → New message**, choose several people. To expand an existing DM,
+  open its member list and review whether to include a copy of the message
+  history. Name the new group, hide and reopen it, or convert it to a private
+  channel from the conversation title.
+- Open **Agents & apps** from a channel. Install Skywatch, add it to the
+  channel and send `/weather`. Trail Report starts in `#field-notes` and
+  responds to `/trail`. Try removing channel access and then uninstalling.
+  Both apps use fictional data. No OAuth, location lookup or external call occurs.
+
+The [journey comparison](../../specs/journeys/comparison.md) identifies which
+behaviors are available in the server and in this single-user demo.
+
 ## Local preview
 
 Follow the [Storybook prerequisites](../storybook/README.md#run-locally).

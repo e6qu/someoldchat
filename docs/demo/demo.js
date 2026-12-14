@@ -1,20 +1,21 @@
 import '../storybook/generated/workspace.css';
 import './demo.css';
 import cover from './alpine.svg';
-import { people, portrait, launch, freshWorkspace, queueLaunch, respond } from './team.js';
+import { directoryUI, validDirectory } from './directory.js';
+import { people, apps, teammates, participants, directory, portrait, launch, freshWorkspace, queueLaunch, respond } from './team.js';
 
 const $ = selector => document.querySelector(selector);
 const dialog = $('dialog');
 const mobile = matchMedia('(max-width: 800px)');
 const key = 'sameoldchat-demo-v1';
-const channelName = /^[a-z][a-z0-9-]{0,59}$/;
 const emojis = ['🚀', '❤️', '👍', '🙌', '🎉', '🔥', '👀', '✅', '😂', '👏', '💡', '😊'];
-const teammates = Object.keys(people).filter(id => id !== 'me');
 const clock = new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit' });
 const calendar = new Intl.DateTimeFormat('en-US', { dateStyle: 'long' });
 const icon = name => `<svg class="icon" aria-hidden="true"><use href="#i-${name}"/></svg>`;
 const escape = text => String(text).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
-const name = id => people[id]?.name || '#' + id;
+const name = id => state.dmNames[id] || people[id]?.name || apps[id]?.name || state.groupDMs[id]?.filter(i => i !== 'me').map(i => people[i].name).join(', ') || '#' + id;
+const directs = () => [...Object.keys(state.groupDMs), ...teammates];
+const kind = id => state.groupDMs[id] ? 'people' : state.privateRooms.includes(id) ? 'lock' : 'hash';
 const find = id => state.messages.find(m => m.id === id);
 const replies = id => state.messages.filter(m => m.parent === id);
 const draftKey = parent => parent ? 'thread:' + parent : 'room:' + state.active;
@@ -24,14 +25,14 @@ const button = (action, label, content, cls = 'header-button', extra = '') =>
 
 // Ignore stale or malformed tab data before using identifiers in markup.
 function validWorkspace(saved) {
-  const room = id => Object.hasOwn(saved.channels, id) || teammates.includes(id);
-  const message = m => room(m.room) && Object.hasOwn(people, m.author) &&
+  const room = id => Object.hasOwn(saved.channels, id) || Object.hasOwn(saved.groupDMs, id) || teammates.includes(id);
+  const message = m => room(m.room) && (Object.hasOwn(people, m.author) || Object.hasOwn(apps, m.author)) &&
     typeof m.text === 'string' && Number.isFinite(m.time) &&
     Object.entries(m.reactions || {}).every(([emoji, count]) => emojis.includes(emoji) && Number.isInteger(count)) &&
     (!m.mine || m.mine.every(emoji => emojis.includes(emoji)));
   const ids = new Set(saved.messages.map(m => m.id));
   return Object.hasOwn(saved.channels, launch) &&
-    Object.keys(saved.channels).every(id => channelName.test(id) && !(id in people)) &&
+    validDirectory(saved) &&
     room(saved.active) && saved.stars.every(room) && saved.unread.every(id => ids.has(id)) &&
     saved.messages.every(m => /^(?:cover|go|\d+)$/.test(m.id) && message(m) && (!m.parent || ids.has(m.parent))) &&
     saved.pending.every(m => message(m) && (!m.parent || ids.has(m.parent))) &&
@@ -43,6 +44,10 @@ function validWorkspace(saved) {
 function restore() {
   try {
     const saved = JSON.parse(sessionStorage.getItem(key));
+    if (saved && !saved.members) {
+      Object.assign(saved, directory());
+      for (const id of Object.keys(saved.channels)) saved.members[id] ??= ['me', 'maya'];
+    }
     if (saved && Date.now() - saved.updated < 86400000 && validWorkspace(saved)) return saved;
   } catch { /* Storage is optional in private windows. */ }
   return freshWorkspace();
@@ -65,6 +70,7 @@ function save() {
 }
 
 function avatar(id, cls = 'avatar') {
+  if (apps[id]) return `<span class="${cls} app-avatar">${icon('apps')}</span>`;
   return `<span class="${cls}">${portrait(id)}${cls.includes('side-avatar') || cls === 'self-avatar' ? '<span class="presence-dot"></span>' : ''}</span>`;
 }
 
@@ -96,8 +102,8 @@ function section(label, rooms) {
         const count = state.unread.filter(mid => find(mid)?.room === id).length;
         return `<div class="side-row">
           <button type="button" class="side-link${count ? ' is-unread' : ''}" data-action="room" data-room="${id}" ${id === state.active ? 'aria-current="page"' : ''}>
-            ${people[id] ? avatar(id, 'side-avatar') : `<span class="side-icon">${icon('hash')}</span>`}
-            <span class="side-text">${people[id]?.name || id}</span>${count ? `<span class="badge">${count}</span>` : ''}
+            ${people[id] ? avatar(id, 'side-avatar') : `<span class="side-icon">${icon(kind(id))}</span>`}
+            <span class="side-text">${state.groupDMs[id] ? escape(name(id)) : people[id]?.name || id}</span>${count ? `<span class="badge">${count}</span>` : ''}
           </button></div>`;
       }).join('')}
       ${label === 'Channels' ? `<button class="side-add" data-action="create"><span class="side-icon">${icon('plus')}</span>Add channels</button>` : ''}
@@ -109,18 +115,18 @@ function renderSidebar() {
   const offset = $('.sidebar-scroll')?.scrollTop || 0;
   $('.sidebar').innerHTML = `
     <div class="sidebar-head"><button class="workspace-button" data-action="guide">Northstar ${icon('chevron')}</button>
-      ${button('dms', 'New message', icon('compose'), 'compose-button')}</div>
+      ${button('new-dm', 'New message', icon('compose'), 'compose-button')}</div>
     <div class="sidebar-scroll">
-      <div class="sidebar-top">${[['threads','Threads'],['send','Drafts'],['people','Directories'],['saved','Saved']].map(([id, label]) =>
+      <div class="sidebar-top">${[['threads','Threads'],['send','Drafts'],['people','Directories'],['apps','Apps'],['saved','Saved']].map(([id, label]) =>
         `<button class="side-link" data-action="${id}"><span class="side-icon">${icon(id)}</span>${label}</button>`).join('')}</div>
       ${section('Starred', state.stars)}
       ${section('Channels', Object.keys(state.channels).filter(id => !state.stars.includes(id)))}
-      ${section('Direct messages', teammates.filter(id => !state.stars.includes(id)))}
+      ${section('Direct messages', directs().filter(id => !state.stars.includes(id) && !state.closed.includes(id)))}
     </div>`;
   $('.sidebar-scroll').scrollTop = offset;
   $('.rail .rail-dot')?.remove();
   const inbox = $('.rail [data-action=dms]');
-  const unread = state.unread.filter(id => people[find(id)?.room]).length;
+  const unread = state.unread.filter(id => directs().includes(find(id)?.room)).length;
   inbox.setAttribute('aria-label', unread ? 'DMs, ' + unread + ' unread' : 'DMs');
   if (unread) inbox.insertAdjacentHTML('beforeend', '<span class="rail-dot"></span>');
   layout();
@@ -146,16 +152,17 @@ function layout() {
 function header() {
   const id = state.active;
   const starred = state.stars.includes(id);
+  const members = participants(state, id);
   return `<header class="channel-header"><div class="channel-header-row">
     <div class="channel-identity">
       <div class="header-star">${button('star', starred ? 'Remove from starred' : 'Star conversation', icon('star'), 'header-button', `aria-pressed="${starred}"`)}</div>
       <h1 class="channel-title"><button class="channel-name-button" data-action="details">
-        ${people[id] ? avatar(id, 'side-avatar') : `<span class="channel-kind-icon">${icon('hash')}</span>`}
-        <span class="channel-name-text">${people[id]?.name || id}</span></button></h1>
+        ${people[id] ? avatar(id, 'side-avatar') : `<span class="channel-kind-icon">${icon(kind(id))}</span>`}
+        <span class="channel-name-text">${state.groupDMs[id] ? escape(name(id)) : people[id]?.name || id}</span></button></h1>
     </div>
     <div class="channel-actions">
-      ${people[id] ? '' : button('people','5 channel members', `<span class="faces">${teammates.slice(0,3).map(i => avatar(i)).join('')}</span>5`, 'facepile')}
-      ${button('search', 'Search messages', icon('search'))}
+      ${button('members', members.length + ' members', `<span class="faces">${members.slice(-3).map(i => avatar(i)).join('')}</span>${members.length}`, 'facepile')}
+      ${button('search-room', 'Search messages', icon('search'))}
       ${button('details', 'Conversation details', icon('kebab'))}
     </div></div>
     <nav class="channel-tabs" aria-label="Conversation">
@@ -173,7 +180,7 @@ function composer(parent = '') {
         ${[['bold','Bold','<b>B</b>'],['italic','Italic','<em>I</em>'],['strike','Strikethrough','<s>S</s>'],['code','Code','&lt;/&gt;']].map(([id, label, glyph]) =>
           button(id, label, glyph, 'composer-tool')).join('')}
       </div>
-      <textarea class="composer-editor" rows="1" maxlength="4000" aria-label="${label}" placeholder="${label}"></textarea>
+      <textarea class="composer-editor" rows="1" maxlength="4000" aria-label="${escape(label)}" placeholder="${escape(label)}"></textarea>
       <div class="composer-footer"><div class="composer-toolbar">
         ${button('format','Aa · Formatting','Aa','composer-tool', `aria-pressed="${!parent}"`)}
         ${button('emoji','Insert emoji','☺','composer-tool')}
@@ -202,9 +209,9 @@ function article(m, inside = false) {
   return `<article class="message" data-id="${m.id}" tabindex="0" aria-label="Message from ${name(m.author)}">
     <div class="message-gutter">${avatar(m.author)}</div>
     <div class="message-body">
-      <div class="message-head"><button class="author" data-action="member" data-member="${m.author}">${name(m.author)}</button>
+      <div class="message-head"><button class="author" data-action="${apps[m.author] ? 'app' : 'member'}" data-app="${m.author}" data-member="${m.author}">${name(m.author)}</button>${apps[m.author] ? '<small class="app-tag">APP</small>' : ''}
         <time class="time">${clock.format(m.time)}</time>${m.pinned ? icon('pin') : ''}${m.saved ? icon('saved') : ''}</div>
-      <p class="message-text">${messageText(m.text)}</p>
+      <p class="message-text">${messageText(m.text)}${m.edited ? ' <small class="time">(edited)</small>' : ''}</p>
       ${m.file ? `<button class="cover" data-action="cover" aria-label="Preview Alpine Lakes cover"><img src="${cover}" width="840" height="336" alt="Alpine Lakes · A weekend in the high country"></button>` : ''}
       ${Object.keys(reacts).length ? `<div class="reactions">
         ${Object.entries(reacts).map(([emoji,count]) => button('react', `React with ${emoji} · ${count}`, `<span>${emoji}</span>${count}`, 'chip', `data-emoji="${emoji}" aria-pressed="${!!m.mine?.includes(emoji)}"`)).join('')}
@@ -216,6 +223,7 @@ function article(m, inside = false) {
         <span class="thread-view">View thread</span></button>` : ''}
     </div>
     <div class="message-actions">
+      ${m.author === 'me' && !m.deleted ? button('manage-message','Manage message',icon('kebab'),'message-action') : ''}
       ${button('reaction','Add reaction','☺＋','message-action')}
       ${inside ? '' : button('thread','Reply in thread',icon('threads'),'message-action')}
       ${button('pin',m.pinned ? 'Unpin message' : 'Pin message',icon('pin'),'message-action',`aria-pressed="${!!m.pinned}"`)}
@@ -263,7 +271,7 @@ function render() {
     <div class="timeline-wrap"><section class="timeline" id="timeline" tabindex="0" aria-label="Messages"></section></div>
     ${composer()}
     ${thread ? `<aside class="thread" aria-label="Thread">
-      <div class="thread-heading"><h2>Thread</h2><span class="thread-channel">${name(state.active)}</span>${button('close-thread','Close thread',icon('close'),'thread-close')}</div>
+      <div class="thread-heading"><h2>Thread</h2><span class="thread-channel">${escape(name(state.active))}</span>${button('close-thread','Close thread',icon('close'),'thread-close')}</div>
       <div id="thread-messages" tabindex="0" role="region" aria-label="Thread messages"></div>
       ${composer(thread)}</aside>` : ''}`;
   for (const form of document.querySelectorAll('.composer')) {
@@ -277,6 +285,8 @@ function render() {
 function navigate(room, parent = '', id = '') {
   if (dialog.open) dialog.close();
   drawer = false;
+  collapsed.delete(state.stars.includes(room) ? 'Starred' : state.channels[room] ? 'Channels' : 'Direct messages');
+  state.closed = state.closed.filter(id => id !== room);
   state.active = room;
   thread = parent;
   state.unread = state.unread.filter(mid => find(mid)?.room !== room);
@@ -308,6 +318,7 @@ function schedule() {
     message.incoming = true;
     state.messages.push(message);
     if (message.room !== state.active) {
+      state.closed = state.closed.filter(id => id !== message.room);
       state.unread.push(message.id);
       renderSidebar();
     } else updateFeed();
@@ -329,11 +340,35 @@ function updateDraft(input) {
   save();
 }
 
+function sendCommand(id, parent = '') {
+  const app = apps[id];
+  if (!state.installations[id]?.includes(state.active)) {
+    directoryAction('app', { app: id });
+    return false;
+  }
+  state.messages.push({ id: String(state.messages.length), room: state.active, author: id, text: app.reply, time: Date.now(), parent });
+  updateFeed();
+  const feed = $(parent ? '#thread-messages' : '#timeline');
+  feed.scrollTop = feed.scrollHeight;
+  say(app.name + ' · ' + app.reply);
+  save();
+  return true;
+}
+
 function send(form) {
   const input = form.querySelector('textarea');
   const text = input.value.trim();
   if (!text) return;
   const parent = form.dataset.parent;
+  const app = Object.keys(apps).find(id => apps[id].command === text);
+  if (app) {
+    if (sendCommand(app, parent)) {
+      input.value = '';
+      updateDraft(input);
+      input.focus();
+    }
+    return;
+  }
   const message = { text, room: state.active, author: 'me', time: Date.now(), parent, id: String(state.messages.length) };
   state.messages.push(message);
   input.value = '';
@@ -358,11 +393,55 @@ function react(message, emoji) {
   schedule();
 }
 
+function manageMessage(message, remove) {
+  if (message.author !== 'me' || message.deleted) return;
+  if (remove) {
+    modal('Delete message?', `<p class="message-text">${escape(message.text)}</p>
+      <button class="button primary" id="delete-confirm">Delete message</button>`);
+    dialog.querySelector('#delete-confirm').onclick = () => {
+      // Preserve the ID so replies and pending events never point to a different message.
+      message.deleted = true;
+      message.text = 'This message was deleted.';
+      message.edited = message.saved = message.pinned = false;
+      message.mine = [];
+      message.reactions = {};
+      dialog.close();
+      updateFeed();
+      save();
+      say('Message deleted.');
+    };
+    return;
+  }
+  modal('Manage message', `<form id="message-edit"><label>Edit message<textarea required maxlength="4000" rows="4"></textarea></label>
+    <div class="roster-actions"><button type="button" class="button" id="delete-message">Delete message</button>
+    <button class="button primary" type="submit">Save changes</button></div></form>`);
+  const input = dialog.querySelector('textarea');
+  input.value = message.text;
+  input.focus();
+  input.oninput = () => input.setCustomValidity('');
+  input.form.onsubmit = event => {
+    event.preventDefault();
+    if (!input.value.trim()) {
+      input.setCustomValidity('Enter a message.');
+      input.reportValidity();
+      return;
+    }
+    message.text = input.value.trim();
+    message.edited = true;
+    dialog.close();
+    updateFeed();
+    save();
+    say('Message updated.');
+  };
+  dialog.querySelector('#delete-message').onclick = () => manageMessage(message, true);
+}
+
 function modal(title, body) {
   dialog.innerHTML = `<div class="dialog-head"><h2 id="modal-title">${escape(title)}</h2>${button('close','Close',icon('close'),'dialog-close')}</div>
     <div class="dialog-body">${body}</div>`;
   if (!dialog.open) dialog.showModal();
-  dialog.querySelector('input, .dialog-body button')?.focus();
+  dialog.querySelector('input, textarea, .dialog-body button')?.focus();
+  dialog.querySelector('.dialog-body').scrollTop = 0;
 }
 
 function choice(action, title, caption, glyph, attributes = '') {
@@ -376,14 +455,16 @@ function guide() {
     ${choice('launch',state.launched ? 'View the launch' : 'Launch the guide','Watch the team publish Alpine Lakes, then check your DMs.', '🚀')}
     ${choice('jump','Review the artwork','Open the cover thread and leave a reply for Leo.',icon('threads'),'data-message="cover" data-thread="cover"')}
     ${choice('room','Ask Maya for an update','Send “status” in a direct message.',avatar('maya'),'data-room="maya"')}
+    ${choice('members','Manage members','Add teammates or a user group to this conversation.',icon('people'))}
+    ${choice('apps','Try apps','Connect Skywatch to a channel and post /weather.',icon('apps'))}
     <div class="guide-links"><a href="../storybook/">View Storybook</a><button type="button" class="button" data-action="reset">Reset demo</button></div>`);
 }
 
 function roomChoice(id) {
   const recent = state.messages.findLast(m => m.room === id);
   const count = state.unread.filter(mid => find(mid)?.room === id).length;
-  return choice('room', name(id) + (count ? ` (${count} new)` : ''), recent?.text || state.channels[id],
-    people[id] ? avatar(id) : icon('hash'), `data-room="${id}"`);
+  return choice('room', name(id) + (count ? ` (${count} new)` : ''), recent?.text || state.channels[id] || 'Start a conversation',
+    people[id] ? avatar(id) : icon(kind(id)), `data-room="${id}"`);
 }
 
 function messageChoice(m) {
@@ -396,13 +477,13 @@ function results(title, items, empty) {
   modal(title, items.join('') || `<p>${empty}</p>`);
 }
 
-function search() {
-  modal('Search Northstar', '<input type="search" aria-label="Search conversations and messages" placeholder="Search channels, people and messages"><div id="results"></div>');
+function search(scoped = false) {
+  modal(scoped ? 'Search ' + name(state.active) : 'Search Northstar', '<input type="search" aria-label="Search conversations and messages" placeholder="Search channels, people and messages"><div id="results"></div>');
   const input = dialog.querySelector('input');
   function filter() {
     const q = input.value.trim().toLowerCase();
-    const rooms = [...Object.keys(state.channels), ...teammates].filter(id => name(id).toLowerCase().includes(q));
-    const messages = q ? state.messages.filter(m => m.text.toLowerCase().includes(q)).reverse() : [];
+    const rooms = scoped ? [] : [...Object.keys(state.channels), ...directs()].filter(id => name(id).toLowerCase().includes(q));
+    const messages = (q || scoped) ? state.messages.filter(m => (!scoped || m.room === state.active) && m.text.toLowerCase().includes(q)).reverse() : [];
     $('#results').innerHTML = rooms.map(roomChoice).join('') + messages.map(messageChoice).join('') || '<p role="status">No matches. Try “cover” or “Maya”.</p>';
   }
   input.addEventListener('input', filter);
@@ -413,13 +494,8 @@ function search() {
   filter();
 }
 
-function createChannel() {
-  modal('Create a channel', `<form id="create">
-    <label for="channel-name">Channel name</label>
-    <input id="channel-name" placeholder="weekend-plans" required type="text" maxlength="60">
-    <small>Start with a letter. Use lowercase letters, numbers and hyphens.</small>
-    <button class="button primary" type="submit">Create channel</button></form>`);
-  $('#channel-name').addEventListener('input', event => event.target.setCustomValidity(''));
+function directoryAction(action, data) {
+  return directoryUI({ state, dialog, modal, choice, icon, avatar, escape, name, navigate, save, say, sendCommand })(action, data);
 }
 
 function picker(onPick, choices = emojis) {
@@ -444,23 +520,6 @@ function insert(input, before, after = '') {
 document.addEventListener('submit', event => {
   event.preventDefault();
   if (event.target.matches('.composer')) return send(event.target);
-  if (event.target.id === 'create') {
-    const input = $('#channel-name');
-    if (!channelName.test(input.value)) {
-      input.setCustomValidity('Start with a letter. Use lowercase letters, numbers and hyphens.');
-      input.reportValidity();
-      return;
-    }
-    if (input.value in state.channels || input.value in people) {
-      input.setCustomValidity('That name is taken. Please choose another one.');
-      input.reportValidity();
-      return;
-    }
-    state.channels[input.value] = 'Created in your demo workspace';
-    collapsed.delete('Channels');
-    navigate(input.value);
-    $('.composer textarea').focus();
-  }
 });
 
 document.addEventListener('input', event => {
@@ -500,6 +559,7 @@ document.addEventListener('click', event => {
   if (!target) return;
   event.preventDefault();
   const { action, room, member, label } = target.dataset;
+  if (directoryAction(action, target.dataset)) return;
   const message = find(target.closest('article')?.dataset.id);
   const input = target.closest('form')?.querySelector('textarea');
   const current = state.active;
@@ -551,7 +611,6 @@ document.addEventListener('click', event => {
       $('[data-action=star]')?.focus();
       save();
       break;
-    case 'create': createChannel(); break;
     case 'thread': navigate(current, message.id); break;
     case 'close-thread': navigate(current, '', thread); break;
     case 'jump': {
@@ -564,8 +623,10 @@ document.addEventListener('click', event => {
         choice('jump', name(m.room) + ' · ' + replies(m.id).length + ' replies', m.text, avatar(m.author), `data-message="${m.id}" data-thread="${m.id}"`)), 'No threads yet.');
       break;
     case 'recent': results('Recent conversations', [...new Set(latest.map(m => m.room))].map(roomChoice)); break;
-    case 'dms': results('Direct messages', teammates.map(roomChoice)); break;
-    case 'people': results('People', teammates.map(id => choice('member', name(id), people[id].role, avatar(id), `data-member="${id}"`))); break;
+    case 'dms': modal('Direct messages', choice('new-dm', 'New message', 'Choose one or more teammates', icon('compose')) +
+      directs().map(roomChoice).join('')); break;
+    case 'people': modal('Directories', choice('groups', 'User groups', 'Manage group membership', icon('people')) +
+      teammates.map(id => choice('member', name(id), people[id].role, avatar(id), `data-member="${id}"`)).join('')); break;
     case 'profile': case 'member': {
       const id = member || 'me';
       modal(name(id), `<div class="person">${avatar(id)}<strong>${people[id].role}</strong></div>` +
@@ -579,11 +640,6 @@ document.addEventListener('click', event => {
         return kind === 'room' ? choice('room',name(id),text,icon('compose'),`data-room="${id}"`) :
           choice('jump',name(find(id).room),text,icon('threads'),`data-message="${id}" data-thread="${id}"`);
       }), 'Start typing a message and switch conversations to keep a draft here.');
-      break;
-    case 'details':
-      modal(name(current), `<p>${escape(state.channels[current] || people[current].role)}</p>` +
-        choice('star', starred ? 'Remove from starred' : 'Star conversation','Organize your sidebar',icon('star')) +
-        choice('people','People','Meet the Northstar team',icon('people')));
       break;
     case 'files': case 'room-files':
       results('Files',latest.filter(m => m.file && (action === 'files' || m.room === current)).map(m =>
@@ -602,8 +658,10 @@ document.addEventListener('click', event => {
       break;
     }
     case 'search': search(); break;
+    case 'search-room': search(true); break;
     case 'emoji': picker(value => insert(input, value)); break;
-    case 'mention': picker(value => insert(input, value + ' '), teammates.map(id => '@' + name(id).split(' ')[0])); break;
+    case 'mention': picker(value => insert(input, value + ' '), [...teammates.map(id => '@' + name(id).split(' ')[0]), ...Object.keys(state.groups).map(key => '@' + key)]); break;
+    case 'manage-message': manageMessage(message, false); break;
     case 'react': react(message, target.dataset.emoji); break;
     case 'reaction': picker(value => react(message, value)); break;
     case 'format': {
