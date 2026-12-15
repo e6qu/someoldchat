@@ -30,9 +30,12 @@ memory and SQLite, which are single-replica, it is held in process.
 
 Each webhook belongs to one workspace, application, and conversation. The
 endpoint does not accept a channel override. The secret is returned once — by
-the internal administrative API, or in the `incoming_webhook` object of the
-`oauth.v2.access` response when an install requested the `incoming-webhook`
-scope — and stored only as a SHA-256 hash.
+the internal administrative API, on the owner's installation result page,
+or in the `incoming_webhook` object of the `oauth.v2.access` response — and
+stored only as a SHA-256 hash. [Install a test app](slack-apps/README.md)
+with the `incoming-webhook` bot scope and choose a channel. The developer
+console lists bindings only for channels the owner belongs to. Disable a
+binding there and reinstall to obtain a new URL.
 
 The returned `url` is absolute and names this deployment, never
 `hooks.slack.com`: it is built from `-auth-public-url` when that is configured

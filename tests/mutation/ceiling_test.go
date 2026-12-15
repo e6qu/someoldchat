@@ -95,4 +95,8 @@ package mutation
 // 60 to 59: measured after the handlers began honouring the arguments the
 // pinned SDKs send; the guards those arguments reach are now exercised by
 // tests that refuse their mutants.
-const survivingGuardCeiling = 59
+//
+// 59 to 56: deactivated app owners cannot read credentials, ordinary members
+// cannot toggle workspace webhooks, and non-owners cannot set app icons.
+// These tests kill GetDeveloperApp, AdminSetIncomingWebhookEnabled and SetAppIcon.
+const survivingGuardCeiling = 56

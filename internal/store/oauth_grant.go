@@ -25,6 +25,11 @@ func OAuthRedirectMatches(authorized, presented string) bool {
 // then becomes the issued credential, and its refresh token and expiry come
 // with it.
 func OAuthGrantIssue(grant domain.OAuthCode, requested domain.TokenType, accessToken string, token domain.OAuthToken) (domain.TokenType, string, domain.OAuthToken, error) {
+	// A user-only exchange may never turn the bot's permissions into an
+	// installer token via the combined legacy Scopes fallback.
+	if requested == domain.TokenUser && len(grant.UserScopes) == 0 && len(grant.BotScopes) > 0 {
+		return "", "", domain.OAuthToken{}, ErrNotFound
+	}
 	if requested != domain.TokenBot || len(domain.NormalizeScopes(grant.BotScopes)) != 0 || grant.BotID != "" {
 		return requested, accessToken, token, nil
 	}
@@ -39,4 +44,23 @@ func OAuthGrantIssue(grant domain.OAuthCode, requested domain.TokenType, accessT
 	token.AuthedUserRefreshToken = ""
 	token.AuthedUserExpiresAt = time.Time{}
 	return domain.TokenUser, accessToken, token, nil
+}
+
+// AddOAuthScopes carries live v2 grants forward on reinstall. The caller reads
+// this app's authorizations in the installing workspace within the redemption
+// transaction. Never introduce a token class that was not requested, cross
+// installer identities or revive a revoked credential.
+func AddOAuthScopes(grant domain.OAuthCode, existing []domain.AppAuthorization) domain.OAuthCode {
+	for _, value := range existing {
+		if value.WorkspaceID != grant.WorkspaceID {
+			continue
+		}
+		switch {
+		case value.TokenType == domain.TokenBot && len(grant.BotScopes) > 0 && value.BotID == grant.BotID && value.UserID == grant.BotUserID:
+			grant.BotScopes = domain.NormalizeScopes(append(grant.BotScopes, value.Scopes...))
+		case value.TokenType == domain.TokenUser && len(grant.UserScopes) > 0 && value.UserID == grant.UserID:
+			grant.UserScopes = domain.NormalizeScopes(append(grant.UserScopes, value.Scopes...))
+		}
+	}
+	return grant
 }

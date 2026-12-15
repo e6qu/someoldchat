@@ -519,6 +519,7 @@ func (s *Store) DeleteApp(ctx context.Context, appID domain.AppID, ownerID domai
 		}
 		for _, statement := range []string{
 			`UPDATE app_installations SET enabled = 0 WHERE app_id = ?`,
+			`DELETE FROM app_user_connections WHERE app_id = ?`,
 			`UPDATE tokens SET revoked = 1 WHERE app_id = ?`,
 			`UPDATE app_tokens SET revoked = 1 WHERE app_id = ?`,
 			`UPDATE incoming_webhooks SET enabled = 0 WHERE app_id = ?`,
@@ -551,4 +552,58 @@ func (s *Store) DeleteApp(ctx context.Context, appID domain.AppID, ownerID domai
 		}
 		return tx.Commit()
 	})
+}
+
+// Serialize reports with uninstall, and commit status and outbox together.
+// A repeated report for a member must not publish a second event.
+func (s *Store) ApplyAppConnections(ctx context.Context, workspace domain.WorkspaceID, app domain.AppID, changes []store.AppConnectionChange) (domain.AppConnectionResult, error) {
+	var result domain.AppConnectionResult
+	tx, err := s.beginWrite(ctx)
+	if err != nil {
+		return result, err
+	}
+	defer tx.Rollback()
+	lock, err := tx.ExecContext(ctx, `UPDATE app_installations SET enabled = 1 WHERE app_id = ? AND workspace_id = ? AND enabled = 1`, app, workspace)
+	if err != nil {
+		return result, err
+	}
+	if n, err := lock.RowsAffected(); err != nil {
+		return result, err
+	} else if n == 0 {
+		return result, store.ErrNotFound
+	}
+	for _, change := range changes {
+		id := change.UserID
+		var active int
+		if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM users u
+			JOIN workspace_members m ON m.workspace_id = u.workspace_id AND m.user_id = u.id
+			WHERE u.workspace_id = ? AND u.id = ? AND u.deleted = 0 AND m.active = 1`, workspace, id).Scan(&active); err != nil {
+			return domain.AppConnectionResult{}, err
+		}
+		if active == 0 {
+			result.Missing = append(result.Missing, id)
+			continue
+		}
+		write, err := tx.ExecContext(ctx, `INSERT INTO app_user_connections(app_id, workspace_id, user_id, status)
+			VALUES (?, ?, ?, ?) ON CONFLICT(app_id, workspace_id, user_id) DO UPDATE SET status = excluded.status
+			WHERE app_user_connections.status <> excluded.status`, app, workspace, id, string(change.Status))
+		if err != nil {
+			return domain.AppConnectionResult{}, classify(err)
+		}
+		n, err := write.RowsAffected()
+		if err != nil {
+			return domain.AppConnectionResult{}, err
+		}
+		if n == 0 {
+			continue
+		}
+		if err := insertOutbox(ctx, tx, change.Event); err != nil {
+			return domain.AppConnectionResult{}, err
+		}
+		result.Changed = append(result.Changed, id)
+	}
+	if err := tx.Commit(); err != nil {
+		return domain.AppConnectionResult{}, err
+	}
+	return result, nil
 }

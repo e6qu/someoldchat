@@ -260,6 +260,10 @@ type Service interface {
 	AdminDisconnectSharedConversation(context.Context, domain.WorkspaceID, domain.UserID, domain.ConversationID, []domain.WorkspaceID) error
 	AdminConnectedChannelInfo(context.Context, domain.WorkspaceID, domain.UserID, []domain.ConversationID, []domain.WorkspaceID, domain.PageRequest) ([]domain.ConnectedChannelInfo, bool, domain.Cursor, error)
 	OAuthExchange(context.Context, string, string, string, string) (domain.OAuthToken, error)
+	UninstallDeveloperApp(context.Context, domain.WorkspaceID, domain.UserID, domain.AppID) error
+	ListDeveloperWebhooks(context.Context, domain.WorkspaceID, domain.UserID, domain.AppID) ([]domain.DeveloperWebhook, error)
+	DisableDeveloperWebhook(context.Context, domain.WorkspaceID, domain.UserID, domain.AppID, domain.IncomingWebhookID) error
+	InstallDeveloperApp(context.Context, domain.WorkspaceID, domain.UserID, domain.AppID, int64, domain.ConversationID) (domain.OAuthToken, error)
 	OAuthV2Exchange(context.Context, string, string, string, string, bool) (domain.OAuthToken, error)
 	OAuthV2Refresh(context.Context, string, string, string) (domain.OAuthToken, error)
 	OAuthV2ExchangeToken(context.Context, string, string, string) (domain.OAuthToken, error)
@@ -358,6 +362,7 @@ type Service interface {
 	AppExternalAuthProviders(context.Context, domain.WorkspaceID, domain.UserID, domain.AppID) ([]domain.ExternalAuthProvider, error)
 	StartExternalAuthConnection(context.Context, domain.WorkspaceID, domain.UserID, domain.AppID, string, string) (string, error)
 	CompleteExternalAuthConnection(context.Context, domain.WorkspaceID, domain.UserID, domain.AppID, string, string, string, string) error
+	BulkUpdateUserAppConnections(context.Context, domain.WorkspaceID, domain.UserID, domain.AppID, []domain.UserID, []domain.UserID) (domain.AppConnectionResult, error)
 	// UpdateUserAppConnection records an app's report of a member's
 	// connection: the member and the status follow the app.
 	UpdateUserAppConnection(context.Context, domain.WorkspaceID, domain.UserID, domain.AppID, domain.UserID, domain.AppUserConnection) error

@@ -62,9 +62,9 @@ The figures below come from `make compatibility-report` and
 
 | Measure | Value |
 |---|---|
-| Current Slack Web API methods implemented | 340 of 384 |
-| …with method-level evidence | 340 of 384 |
-| …`behavior-compatible` or better | 270 of 384 |
+| Current Slack Web API methods implemented | 341 of 384 |
+| …with method-level evidence | 341 of 384 |
+| …`behavior-compatible` or better | 271 of 384 |
 | …`conforms-to-published-source` | 0 of 384 |
 | Recorded known deviations | 143 |
 | Retained legacy methods implemented | 10 of 10 |
@@ -95,8 +95,8 @@ the `make journey-check` report.
 
 ### Newly published upstream contracts
 
-The current catalog has 44 methods without handlers. The latest refresh
-added 23 of those methods and the `managed_app_deleted` event. Both that
+The current catalog has 43 methods without handlers. The latest refresh
+added 22 of those remaining methods and the `managed_app_deleted` event. Both that
 event and `message.session` need qualification. See the
 [product gap audit](specs/product-gap-audit.md#web-api-and-app-platform-gaps).
 Existing method claims remain protected by the passing contract ratchet.

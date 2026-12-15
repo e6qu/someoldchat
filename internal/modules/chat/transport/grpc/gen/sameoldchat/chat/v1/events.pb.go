@@ -521,8 +521,10 @@ type AppEventLease struct {
 	// The event_ids of this record's fanned-out callbacks the app already
 	// accepted; a retry re-posts only the others.
 	DeliveredEventIds []string `protobuf:"bytes,5,rep,name=delivered_event_ids,json=deliveredEventIds,proto3" json:"delivered_event_ids,omitempty"`
-	unknownFields     protoimpl.UnknownFields
-	sizeCache         protoimpl.SizeCache
+	// Subscription-filtered callbacks for records that fan out.
+	SocketCallbacks [][]byte `protobuf:"bytes,6,rep,name=socket_callbacks,json=socketCallbacks,proto3" json:"socket_callbacks,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *AppEventLease) Reset() {
@@ -586,6 +588,13 @@ func (x *AppEventLease) GetFound() bool {
 func (x *AppEventLease) GetDeliveredEventIds() []string {
 	if x != nil {
 		return x.DeliveredEventIds
+	}
+	return nil
+}
+
+func (x *AppEventLease) GetSocketCallbacks() [][]byte {
+	if x != nil {
+		return x.SocketCallbacks
 	}
 	return nil
 }
@@ -846,13 +855,14 @@ const file_sameoldchat_chat_v1_events_proto_rawDesc = "" +
 	"\asurface\x18\x02 \x01(\tR\asurface\x12\x14\n" +
 	"\x05owner\x18\x03 \x01(\tR\x05owner\x12\x1f\n" +
 	"\vlease_nanos\x18\x04 \x01(\x03R\n" +
-	"leaseNanos\"\xcc\x01\n" +
+	"leaseNanos\"\xf7\x01\n" +
 	"\rAppEventLease\x128\n" +
 	"\x06record\x18\x01 \x01(\v2 .sameoldchat.chat.v1.EventRecordR\x06record\x12\x18\n" +
 	"\aattempt\x18\x02 \x01(\x05R\aattempt\x12!\n" +
 	"\fretry_reason\x18\x03 \x01(\tR\vretryReason\x12\x14\n" +
 	"\x05found\x18\x04 \x01(\bR\x05found\x12.\n" +
-	"\x13delivered_event_ids\x18\x05 \x03(\tR\x11deliveredEventIds\"w\n" +
+	"\x13delivered_event_ids\x18\x05 \x03(\tR\x11deliveredEventIds\x12)\n" +
+	"\x10socket_callbacks\x18\x06 \x03(\fR\x0fsocketCallbacks\"w\n" +
 	"\x12AppEventAckRequest\x12\x15\n" +
 	"\x06app_id\x18\x01 \x01(\tR\x05appId\x12\x18\n" +
 	"\asurface\x18\x02 \x01(\tR\asurface\x12\x14\n" +

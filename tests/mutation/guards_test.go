@@ -563,7 +563,13 @@ func repoRoot(t *testing.T) string {
 	}
 	for {
 		if _, err := os.Stat(filepath.Join(dir, "go.mod")); err == nil {
-			return dir
+			// Go applies overlays to physical paths. A symlinked workspace
+			// (including /tmp on macOS) otherwise tests the original file.
+			physical, err := filepath.EvalSymlinks(dir)
+			if err != nil {
+				t.Fatal(err)
+			}
+			return physical
 		}
 		parent := filepath.Dir(dir)
 		if parent == dir {

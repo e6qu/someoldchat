@@ -1871,7 +1871,7 @@ func publishedIntegrationRepositoryContract(t *testing.T, open opener) {
 		if err := repository.CreateOAuthCode(ctx, domain.OAuthCode{Code: code, ClientID: clientID, WorkspaceID: workspaceID, UserID: userID, Scopes: []string{"chat:write", " users:read ", "chat:write"}, RedirectURI: redirect, Nonce: "nonce-" + suffix, AuthorizedAt: authorizedAt}); err != nil {
 			t.Fatal(err)
 		}
-		token, err := repository.ExchangeOAuthCode(ctx, clientID, "secret", code, redirect, "access-"+suffix, domain.OAuthToken{TokenType: "user"})
+		token, err := repository.ExchangeOAuthCode(ctx, domain.OAuthClient{ID: clientID, SecretHash: domain.HashToken("secret")}, code, redirect, "access-"+suffix, domain.OAuthToken{TokenType: "user"})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -1883,7 +1883,7 @@ func publishedIntegrationRepositoryContract(t *testing.T, open opener) {
 		if token.AppID != client.AppID || token.WorkspaceID != workspaceID || token.UserID != userID || fmt.Sprint(token.Scopes) != "[chat:write users:read]" {
 			t.Fatalf("token=%+v", token)
 		}
-		if _, err := repository.ExchangeOAuthCode(ctx, clientID, "secret", code, redirect, "access-replay-"+suffix, domain.OAuthToken{}); !errors.Is(err, store.ErrNotFound) {
+		if _, err := repository.ExchangeOAuthCode(ctx, domain.OAuthClient{ID: clientID, SecretHash: domain.HashToken("secret")}, code, redirect, "access-replay-"+suffix, domain.OAuthToken{}); !errors.Is(err, store.ErrNotFound) {
 			t.Fatalf("replayed OAuth code error=%v, want ErrNotFound", err)
 		}
 	})
@@ -3087,6 +3087,31 @@ func externalCredentialKeepsItsSecret(t *testing.T, open opener) {
 	if err := repository.CreateApp(ctx, app, revision, domain.OAuthClient{ID: app.ClientID, SecretHash: "secret", AppID: appID}); err != nil {
 		t.Fatal(err)
 	}
+	install := func() {
+		t.Helper()
+		if err := repository.CreateAppInstallation(ctx, domain.AppInstallation{AppID: appID, WorkspaceID: workspaceID, Enabled: true, CreatedAt: now}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	install()
+	report := func(id string, status domain.AppUserConnection, want int) {
+		t.Helper()
+		result, err := repository.ApplyAppConnections(ctx, workspaceID, appID, []store.AppConnectionChange{
+			{UserID: userID, Status: status, Event: event(id, "app.user_connection_updated")},
+			{UserID: "absent", Status: status, Event: event(id+"-missing", "app.user_connection_updated")},
+		})
+		if err != nil || len(result.Changed) != want || !reflect.DeepEqual(result.Missing, []domain.UserID{"absent"}) {
+			t.Fatalf("connection result=%+v err=%v", result, err)
+		}
+	}
+	report("connected", domain.AppUserConnected, 1)
+	report("connected", domain.AppUserConnected, 0)
+	report("disconnected", domain.AppUserDisconnected, 1)
+	if err := repository.UninstallApp(ctx, workspaceID, appID); err != nil {
+		t.Fatal(err)
+	}
+	install()
+	report("fresh", domain.AppUserDisconnected, 1)
 	if err := repository.SetAppIcon(ctx, workspaceID, appID, "https://example.invalid/icon.png", event("icon", "app.icon_set")); err != nil {
 		t.Fatal(err)
 	}

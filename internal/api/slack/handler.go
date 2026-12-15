@@ -331,6 +331,8 @@ func (h Handler) registerWebAPI(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/apps.auth.external.delete", h.appsAuthExternalDelete)
 	mux.HandleFunc("GET /api/apps.user.connection.update", h.appsUserConnectionUpdate)
 	mux.HandleFunc("POST /api/apps.user.connection.update", h.appsUserConnectionUpdate)
+	mux.HandleFunc("GET /api/apps.user.connection.bulkUpdate", h.appsUserConnectionBulkUpdate)
+	mux.HandleFunc("POST /api/apps.user.connection.bulkUpdate", h.appsUserConnectionBulkUpdate)
 	mux.HandleFunc("GET /api/assistant.search.info", h.assistantSearchInfo)
 	mux.HandleFunc("POST /api/assistant.search.info", h.assistantSearchInfo)
 	mux.HandleFunc("GET /api/assistant.search.context", h.assistantSearchContext)
@@ -1659,8 +1661,29 @@ func (h Handler) appsEventAuthorizationsList(w http.ResponseWriter, r *http.Requ
 		writeError(w, "invalid_event_context")
 		return
 	}
-	authorizations := make([]map[string]any, 0, len(records[0].Event.Authorizations))
-	for _, authorization := range records[0].Event.Authorizations {
+	grants := records[0].Event.Authorizations
+	// One post can fan out into message and app_mention with different
+	// authorizations. Resolve the specific callback named by this context.
+	if records[0].Event.Topic == "message.created" {
+		bodies, err := events.SlackEventBodies(records[0], appID)
+		if err != nil {
+			writeError(w, "invalid_event_context")
+			return
+		}
+		grants = nil
+		for index, body := range bodies {
+			if events.SlackEventID(records[0], index, len(bodies)) == eventID {
+				grants, err = events.SlackEventBodyAuthorizations(body)
+				break
+			}
+		}
+		if err != nil || len(grants) == 0 {
+			writeError(w, "invalid_event_context")
+			return
+		}
+	}
+	authorizations := make([]map[string]any, 0, len(grants))
+	for _, authorization := range grants {
 		authorizations = append(authorizations, map[string]any{
 			"enterprise_id":         authorization.EnterpriseID,
 			"team_id":               authorization.TeamID,
@@ -4104,14 +4127,72 @@ func (h Handler) appCredentialRequest(w http.ResponseWriter, r *http.Request) (a
 	return principal, appID, fields, true
 }
 
+// These reports have no additional scope requirement. Their app is always
+// the authenticated installation, never an app_id selected by the caller.
+func (h Handler) connectionPrincipal(w http.ResponseWriter, r *http.Request) (auth.Principal, bool) {
+	principal, err := h.authenticate(r, "")
+	if err != nil {
+		writeAuthError(w, err)
+		return auth.Principal{}, false
+	}
+	if principal.AppID == "" {
+		writeError(w, "app_not_found")
+		return auth.Principal{}, false
+	}
+	return principal, true
+}
+
+func (h Handler) appsUserConnectionBulkUpdate(w http.ResponseWriter, r *http.Request) {
+	principal, ok := h.connectionPrincipal(w, r)
+	if !ok {
+		return
+	}
+	fields, err := decodeArguments(w, r, func(name string, value json.RawMessage) (string, error) {
+		if name == "connected_user_ids" || name == "disconnected_user_ids" {
+			return normalizeJSONListField(value)
+		}
+		return normalizeJSONField(name, value)
+	})
+	if err != nil {
+		writeDecodeError(w, err)
+		return
+	}
+	connected := parseIDList[domain.UserID](fields["connected_user_ids"])
+	disconnected := parseIDList[domain.UserID](fields["disconnected_user_ids"])
+	if _, sent := fields["connected_user_ids"]; sent && len(connected) == 0 {
+		writeError(w, "invalid_arguments")
+		return
+	}
+	if _, sent := fields["disconnected_user_ids"]; sent && len(disconnected) == 0 {
+		writeError(w, "invalid_arguments")
+		return
+	}
+	result, err := h.Messages.BulkUpdateUserAppConnections(r.Context(), principal.WorkspaceID, principal.UserID, principal.AppID, connected, disconnected)
+	if errors.Is(err, store.ErrInvalidArgument) {
+		writeError(w, "invalid_arguments")
+		return
+	}
+	if err != nil {
+		writeError(w, mapServiceError(err, "app_not_found"))
+		return
+	}
+	failures := make([]map[string]any, 0, len(result.Missing))
+	for _, id := range result.Missing {
+		failures = append(failures, map[string]any{"user_id": id, "error": "user_not_found"})
+	}
+	if result.Changed == nil {
+		result.Changed = []domain.UserID{}
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "changed_user_ids": result.Changed, "failures": failures})
+}
+
 // apps.user.connection.update records an app's report that a member is
 // connected to it or disconnected: user_id and status, both required by the
 // SDKs. Both used to be ignored, so a "disconnected" report about somebody was
 // recorded as the caller refreshing their own connection.
 func (h Handler) appsUserConnectionUpdate(w http.ResponseWriter, r *http.Request) {
-	principal, err := h.authenticate(r, auth.ScopeAuthorizationsRead)
-	if err != nil {
-		writeAuthError(w, err)
+	principal, ok := h.connectionPrincipal(w, r)
+	if !ok {
 		return
 	}
 	fields, err := decodeFields(w, r)
@@ -4120,12 +4201,9 @@ func (h Handler) appsUserConnectionUpdate(w http.ResponseWriter, r *http.Request
 		return
 	}
 	appID := principal.AppID
-	if appID == "" {
-		appID = domain.AppID(strings.TrimSpace(fields["app_id"]))
-	}
 	target := domain.UserID(strings.TrimSpace(fields["user_id"]))
 	status := domain.AppUserConnection(strings.ToLower(strings.TrimSpace(fields["status"])))
-	if appID == "" || target == "" || !status.Valid() {
+	if target == "" || !status.Valid() {
 		writeError(w, "invalid_arguments")
 		return
 	}
@@ -4483,17 +4561,25 @@ func analyticsFieldDescriptions(kind domain.AnalyticsKind) []map[string]any {
 // own read takes the app from the credential rather than an argument: an app
 // that could name another app's identifier could read its log.
 func (h Handler) appsActivitiesList(w http.ResponseWriter, r *http.Request) {
-	principal, err := h.authenticate(r, auth.ScopeAuthorizationsRead)
+	principal, err := h.authenticate(r, auth.ScopeHostingRead)
 	if err != nil {
 		writeAuthError(w, err)
 		return
 	}
-	if principal.AppID == "" {
+	if principal.AppID == "" || isBotPrincipal(principal) {
 		writeError(w, "not_allowed_token_type")
 		return
 	}
 	filter, request, ok := appActivityArguments(w, r)
 	if !ok {
+		return
+	}
+	if filter.AppID == "" {
+		writeError(w, "invalid_arguments")
+		return
+	}
+	if filter.AppID != principal.AppID {
+		writeError(w, "app_not_found")
 		return
 	}
 	page, err := h.Messages.AppActivities(r.Context(), principal.WorkspaceID, principal.AppID, filter, request)

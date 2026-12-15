@@ -224,7 +224,7 @@ func TestOpenIDConnectMethodsExchangeAndReturnUserInfo(t *testing.T) {
 // value so that a scope-enforcement test can subtract exactly one scope from it,
 // and so testHandlerWithScopes can build a deliberately narrow token.
 func defaultTestScopes() []auth.Scope {
-	return []auth.Scope{auth.ScopeChatWrite, auth.ScopeChannelsHistory, auth.ScopeGroupsHistory, auth.ScopeIMHistory, auth.ScopeMPIMHistory, auth.ScopeGroupsRead, auth.ScopeIMRead, auth.ScopeMPIMRead, auth.ScopeRTMStream, auth.ScopeUsersRead, auth.ScopeUsersReadEmail, auth.ScopeUsersWrite, auth.ScopeUsersProfileRead, auth.ScopeUsersProfileWrite, auth.ScopeChannelsRead, auth.ScopeChannelsJoin, auth.ScopeChannelsWrite, auth.ScopeChannelsManage, auth.ScopeChannelsWriteInvites, auth.ScopeGroupsWrite, auth.ScopeGroupsWriteInvites, auth.ScopeIMWrite, auth.ScopeMPIMWrite, auth.ScopeReactionsWrite, auth.ScopeReactionsRead, auth.ScopePinsWrite, auth.ScopePinsRead, auth.ScopeBookmarksRead, auth.ScopeBookmarksWrite, auth.ScopeSearchRead, auth.ScopeFilesRead, auth.ScopeFilesWrite, auth.ScopeRemoteFilesRead, auth.ScopeRemoteFilesWrite, auth.ScopeRemoteFilesShare, auth.ScopeTeamRead, auth.ScopeTeamPreferencesRead, auth.ScopeEmojiRead, auth.ScopeAuthorizationsRead, auth.ScopeLinksWrite, auth.ScopeIdentityBasic, auth.ScopeDNDRead, auth.ScopeDNDWrite, auth.ScopeStarsRead, auth.ScopeStarsWrite, auth.ScopeRemindersRead, auth.ScopeRemindersWrite, auth.ScopeUserGroupsRead, auth.ScopeUserGroupsWrite, auth.ScopeCallsRead, auth.ScopeCallsWrite, auth.ScopeWorkflowStepsExecute, auth.ScopeTriggersRead, auth.ScopeTriggersWrite, auth.ScopeTokensBasic, auth.ScopeAppConfigurationsWrite, auth.ScopeDatastoreRead, auth.ScopeDatastoreWrite, auth.ScopeAdmin, auth.ScopeAdminUsersRead, auth.ScopeAdminUsersWrite, auth.ScopeAdminInvitesRead, auth.ScopeAdminInvitesWrite, auth.ScopeAdminConversationsRead, auth.ScopeAdminConversationsWrite, auth.ScopeAdminUserGroupsRead, auth.ScopeAdminUserGroupsWrite, auth.ScopeAdminTeamsRead, auth.ScopeAdminTeamsWrite, auth.ScopeAdminAppsRead, auth.ScopeAdminAppsWrite, auth.ScopeAdminWorkflowsRead, auth.ScopeAdminWorkflowsWrite, auth.ScopeAdminRolesRead, auth.ScopeAdminRolesWrite, auth.ScopeAdminBarriersRead, auth.ScopeAdminBarriersWrite, auth.ScopeAdminAnalyticsRead, auth.ScopeAuditLogsRead, auth.ScopeCanvasesRead, auth.ScopeCanvasesWrite, auth.ScopeListsRead, auth.ScopeListsWrite}
+	return []auth.Scope{auth.ScopeChatWrite, auth.ScopeChannelsHistory, auth.ScopeGroupsHistory, auth.ScopeIMHistory, auth.ScopeMPIMHistory, auth.ScopeGroupsRead, auth.ScopeIMRead, auth.ScopeMPIMRead, auth.ScopeRTMStream, auth.ScopeUsersRead, auth.ScopeUsersReadEmail, auth.ScopeUsersWrite, auth.ScopeUsersProfileRead, auth.ScopeUsersProfileWrite, auth.ScopeChannelsRead, auth.ScopeChannelsJoin, auth.ScopeChannelsWrite, auth.ScopeChannelsManage, auth.ScopeChannelsWriteInvites, auth.ScopeGroupsWrite, auth.ScopeGroupsWriteInvites, auth.ScopeIMWrite, auth.ScopeMPIMWrite, auth.ScopeReactionsWrite, auth.ScopeReactionsRead, auth.ScopePinsWrite, auth.ScopePinsRead, auth.ScopeBookmarksRead, auth.ScopeBookmarksWrite, auth.ScopeSearchRead, auth.ScopeFilesRead, auth.ScopeFilesWrite, auth.ScopeRemoteFilesRead, auth.ScopeRemoteFilesWrite, auth.ScopeRemoteFilesShare, auth.ScopeTeamRead, auth.ScopeTeamPreferencesRead, auth.ScopeEmojiRead, auth.ScopeHostingRead, auth.ScopeAuthorizationsRead, auth.ScopeLinksWrite, auth.ScopeIdentityBasic, auth.ScopeDNDRead, auth.ScopeDNDWrite, auth.ScopeStarsRead, auth.ScopeStarsWrite, auth.ScopeRemindersRead, auth.ScopeRemindersWrite, auth.ScopeUserGroupsRead, auth.ScopeUserGroupsWrite, auth.ScopeCallsRead, auth.ScopeCallsWrite, auth.ScopeWorkflowStepsExecute, auth.ScopeTriggersRead, auth.ScopeTriggersWrite, auth.ScopeTokensBasic, auth.ScopeAppConfigurationsWrite, auth.ScopeDatastoreRead, auth.ScopeDatastoreWrite, auth.ScopeAdmin, auth.ScopeAdminUsersRead, auth.ScopeAdminUsersWrite, auth.ScopeAdminInvitesRead, auth.ScopeAdminInvitesWrite, auth.ScopeAdminConversationsRead, auth.ScopeAdminConversationsWrite, auth.ScopeAdminUserGroupsRead, auth.ScopeAdminUserGroupsWrite, auth.ScopeAdminTeamsRead, auth.ScopeAdminTeamsWrite, auth.ScopeAdminAppsRead, auth.ScopeAdminAppsWrite, auth.ScopeAdminWorkflowsRead, auth.ScopeAdminWorkflowsWrite, auth.ScopeAdminRolesRead, auth.ScopeAdminRolesWrite, auth.ScopeAdminBarriersRead, auth.ScopeAdminBarriersWrite, auth.ScopeAdminAnalyticsRead, auth.ScopeAuditLogsRead, auth.ScopeCanvasesRead, auth.ScopeCanvasesWrite, auth.ScopeListsRead, auth.ScopeListsWrite}
 }
 
 func testHandlerWithStore() (http.Handler, *memory.Store) {
@@ -2932,9 +2932,12 @@ func TestAppActivityLog(t *testing.T) {
 	if traced := call(t, http.MethodPost, "admin.apps.activities.list", "app_id=A1&trace_id=trace-1"); len(traced["activities"].([]any)) != 1 {
 		t.Fatalf("traced=%v", traced)
 	}
-	// The app's own read takes the app from the credential. Naming another app
-	// changes nothing, because an app that could name one could read its log.
-	own := call(t, http.MethodPost, "apps.activities.list", "app_id=A-somebody-else")
+	for body, want := range map[string]string{"": "invalid_arguments", "app_id=A-somebody-else": "app_not_found"} {
+		if got := call(t, http.MethodPost, "apps.activities.list", body); got["error"] != want {
+			t.Fatalf("body=%q got %v, want %s", body, got, want)
+		}
+	}
+	own := call(t, http.MethodPost, "apps.activities.list", "app_id=A1")
 	entries, ok := own["activities"].([]any)
 	if !ok || len(entries) != 2 {
 		t.Fatalf("own=%v", own)
@@ -6569,5 +6572,44 @@ func TestCallsAddAttributesTheCallToCreatedBy(t *testing.T) {
 	onBehalf := add(t, user, "&created_by=U2&external_display_id=second")
 	if onBehalf["ok"] != true || onBehalf["call"].(map[string]any)["created_by"] != "U2" {
 		t.Fatalf("created_by=U2 with a user token=%v", onBehalf)
+	}
+}
+func TestAppConnectionReportsAreScopedIdempotentAndPartial(t *testing.T) {
+	handler, target := testFixtureAs(true, domain.TokenBot, auth.ScopeChatWrite)
+	call := func(method, kind, body string) map[string]any {
+		t.Helper()
+		request := httptest.NewRequest(http.MethodPost, "/api/"+method, strings.NewReader(body))
+		request.Header.Set("Content-Type", kind)
+		request.Header.Set("Authorization", "Bearer token")
+		recorder := httptest.NewRecorder()
+		handler.ServeHTTP(recorder, request)
+		var value map[string]any
+		if err := json.Unmarshal(recorder.Body.Bytes(), &value); err != nil || recorder.Code != 200 {
+			t.Fatalf("response %d %s", recorder.Code, recorder.Body.String())
+		}
+		return value
+	}
+	const form = "application/x-www-form-urlencoded"
+	const js = "application/json"
+	if got := call("apps.user.connection.update", form, "user_id=U1&status=connected"); got["ok"] != true {
+		t.Fatal(got)
+	}
+	for _, bad := range []string{`{}`, `{"connected_user_ids":["U1"],"disconnected_user_ids":["U1"]}`, `{"connected_user_ids":[null]}`, `{"connected_user_ids":[],"disconnected_user_ids":["U1"]}`, `{"connected_user_ids":["U2"` + strings.Repeat(`,"U2"`, 1000) + `]}`} {
+		if got := call("apps.user.connection.bulkUpdate", js, bad); got["ok"] != false {
+			t.Fatalf("accepted invalid report: %v", got)
+		}
+	}
+	got := call("apps.user.connection.bulkUpdate", js, `{"connected_user_ids":["U1","U-nobody"],"disconnected_user_ids":["U2","U2"]}`)
+	if got["ok"] != true || !reflect.DeepEqual(got["changed_user_ids"], []any{"U2"}) || !reflect.DeepEqual(got["failures"], []any{map[string]any{"user_id": "U-nobody", "error": "user_not_found"}}) {
+		t.Fatalf("first report: %v", got)
+	}
+	before := len(target.Outbox())
+	got = call("apps.user.connection.bulkUpdate", form, "connected_user_ids=U1&disconnected_user_ids=%5B%22U2%22%5D")
+	if got["ok"] != true || !reflect.DeepEqual(got["changed_user_ids"], []any{}) || !reflect.DeepEqual(got["failures"], []any{}) || len(target.Outbox()) != before {
+		t.Fatalf("repeat: %v", got)
+	}
+	got = call("apps.user.connection.bulkUpdate", form, "connected_user_ids=U2&disconnected_user_ids=U1")
+	if !reflect.DeepEqual(got["changed_user_ids"], []any{"U2", "U1"}) {
+		t.Fatalf("flipped: %v", got)
 	}
 }

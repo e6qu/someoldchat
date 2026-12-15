@@ -3860,6 +3860,13 @@ type ExternalAuthToken struct {
 	CreatedAt   time.Time
 }
 
+// AppConnectionResult keeps per-member failures separate from an invalid
+// batch or failed transaction. Repeating an unchanged status adds no entry.
+type AppConnectionResult struct {
+	Changed []UserID
+	Missing []UserID
+}
+
 // AppUserConnection is what apps.user.connection.update reports about a
 // member's connection to an app: connected or disconnected.
 type AppUserConnection string
@@ -4378,6 +4385,14 @@ type IncomingWebhook struct {
 	SecretHash     string
 	Enabled        bool
 	CreatedAt      time.Time
+}
+
+// DeveloperWebhook identifies a channel binding without its URL or digest.
+type DeveloperWebhook struct {
+	ID        IncomingWebhookID
+	Channel   string
+	CreatedAt time.Time
+	Enabled   bool
 }
 
 // AppDatastoreItem is one durable JSON object owned by one installed hosted

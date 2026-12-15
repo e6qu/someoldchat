@@ -13,6 +13,9 @@ artifact evidence remain in
 journey inventory is maintained in
 [`product-gap-audit.md`](product-gap-audit.md).
 
+[Run Relay locally](../docs/slack-apps/README.md) to check a real incoming
+webhook, mention, threaded reply and slash command on your deployment.
+
 ## Current support matrix
 
 | Journey | Current evidence | Status |
@@ -22,6 +25,9 @@ journey inventory is maintained in
 | Exchange a user-only authorization code | `oauth.v2.user.access`, and `oauth.v2.access` for a grant with no bot scopes, return the user token only under `authed_user`; official Node and Python SDK clients exercise the method | Supported |
 | Legacy OAuth exchange | `oauth.access` and `oauth.token` are exercised by official SDKs | Supported |
 | Uninstall an app | `apps.uninstall` verifies client credentials and token/app identity, disables the installation, and atomically revokes every installation token, webhook, and bot in memory and SQLite; official Node, Python, and Java SDKs exercise distinct installations | Supported |
+| Install in the development workspace | The app owner reviews the saved manifest revision and channel in the browser. The service checks ownership, active membership and app policy before granting access. No external redirect is needed. Browser tests install, post, receive, revoke and uninstall. | Supported |
+| Add scopes on reinstall | Live OAuth v2 grants carry forward for the same bot or installer within the same app and workspace. The official Node installer preserves `chat:write` when adding a webhook. Store tests check issued and persisted grants. | Live v2 grants |
+| Receive mentions without message history | `app_mentions:read` and a matching bot subscription allow mentions in a joined channel. HTTP and Socket Mode filter the companion message and mention independently, including their authorizations. | Supported for channel mentions |
 | Install through browser consent | `/oauth/v2/authorize` presents authenticated consent, validates exact registered redirects and requested scope subsets, preserves state, supports PKCE S256, and creates one-time authorization codes; the browser and service suites redeem the result | Supported |
 | Combined bot and user grants | A single consent and `oauth.v2.access` exchange atomically creates the bot installation and returns the installer grant under `authed_user`; storage and official SDK qualification assert both token families | Supported |
 | OAuth token rotation | `oauth.v2.exchange` converts legacy tokens, expiring access tokens are rejected, refresh tokens are single-use, and refresh rotates the access/refresh pair; current official Node SDK qualification exercises the lifecycle | Supported |
@@ -41,6 +47,7 @@ journey inventory is maintained in
 | Assistant threads | `assistant.threads.setTitle`, `setStatus` and `setSuggestedPrompts` write a thread's title, transient status (with up to ten rotating `loading_messages`) and one-click prompts, each without touching the others and none of them a message. `setStatus` takes the `icon_emoji`, `icon_url` and `username` override python-slack-sdk 3.45 and slack-bolt 1.30 send, under `agents.sessions.setStatus`'s contract (`chat:write.customize`, JSON null as absent); the override belongs to the status and is cleared with it. The thread pane shows the state live, the status under the override's name and icon or the app's own name | Supported for the SDK-qualified arguments |
 | Block Kit in the first-party UI | Every block in Slack's current 2026 catalog has an explicit safe projection, including interactive controls, Markdown/rich text, container, data table, task/plan, card/carousel, and accessible pie/bar/area/line visualizations; Playwright qualifies the user-visible path | Supported for current block types; element-by-element parity remains tracked |
 | Workflow functions | A workflow step running an app's remote function delivers `function_executed` with an execution-scoped bot token (`xwfp-`, minted once per execution and sealed with the application credential key) as `bot_access_token`. The token acts as the app's bot for that execution only: messages posted and modals opened or pushed with it belong to the execution, and `block_actions`, `view_submission` and `view_closed` from them carry `function_data` (`execution_id`, `function.callback_id`, `inputs`), the same `bot_access_token`, and `interactivity` (`interactor`, `interactivity_pointer`, which `views.open`/`views.push` accept in place of `trigger_id`). `functions.completeSuccess`/`completeError` accept it for its own execution only (another is `access_denied`), and it answers `token_expired` once the execution completes, fails or is cancelled, and `token_revoked` once the app loses its bot installation. Official Node and Python Bolt suites run a function listener that posts a button and an action listener whose `complete()` finishes the execution. There is no execution timeout, so a token lives as long as its running execution; ephemeral messages and scheduled messages do not record an execution; a workflow step may run only its own app's remote functions, so cross-app and connector functions are refused | Partially supported |
+| Report user connections | Single and batch updates share durable installation state. Batches report changed members and per-user failures, skip duplicate writes and reset on uninstall. The official Node client exercises both methods. | Supported for status reports |
 | App administration UI | The browser provides manifest creation/validation/edit/delete, one-time credentials, app-level tokens, OAuth installation, installed-app discovery, App Home, shortcuts, commands, interactive surfaces, developer-owned hosted-datastore schema/query/item administration, and payload-redacted live event-delivery state with retained attempt history and success metrics, install-time incoming-webhook channel selection, human-readable scope explanations at consent, app-token inventory and per-token or bulk revocation, public-distribution activation, and external-auth provider declaration and member connection, all over the same durable local/gRPC boundary. Structured editors for every manifest section remain absent | Partially supported |
 
 ## Measured remaining gaps
@@ -48,7 +55,7 @@ journey inventory is maintained in
 The compatibility ledger is generated from Slack's current method catalog and
 ratcheted in CI. `make compatibility-report` prints the current figures, and
 the [project status](../PLAN.md#status) records them. Of 384 current methods,
-340 have handlers and method-level evidence. The report distinguishes
+341 have handlers and method-level evidence. The report distinguishes
 implementation from compliance with every published detail.
 
 The pinned Java SDK and current method reference pages supply the rate-limit
@@ -66,7 +73,7 @@ worker.
 “Supported” here means the stated slice is real; it is not a claim that the row
 covers every Slack variant. In particular, Enterprise Grid organization
 installs, GovSlack domains, Marketplace distribution, admin app activities,
-granular bot scope additivity, and data residency require their own evidence
+scope carryover from expired access tokens, and data residency require their own evidence
 before being claimed.
 
 ## Official contracts used by this audit
@@ -76,11 +83,17 @@ before being claimed.
 - [`oauth.v2.user.access`](https://docs.slack.dev/reference/methods/oauth.v2.user.access/)
 - [Using token rotation](https://docs.slack.dev/authentication/using-token-rotation/)
 - [Slack token types](https://docs.slack.dev/authentication/tokens/)
+- [Report one connection](https://docs.slack.dev/reference/methods/apps.user.connection.update/)
+- [Backfill connections](https://docs.slack.dev/reference/methods/apps.user.connection.bulkUpdate/)
+- [App activity permissions](https://docs.slack.dev/reference/methods/apps.activities.list/)
 - [App manifests](https://docs.slack.dev/app-manifests/)
 - [Using app datastores](https://docs.slack.dev/tools/deno-slack-sdk/guides/using-datastores/)
 - [`apps.datastore.put`](https://docs.slack.dev/reference/methods/apps.datastore.put/)
 - [`apps.datastore.bulkPut`](https://docs.slack.dev/reference/methods/apps.datastore.bulkPut/)
 - [Events API](https://docs.slack.dev/apis/events-api/)
+- [`app_mention` event](https://docs.slack.dev/reference/events/app_mention/)
+- [`commands` scope](https://docs.slack.dev/reference/scopes/commands/)
+- [`authorizations:read` scope](https://docs.slack.dev/reference/scopes/authorizations.read/)
 - [`star_added` event](https://docs.slack.dev/reference/events/star_added/)
 - [`star_removed` event](https://docs.slack.dev/reference/events/star_removed/)
 - [HTTP request URLs](https://docs.slack.dev/apis/events-api/using-http-request-urls/)

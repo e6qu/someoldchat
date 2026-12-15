@@ -501,3 +501,188 @@ func TestOpeningAnAppsMessagesTabRefusesAnOutsiderBeforeExaminingTheApp(t *testi
 		}
 	}
 }
+func TestDeveloperInstallBindsOwnerRevisionAndActiveAppPolicy(t *testing.T) {
+	ctx, repository, m := webhookInstallStore(t)
+	config, err := m.IssueAppConfigurationToken(ctx, "T1", "Uinstaller")
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw := `{"display_information":{"name":"Owner test"},"oauth_config":{"scopes":{"bot":["incoming-webhook","chat:write"],"user":["users:read"]}},"settings":{"token_rotation_enabled":true}}`
+	app, credentials, err := m.CreateAppFromManifest(ctx, config.Token, raw, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := m.AuthorizeOAuth(ctx, domain.OAuthAuthorizationRequest{WorkspaceID: "T1", UserID: "Uinstaller", ClientID: credentials.ClientID, RedirectURI: "https://other.example/", IncomingWebhookChannel: "C1"}); !errors.Is(err, domain.ErrInvalidOAuth) {
+		t.Fatalf("unregistered external redirect accepted: %v", err)
+	}
+	if err := m.SetAppIcon(ctx, "T1", "Ubot", app.ID, "https://example.test/other.png"); !errors.Is(err, domain.ErrNotWorkspaceAdmin) {
+		t.Fatalf("non-owner changed icon: %v", err)
+	}
+	if _, err := m.InstallDeveloperApp(ctx, "T1", "Ubot", app.ID, 1, "C1"); !errors.Is(err, store.ErrNotFound) {
+		t.Fatalf("non-owner install: %v", err)
+	}
+	if _, err := m.InstallDeveloperApp(ctx, "T1", "Uinstaller", app.ID, 1, ""); !errors.Is(err, domain.ErrInvalidOAuth) {
+		t.Fatalf("missing channel: %v", err)
+	}
+	updated, err := m.UpdateAppFromManifest(ctx, config.Token, app.ID, strings.Replace(raw, "chat:write", "channels:read", 1))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := m.InstallDeveloperApp(ctx, "T1", "Uinstaller", app.ID, 1, "C1"); !errors.Is(err, domain.ErrInvalidOAuth) {
+		t.Fatalf("stale manifest install: %v", err)
+	}
+	if _, err := repository.GetBotByApp(ctx, "T1", app.ID); !errors.Is(err, store.ErrNotFound) {
+		t.Fatalf("rejected install created a bot: %v", err)
+	}
+	grant, err := m.InstallDeveloperApp(ctx, "T1", "Uinstaller", app.ID, updated.ManifestVersion, "C1")
+	if err != nil || grant.RefreshToken == "" || grant.AuthedUserRefreshToken == "" || grant.IncomingWebhookPath == "" || grant.InstallerID != "Uinstaller" {
+		t.Fatalf("incomplete rotating install: %v", err)
+	}
+	if _, err := m.IssueDeveloperAppToken(ctx, "T1", "Uinstaller", app.ID, []string{"authorizations:read"}); err != nil {
+		t.Fatalf("HTTP authorization token: %v", err)
+	}
+	if _, err := m.IssueDeveloperAppToken(ctx, "T1", "Uinstaller", app.ID, []string{"connections:write"}); !errors.Is(err, store.ErrInvalidArgument) {
+		t.Fatalf("socket disabled: %v", err)
+	}
+	if _, err := m.ListDeveloperWebhooks(ctx, "T1", "Ubot", app.ID); !errors.Is(err, store.ErrNotFound) {
+		t.Fatalf("non-owner webhook listing: %v", err)
+	}
+	if err := m.DisableDeveloperWebhook(ctx, "T1", "Ubot", app.ID, grant.IncomingWebhookID); !errors.Is(err, store.ErrNotFound) {
+		t.Fatalf("non-owner disable: %v", err)
+	}
+	if err := m.UninstallDeveloperApp(ctx, "T1", "Ubot", app.ID); !errors.Is(err, store.ErrNotFound) {
+		t.Fatalf("non-owner uninstall: %v", err)
+	}
+	if err := m.UninstallDeveloperApp(ctx, "T1", "Uinstaller", app.ID); err != nil {
+		t.Fatal(err)
+	}
+	for _, refresh := range []string{grant.RefreshToken, grant.AuthedUserRefreshToken} {
+		if _, err := m.OAuthV2Refresh(ctx, credentials.ClientID, credentials.ClientSecret, refresh); !errors.Is(err, domain.ErrInvalidOAuth) {
+			t.Fatalf("refresh after uninstall: %v", err)
+		}
+	}
+	seedWorkspaceAdmin(t, repository, "T1", "Uinstaller")
+	if err := m.AdminRestrictApp(ctx, "T1", "Uinstaller", app.ID, ""); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := m.InstallDeveloperApp(ctx, "T1", "Uinstaller", app.ID, updated.ManifestVersion, "C1"); !errors.Is(err, domain.ErrAppUseRestricted) {
+		t.Fatalf("restricted app reinstall: %v", err)
+	}
+}
+
+func TestDeveloperScopeAdmission(t *testing.T) {
+	ctx, _, m := webhookInstallStore(t)
+	config, err := m.IssueAppConfigurationToken(ctx, "T1", "Uinstaller")
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw := `{"display_information":{"name":"Scope test"},"oauth_config":{"scopes":{"user":["admin.users:read"]}}}`
+	problems, err := m.ValidateAppManifest(ctx, config.Token, "", strings.Replace(raw, "admin.users:read", "fictional:write", 1))
+	if err != nil || len(problems) != 1 || problems[0].Pointer != "/oauth_config/scopes/user" {
+		t.Fatalf("unknown scope: %+v %v", problems, err)
+	}
+	app, _, err := m.CreateAppFromManifest(ctx, config.Token, raw, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := m.InstallDeveloperApp(ctx, "T1", "Uinstaller", app.ID, 1, ""); !errors.Is(err, domain.ErrNotWorkspaceAdmin) {
+		t.Fatalf("member granted administrator permission: %v", err)
+	}
+}
+func TestDeveloperCommandsNeedReinstallation(t *testing.T) {
+	ctx, _, m := webhookInstallStore(t)
+	config, err := m.IssueAppConfigurationToken(ctx, "T1", "Uinstaller")
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw := `{"display_information":{"name":"Reinstall"},"oauth_config":{"scopes":{"bot":["chat:write"]}},"settings":{"socket_mode_enabled":true}}`
+	app, _, err := m.CreateAppFromManifest(ctx, config.Token, raw, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := m.InstallDeveloperApp(ctx, "T1", "Uinstaller", app.ID, 1, ""); err != nil {
+		t.Fatal(err)
+	}
+	next := `{"display_information":{"name":"Reinstall"},"oauth_config":{"scopes":{"bot":["commands"]}},"features":{"slash_commands":[{"command":"/deploy","description":"Deploy"}],"shortcuts":[{"name":"Deploy","callback_id":"deploy","type":"global","description":"Deploy"}]},"settings":{"socket_mode_enabled":true,"interactivity":{"is_enabled":true}}}`
+	app, err = m.UpdateAppFromManifest(ctx, config.Token, app.ID, next)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, kind := range []string{"slash", "global"} {
+		if shortcuts, err := m.ListAppShortcuts(ctx, "T1", "Uinstaller", kind); err != nil || len(shortcuts) != 0 {
+			t.Fatalf("ungranted %s shortcuts=%+v err=%v", kind, shortcuts, err)
+		}
+	}
+	if err := m.DispatchSlashCommand(ctx, "T1", "Uinstaller", "C1", "", "/deploy", "", "https://chat.example"); !errors.Is(err, domain.ErrSlashCommandNotFound) {
+		t.Fatalf("ungranted slash dispatch: %v", err)
+	}
+	grant, err := m.InstallDeveloperApp(ctx, "T1", "Uinstaller", app.ID, app.ManifestVersion, "")
+	if err != nil || strings.Join(grant.Scopes, ",") != "chat:write,commands" {
+		t.Fatalf("reinstall grants=%v err=%v", grant.Scopes, err)
+	}
+	for _, kind := range []string{"slash", "global"} {
+		if shortcuts, err := m.ListAppShortcuts(ctx, "T1", "Uinstaller", kind); err != nil || len(shortcuts) != 1 {
+			t.Fatalf("granted %s shortcuts=%+v err=%v", kind, shortcuts, err)
+		}
+	}
+}
+
+func TestSocketMentionSubscriptionExcludesTheUnsubscribedMessage(t *testing.T) {
+	ctx, _, m := webhookInstallStore(t)
+	config, err := m.IssueAppConfigurationToken(ctx, "T1", "Uinstaller")
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw := `{"display_information":{"name":"Mentions"},"oauth_config":{"scopes":{"bot":["channels:history","app_mentions:read","incoming-webhook"],"user":["channels:history"]}},"settings":{"socket_mode_enabled":true,"event_subscriptions":{"bot_events":["app_mention"]}}}`
+	app, _, err := m.CreateAppFromManifest(ctx, config.Token, raw, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	grant, err := m.InstallDeveloperApp(ctx, "T1", "Uinstaller", app.ID, 1, "C1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := m.Post(ctx, "T1", "Uinstaller", "C1", "<@"+string(grant.UserID)+"> hello", "", ""); err != nil {
+		t.Fatal(err)
+	}
+	for {
+		claim, found, err := m.ClaimAppEvent(ctx, app.ID, "socket", "socket-test", time.Minute)
+		if err != nil || !found {
+			t.Fatalf("missing socket mention: %v", err)
+		}
+		if claim.Record.Event.Topic == "message.created" {
+			if len(claim.SocketCallbacks) != 1 {
+				t.Fatalf("callback count=%d, want mention only", len(claim.SocketCallbacks))
+			}
+			var body struct {
+				Event struct {
+					Type string `json:"type"`
+				} `json:"event"`
+			}
+			if err := json.Unmarshal(claim.SocketCallbacks[0], &body); err != nil || body.Event.Type != "app_mention" {
+				t.Fatalf("event=%v err=%v", body, err)
+			}
+			authorizations, err := events.SlackEventBodyAuthorizations(claim.SocketCallbacks[0])
+			if err != nil || len(authorizations) != 1 || authorizations[0].UserID != grant.UserID {
+				t.Fatalf("mention authorizations=%v err=%v", authorizations, err)
+			}
+			break
+		}
+		if err := m.AckAppEvent(ctx, app.ID, "socket", "socket-test", claim.Record.Sequence); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+func TestConnectionReportsRequireAnActiveCaller(t *testing.T) {
+	ctx, repository, m := webhookInstallStore(t)
+	if err := repository.CreateAppInstallation(ctx, domain.AppInstallation{WorkspaceID: "T1", AppID: "A1", Enabled: true, CreatedAt: time.Now().UTC()}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := m.BulkUpdateUserAppConnections(ctx, "T1", "U-absent", "A1", []domain.UserID{"Uinstaller"}, nil); !errors.Is(err, store.ErrNotFound) {
+		t.Fatalf("unknown caller: %v", err)
+	}
+	result, err := m.BulkUpdateUserAppConnections(ctx, "T1", "Ubot", "A1", []domain.UserID{"Uinstaller"}, nil)
+	if err != nil || len(result.Changed) != 1 {
+		t.Fatalf("authorized report: %+v %v", result, err)
+	}
+}

@@ -2004,7 +2004,7 @@ operations:
       - official-sdk:tests/official-sdk-qualification/node-web-api/qualification.mjs
       - go-test:tests/persistence-qualification:appActivityFiltersByRank
     deviations:
-      - Entries come from function executions the platform runs; an app cannot write its own log entry, and Slack declares no method for one either.
+      - A user token needs hosting:read and must name the app that issued it. Entries come from local function executions.
   - method: admin.apps.clearResolution
     status: behavior-compatible
     provenance: slack-reference
@@ -2456,7 +2456,7 @@ operations:
       - official-sdk:tests/official-sdk-qualification/node-web-api/qualification.mjs
       - go-test:tests/persistence-qualification:appActivityFiltersByRank
     deviations:
-      - Entries come from function executions the platform runs; an app cannot write its own log entry, and Slack declares no method for one either.
+      - A user token needs hosting:read and must name the app that issued it. Entries come from local function executions.
   - method: apps.auth.external.delete
     status: behavior-compatible
     provenance: slack-reference
@@ -2554,7 +2554,7 @@ operations:
       - official-sdk:tests/official-sdk-qualification/node-web-api/qualification.mjs
       - go-test:tests/persistence-qualification:externalCredentialKeepsItsSecret
     deviations:
-      - user_id and status (connected or disconnected) are required, as the SDKs declare them. The report is recorded as an app.user_connection_updated event naming the member and the status; nothing else here reads a member's connection to an app.
+      - user_id and status (connected or disconnected) are required, as the SDKs declare them. Single and bulk reports share persisted status and publish an app.user_connection_updated event on change. Standardized authentication modals do not yet consume those reports.
   - method: assistant.search.context
     status: behavior-compatible
     provenance: slack-reference
@@ -3513,11 +3513,15 @@ operations:
     provenance: slack-reference
     reference: https://docs.slack.dev/reference/methods/admin.users.deactivate
   - method: apps.user.connection.bulkUpdate
-    status: unimplemented
+    status: behavior-compatible
     provenance: slack-reference
     reference: https://docs.slack.dev/reference/methods/apps.user.connection.bulkUpdate/
+    evidence:
+      - go-test:internal/api/slack:TestAppConnectionReportsAreScopedIdempotentAndPartial
+      - go-test:tests/persistence-qualification:externalCredentialKeepsItsSecret
+      - official-sdk:tests/official-sdk-qualification/node-web-api/qualification.mjs
     deviations:
-      - The single-member status update records an event. Bulk reporting requires persisted connection state to return changed users, keep repeat reports idempotent, and report individual failures.
+      - Backfill starts with unknown connection state when upgrading an existing deployment. Prior notification events are not replayed into the table.
   - method: apps.user.connection.requestAuth
     status: unimplemented
     provenance: slack-reference
@@ -3696,7 +3700,8 @@ decisions:
       as expiring state rather than translated from the outbox, so it is never
       replayed to a reconnecting client and never reaches a webhook or Socket
       Mode. Its frames carry no event id for that reason. app_mention is derived by the per-app message
-      projection for the app whose bot the text names, link_shared is
+      projection for a member bot named in the text with app_mentions:read,
+      independently of channel history. link_shared is
       journalled with the message (or edit) that shares new links and
       projected per app from its manifest unfurl_domains (subdomains match,
       at most five links, none inside code), links:read and channel

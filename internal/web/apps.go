@@ -20,7 +20,6 @@ const starterAppManifest = `{
     "description": "A SameOldChat app"
   },
   "oauth_config": {
-    "redirect_urls": ["https://example.com/oauth/callback"],
     "scopes": {
       "bot": ["chat:write"]
     }
@@ -32,7 +31,7 @@ const starterAppManifest = `{
     }
   },
   "settings": {
-    "token_rotation_enabled": true,
+    "token_rotation_enabled": false,
     "socket_mode_enabled": false
   }
 }`
@@ -46,23 +45,29 @@ const starterAppManifest = `{
 const developerAppsScript = `<script>(function(){var secret=document.querySelector('[data-one-time-secret][data-return]');if(!secret||!window.history||typeof window.history.replaceState!=='function'||typeof window.history.pushState!=='function')return;var target=secret.getAttribute('data-return');if(typeof target!=='string'||target.charAt(0)!=='/'||target.charAt(1)==='/')return;window.history.replaceState({oneTimeSecret:false},'',target);window.history.pushState({oneTimeSecret:true},'',target);window.addEventListener('popstate',function(){window.location.replace(target)},{once:true})})();</script>`
 
 type developerAppsData struct {
+	Webhooks     []domain.DeveloperWebhook
+	WebhookError bool
 	// Shell is the workspace frame the page renders inside.
-	Shell           shellView
-	Apps            []domain.App
-	Selected        *domain.App
-	Manifest        string
-	CSRFToken       string
-	Error           string
-	Notice          string
-	Problems        []appmanifest.Error
-	Credentials     *domain.AppCredentials
-	Configuration   *domain.AppConfigurationCredentials
-	AppToken        *domain.AppTokenCredentials
-	AppTokens       []appTokenView
-	StarterManifest string
-	InstallURL      string
-	DatastoreURL    string
-	DeliveryURL     string
+	Shell                          shellView
+	Apps                           []domain.App
+	Selected                       *domain.App
+	Manifest                       string
+	CSRFToken                      string
+	Error                          string
+	Notice                         string
+	Problems                       []appmanifest.Error
+	Credentials                    *domain.AppCredentials
+	Configuration                  *domain.AppConfigurationCredentials
+	AppToken                       *domain.AppTokenCredentials
+	AppTokens                      []appTokenView
+	Pickers                        []appScopePicker
+	BaseURL                        string
+	Installed, CanInstall, Unsaved bool
+	BotGrants, UserGrants          string
+	GrantError, TokenError         bool
+	InstallURL                     string
+	DatastoreURL                   string
+	DeliveryURL                    string
 }
 
 // appTokenView is one issued app-level token in the inventory. It is named by a
@@ -95,12 +100,35 @@ func developerAppTokenViews(summaries []domain.AppTokenSummary) []appTokenView {
 	return views
 }
 
-func (h Handler) loadDeveloperAppTokens(r *http.Request, principal auth.Principal, appID domain.AppID) []appTokenView {
-	summaries, err := h.Messages.ListDeveloperAppTokens(r.Context(), principal.WorkspaceID, principal.UserID, appID)
-	if err != nil {
-		return nil
+func (h Handler) loadDeveloperSettings(r *http.Request, principal auth.Principal, data *developerAppsData) {
+	data.Pickers = appScopePickers()
+	data.BaseURL = strings.TrimRight(h.responseBaseURL(r), "/")
+	if data.Selected == nil {
+		return
 	}
-	return developerAppTokenViews(summaries)
+	appID := data.Selected.ID
+	summaries, err := h.Messages.ListDeveloperAppTokens(r.Context(), principal.WorkspaceID, principal.UserID, appID)
+	data.TokenError = err != nil
+	data.AppTokens = developerAppTokenViews(summaries)
+	grants, err := h.Messages.ListAppAuthorizations(r.Context(), appID, principal.WorkspaceID)
+	installations, installErr := h.Messages.ListAppInstallations(r.Context(), appID)
+	data.GrantError = err != nil || installErr != nil
+	for _, installation := range installations {
+		if installation.WorkspaceID == principal.WorkspaceID && installation.Enabled {
+			data.Installed = true
+			break
+		}
+	}
+	hooks, hookErr := h.Messages.ListDeveloperWebhooks(r.Context(), principal.WorkspaceID, principal.UserID, appID)
+	data.WebhookError = hookErr != nil
+	data.Webhooks = hooks
+	for _, grant := range grants {
+		if grant.TokenType.IsBot() {
+			data.BotGrants = strings.Join(grant.Scopes, ", ")
+		} else if grant.UserID == principal.UserID {
+			data.UserGrants = strings.Join(grant.Scopes, ", ")
+		}
+	}
 }
 
 const developerAppsMarkup = `{{define "title"}}Developer apps · SameOldChat{{end}}
@@ -121,34 +149,90 @@ const developerAppsMarkup = `{{define "title"}}Developer apps · SameOldChat{{en
 .inline{display:inline}.empty{color:var(--muted)}
 .app-tokens{margin-top:16px}.app-tokens h3{margin:0 0 8px}.app-token-table{width:100%;border-collapse:collapse;font-size:13px}.app-token-table th,.app-token-table td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line);vertical-align:middle}.app-token-table th{color:var(--muted);font-weight:700}.app-token-table code{overflow-wrap:anywhere}.app-token-table tr.token-revoked td{color:var(--muted)}.app-token-table .button{padding:5px 10px}
 @media(max-width:760px){.grid{grid-template-columns:minmax(0,1fr)}.layout{padding:20px 14px}.field textarea{min-height:320px}.secret dl{grid-template-columns:1fr}.app-token-table{display:block;overflow-x:auto}}
-</style>{{end}}
+` + appEditorStyle + `</style>{{end}}
 {{define "content"}}
 {{template "shell-open" .Shell}}
 <main class="layout">
-  <div class="heading"><h1>Developer apps</h1><p class="muted">Build OAuth apps, bots, Socket Mode clients, event subscriptions, and interactive experiences against the same APIs Slack SDKs use. <a href="/app/apps">Open installed apps</a>.</p></div>
+  <div class="heading"><h1>Developer apps</h1><p class="muted">Configure an app and test it in this workspace. <a href="/app/apps">Open installed apps</a>.</p></div>
   {{if .Error}}<p class="form-error" role="alert">{{.Error}}</p>{{end}}{{if .Notice}}<p class="notice" role="status">{{.Notice}}</p>{{end}}
-  {{if .Credentials}}<section class="secret" data-one-time-secret data-return="/app/developer/apps?app={{.Selected.ID}}" aria-labelledby="credentials-heading"><h2 id="credentials-heading">Save these app credentials now</h2><p class="muted">They are shown once. SameOldChat stores only secure digests.</p><dl><dt>Client ID</dt><dd><code>{{.Credentials.ClientID}}</code></dd><dt>Client secret</dt><dd><code>{{.Credentials.ClientSecret}}</code></dd><dt>Signing secret</dt><dd><code>{{.Credentials.SigningSecret}}</code></dd><dt>Verification token</dt><dd><code>{{.Credentials.VerificationToken}}</code></dd></dl></section>{{end}}
+  {{if .Credentials}}<section class="secret" data-one-time-secret data-return="/app/developer/apps?app={{.Selected.ID}}" aria-labelledby="credentials-heading"><h2 id="credentials-heading">Save these app credentials now</h2><p class="muted">These credentials are shown only once. Keep them out of source control and logs.</p><dl><dt>Client ID</dt><dd><code>{{.Credentials.ClientID}}</code></dd><dt>Client secret</dt><dd><code>{{.Credentials.ClientSecret}}</code></dd><dt>Signing secret</dt><dd><code>{{.Credentials.SigningSecret}}</code></dd><dt>Verification token</dt><dd><code>{{.Credentials.VerificationToken}}</code></dd></dl></section>{{end}}
   {{if .Configuration}}<section class="secret" data-one-time-secret data-return="{{if .Selected}}/app/developer/apps?app={{.Selected.ID}}{{else}}/app/developer/apps{{end}}" aria-labelledby="configuration-heading"><h2 id="configuration-heading">Save this configuration token now</h2><p class="muted">Use it with apps.manifest.*. It expires in 12 hours; the refresh token is one-time-use.</p><dl><dt>Access token</dt><dd><code>{{.Configuration.Token}}</code></dd><dt>Refresh token</dt><dd><code>{{.Configuration.RefreshToken}}</code></dd><dt>Expires</dt><dd><time datetime="{{.Configuration.ExpiresAt.Format "2006-01-02T15:04:05Z07:00"}}">{{.Configuration.ExpiresAt.Format "Jan 2, 2006 15:04 UTC"}}</time></dd></dl></section>{{end}}
-  {{if .AppToken}}<section class="secret" data-one-time-secret data-return="/app/developer/apps?app={{.Selected.ID}}" aria-labelledby="app-token-heading"><h2 id="app-token-heading">Save this app-level token now</h2><p class="muted">Use it to open Socket Mode connections. It is shown once and stored only as a secure digest.</p><dl><dt>Token</dt><dd><code>{{.AppToken.Token}}</code></dd><dt>Scopes</dt><dd>{{range $index, $scope := .AppToken.Scopes}}{{if $index}}, {{end}}<code>{{$scope}}</code>{{end}}</dd></dl></section>{{end}}
+  {{if .AppToken}}<section class="secret" data-one-time-secret data-return="/app/developer/apps?app={{.Selected.ID}}" aria-labelledby="app-token-heading"><h2 id="app-token-heading">Save this app-level token now</h2><p class="muted">Use this token only for the app-level permissions listed below. It is shown once.</p><dl><dt>Token</dt><dd><code>{{.AppToken.Token}}</code></dd><dt>Scopes</dt><dd>{{range $index, $scope := .AppToken.Scopes}}{{if $index}}, {{end}}<code>{{$scope}}</code>{{end}}</dd></dl></section>{{end}}
   <div class="grid">
-    <aside class="card" aria-labelledby="app-list-heading"><h2 id="app-list-heading">Apps</h2><ul class="app-list">{{range .Apps}}<li><a class="app-link" href="/app/developer/apps?app={{.ID}}"{{if and $.Selected (eq $.Selected.ID .ID)}} aria-current="page"{{end}}><strong>{{.Name}}</strong><small>{{.ID}} · manifest v{{.ManifestVersion}}</small></a></li>{{else}}<li class="empty">You have not created an app yet.</li>{{end}}</ul>
+    <aside class="card" aria-labelledby="app-list-heading"><div class="section-row"><h2 id="app-list-heading">Your Apps</h2>{{if .Selected}}<a href="/app/developer/apps">Create an app</a>{{end}}</div><ul class="app-list">{{range .Apps}}<li><a class="app-link" href="/app/developer/apps?app={{.ID}}"{{if and $.Selected (eq $.Selected.ID .ID)}} aria-current="page"{{end}}><strong>{{.Name}}</strong><small>{{.ID}} · manifest v{{.ManifestVersion}}</small></a></li>{{else}}<li class="empty">You have not created an app yet.</li>{{end}}</ul>
+      <details class="settings-nav" open><summary>App settings</summary><nav class="app-nav" aria-label="App settings">
+        <a href="#basic">Basic Information</a>{{if .Selected}}<a href="#install">Install App</a><a href="#app-tokens">App-Level Tokens</a>{{end}}
+        <a href="#permissions">OAuth &amp; Permissions</a><a href="#webhooks">Incoming Webhooks</a>
+        <a href="#socket">Socket Mode</a><a href="#events">Event Subscriptions</a><a href="#interactive">Interactivity &amp; Shortcuts</a>
+        <a href="#commands">Slash Commands</a><a href="#home">App Home</a><a href="#manifest">App Manifest</a>
+        {{if .Selected}}<a href="#distribution-heading">Distribution</a><a href="{{.DeliveryURL}}">Delivery health</a>{{end}}
+      </nav></details>
       <form method="post" action="/app/developer/apps/configuration-token"><input type="hidden" name="_csrf" value="{{.CSRFToken}}">{{if .Selected}}<input type="hidden" name="app_id" value="{{.Selected.ID}}">{{end}}<button class="button secondary" type="submit">Issue configuration token</button></form>
     </aside>
     <section class="card" aria-labelledby="manifest-heading">
-      <h2 id="manifest-heading">{{if .Selected}}Edit {{.Selected.Name}}{{else}}Create an app{{end}}</h2>
+      <div class="section-row"><h2 id="manifest-heading">{{if .Selected}}Edit {{.Selected.Name}}{{else}}Create an app{{end}}</h2></div>
       {{if .Selected}}<div class="meta"><span class="pill">{{.Selected.ID}}</span><span class="pill">Client {{.Selected.ClientID}}</span><span class="pill">Manifest v{{.Selected.ManifestVersion}}</span>{{if .Selected.SocketModeEnabled}}<span class="pill">Socket Mode</span>{{end}}{{if .Selected.TokenRotationEnabled}}<span class="pill">Token rotation</span>{{end}}{{if eq .Selected.Distribution "public"}}<span class="pill">Distributed</span>{{else}}<span class="pill">Private</span>{{end}}</div>{{end}}
+      {{if .Selected}}<section class="settings-group" id="install" aria-labelledby="install-title">
+        <h3 id="install-title">Install App</h3>
+        <p>Point your SDK at <code>{{.BaseURL}}/api/</code>.</p>
+        {{if .GrantError}}<p role="alert">Current permissions couldn’t be loaded. Reload to try again.</p>{{else}}
+        {{if .BotGrants}}<p>Bot access · <code>{{.BotGrants}}</code></p>{{end}}
+        {{if .UserGrants}}<p>Your access · <code>{{.UserGrants}}</code></p>{{end}}{{end}}
+        <div class="actions" data-saved-settings{{if .Unsaved}} hidden{{end}}>
+          {{if .CanInstall}}<a class="button" href="/app/developer/apps/install?app={{.Selected.ID}}">{{if .Installed}}Reinstall to Workspace{{else}}Install to Workspace{{end}}</a>
+          {{else}}<a href="#permissions">Add a bot or user scope to install</a>{{end}}
+          {{if .InstallURL}}<a href="{{.InstallURL}}">Open install flow</a>{{end}}
+          {{if .DatastoreURL}}<a href="{{.DatastoreURL}}">Manage hosted datastores</a>{{end}}
+          {{if .DeliveryURL}}<a href="{{.DeliveryURL}}">View event delivery health</a>{{end}}
+        </div><p data-unsaved{{if not .Unsaved}} hidden{{end}}>Save your changes before installing.</p>
+        {{if .Installed}}
+        <details class="uninstall"><summary>Remove from workspace</summary>
+          <p>Uninstalling revokes installation tokens, disables incoming webhooks and removes hosted datastore items in this workspace. The app definition and app-level tokens remain.</p>
+          <form method="post" action="/app/developer/apps/uninstall">
+            <input type="hidden" name="_csrf" value="{{.CSRFToken}}"><input type="hidden" name="app_id" value="{{.Selected.ID}}">
+            <button type="submit" class="button danger">Uninstall app</button>
+          </form>
+        </details>{{end}}
+      </section>
+      {{if .WebhookError}}<p role="alert">Webhook inventory unavailable. Reload to try again.</p>{{else if .Webhooks}}
+      <section id="bindings" class="settings-group" aria-labelledby="bindings-title"><h3 id="bindings-title">Incoming webhooks in your workspace</h3>
+        <p>Only channels you belong to are listed. For a new URL, reinstall and choose a channel.</p>
+        {{range .Webhooks}}<div class="section-row">
+          <p><strong>#{{.Channel}}</strong> · {{.CreatedAt.Format "Jan 2, 2006 15:04:05 UTC"}}</p>
+          {{if .Enabled}}<form method="post" action="/app/developer/apps/webhook/disable">
+            <input type="hidden" name="_csrf" value="{{$.CSRFToken}}"><input type="hidden" name="app_id" value="{{$.Selected.ID}}">
+            <input type="hidden" name="webhook_id" value="{{.ID}}">
+            <button class="button secondary" type="submit" aria-label="Disable webhook for #{{.Channel}} ({{.ID}})">Disable webhook</button>
+          </form>{{else}}<span>Disabled</span>{{end}}
+        </div>{{end}}
+      </section>{{end}}{{end}}
       {{if .Problems}}<ul class="problems" aria-label="Manifest errors">{{range .Problems}}<li><strong>{{if .Pointer}}{{.Pointer}}: {{end}}</strong>{{.Message}}</li>{{end}}</ul>{{end}}
       <form method="post" action="{{if .Selected}}/app/developer/apps/update{{else}}/app/developer/apps/create{{end}}">
         <input type="hidden" name="_csrf" value="{{.CSRFToken}}">{{if .Selected}}<input type="hidden" name="app_id" value="{{.Selected.ID}}">{{end}}
-        <label class="field" for="manifest">App manifest (JSON)<textarea id="manifest" name="manifest" maxlength="1048576" spellcheck="false" required>{{.Manifest}}</textarea></label>
-        <div class="actions"><button class="button" type="submit">{{if .Selected}}Save manifest{{else}}Create app{{end}}</button>{{if .InstallURL}}<a href="{{.InstallURL}}">Open install flow</a>{{end}}{{if .DatastoreURL}}<a href="{{.DatastoreURL}}">Manage hosted datastores</a>{{end}}{{if .DeliveryURL}}<a href="{{.DeliveryURL}}">View event delivery health</a>{{end}}</div>
+        ` + appEditorMarkup + `
+        <label class="field manifest-source" for="manifest">App manifest (JSON)<textarea id="manifest"{{if .Unsaved}} data-submitted{{end}} name="manifest" maxlength="1048576" spellcheck="false" required>{{.Manifest}}</textarea></label>
+        <div class="actions app-save"><button class="button" type="submit">{{if .Selected}}Save manifest{{else}}Create app{{end}}</button><small data-unsaved{{if not .Unsaved}} hidden{{end}}>Unsaved changes</small></div>
       </form>
-      {{if .Selected}}<hr>{{if .Selected.SocketModeEnabled}}<form method="post" action="/app/developer/apps/app-token"><input type="hidden" name="_csrf" value="{{.CSRFToken}}"><input type="hidden" name="app_id" value="{{.Selected.ID}}"><button class="button secondary" type="submit">Generate app-level token</button></form><form method="post" action="/app/developer/apps/app-token/revoke"><input type="hidden" name="_csrf" value="{{.CSRFToken}}"><input type="hidden" name="app_id" value="{{.Selected.ID}}"><button class="button secondary" type="submit">Revoke app-level tokens</button></form>{{if .AppTokens}}<div class="app-tokens"><h3 id="app-tokens-heading">Issued app-level tokens</h3><table class="app-token-table" aria-labelledby="app-tokens-heading"><thead><tr><th scope="col">Token</th><th scope="col">Issued</th><th scope="col">Scopes</th><th scope="col">Status</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead><tbody>{{range .AppTokens}}<tr{{if .Revoked}} class="token-revoked"{{end}}><td><code>{{.ShortID}}…</code></td><td>{{.IssuedAt}}</td><td>{{if .Scopes}}{{.Scopes}}{{else}}—{{end}}</td><td>{{if .Revoked}}Revoked{{else}}Active{{end}}</td><td>{{if not .Revoked}}<form class="inline" method="post" action="/app/developer/apps/app-token/revoke-one"><input type="hidden" name="_csrf" value="{{$.CSRFToken}}"><input type="hidden" name="app_id" value="{{$.Selected.ID}}"><input type="hidden" name="token_id" value="{{.ID}}"><button class="button secondary" type="submit">Revoke</button></form>{{end}}</td></tr>{{end}}</tbody></table></div>{{end}}{{end}}<div class="distribution"><h3 id="distribution-heading">Distribution</h3><p class="muted">{{if eq .Selected.Distribution "public"}}This app is distributed: it can be installed in any workspace through its install flow.{{else}}This app is private: only its development workspace can install it. Activating public distribution needs a redirect URL in the manifest.{{end}}</p><form method="post" action="/app/developer/apps/distribution"><input type="hidden" name="_csrf" value="{{.CSRFToken}}"><input type="hidden" name="app_id" value="{{.Selected.ID}}">{{if eq .Selected.Distribution "public"}}<input type="hidden" name="public" value="false"><button class="button secondary" type="submit">Deactivate public distribution</button>{{else}}<input type="hidden" name="public" value="true"><button class="button" type="submit">Activate public distribution</button>{{end}}</form></div><div class="external-auth"><h3 id="external-auth-heading">External authentication providers</h3><p class="muted">Declare an OAuth provider so members can connect an account at an outside service. The client secret is stored encrypted and never shown again.</p><form method="post" action="/app/developer/apps/external-auth"><input type="hidden" name="_csrf" value="{{.CSRFToken}}"><input type="hidden" name="app_id" value="{{.Selected.ID}}"><label class="field">Provider name<input name="name" maxlength="80" required></label><label class="field">Provider client ID<input name="client_id" required></label><label class="field">Provider client secret<input name="client_secret" type="password" required></label><label class="field">Authorization URL<input name="authorization_url" type="url" placeholder="https://provider.example/oauth/authorize" required></label><label class="field">Token URL<input name="token_url" type="url" placeholder="https://provider.example/oauth/token" required></label><label class="field">Scopes (space separated)<input name="scopes" placeholder="read write"></label><button class="button secondary" type="submit">Save provider</button></form></div><form method="post" action="/app/developer/apps/delete"><input type="hidden" name="_csrf" value="{{.CSRFToken}}"><input type="hidden" name="app_id" value="{{.Selected.ID}}"><button class="button danger" type="submit">Delete app</button></form>{{end}}
+      {{if .Selected}}
+      <section id="app-tokens" class="settings-group" aria-labelledby="app-token-title">
+        <h3 id="app-token-title">App-Level Tokens</h3>
+        <p>Open WebSocket connections or look up the installations behind an event. App-level tokens are separate from bot and user tokens.</p>
+        {{if .TokenError}}<p role="alert">Token inventory unavailable. Reload to try again.</p>{{end}}
+        <form method="post" action="/app/developer/apps/app-token"><input type="hidden" name="_csrf" value="{{.CSRFToken}}"><input type="hidden" name="app_id" value="{{.Selected.ID}}"><label class="field">App-level scopes<select name="scopes">
+          {{if .Selected.SocketModeEnabled}}<option value="connections:write">connections:write</option>
+          <option value="connections:write,authorizations:read">connections:write and authorizations:read</option>{{end}}
+          <option value="authorizations:read">authorizations:read</option></select></label>
+          <button class="button secondary" type="submit">Generate app-level token</button></form>
+        {{if .AppTokens}}<form method="post" action="/app/developer/apps/app-token/revoke"><input type="hidden" name="_csrf" value="{{.CSRFToken}}"><input type="hidden" name="app_id" value="{{.Selected.ID}}"><button class="button secondary" type="submit">Revoke app-level tokens</button></form>
+        <div class="app-tokens"><h3 id="app-tokens-heading">Issued app-level tokens</h3><table class="app-token-table" aria-labelledby="app-tokens-heading"><thead><tr><th scope="col">Token</th><th scope="col">Issued</th><th scope="col">Scopes</th><th scope="col">Status</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead><tbody>{{range .AppTokens}}<tr{{if .Revoked}} class="token-revoked"{{end}}><td><code>{{.ShortID}}…</code></td><td>{{.IssuedAt}}</td><td>{{if .Scopes}}{{.Scopes}}{{else}}—{{end}}</td><td>{{if .Revoked}}Revoked{{else}}Active{{end}}</td><td>{{if not .Revoked}}<form class="inline" method="post" action="/app/developer/apps/app-token/revoke-one"><input type="hidden" name="_csrf" value="{{$.CSRFToken}}"><input type="hidden" name="app_id" value="{{$.Selected.ID}}"><input type="hidden" name="token_id" value="{{.ID}}"><button class="button secondary" type="submit">Revoke</button></form>{{end}}</td></tr>{{end}}</tbody></table></div>{{end}}
+      </section>
+      <div class="distribution settings-group"><h3 id="distribution-heading">Distribution</h3><p class="muted">{{if eq .Selected.Distribution "public"}}This app is distributed: it can be installed in any workspace through its install flow.{{else}}This app is private: only its development workspace can install it. Activating public distribution needs a redirect URL in the manifest.{{end}}</p><form method="post" action="/app/developer/apps/distribution"><input type="hidden" name="_csrf" value="{{.CSRFToken}}"><input type="hidden" name="app_id" value="{{.Selected.ID}}">{{if eq .Selected.Distribution "public"}}<input type="hidden" name="public" value="false"><button class="button secondary" type="submit">Deactivate public distribution</button>{{else}}<input type="hidden" name="public" value="true"><button class="button" type="submit">Activate public distribution</button>{{end}}</form></div>
+      <div class="external-auth settings-group"><h3 id="external-auth-heading">External authentication providers</h3><p class="muted">Declare an OAuth provider so members can connect an account at an outside service. The client secret is stored encrypted and never shown again.</p><form method="post" action="/app/developer/apps/external-auth"><input type="hidden" name="_csrf" value="{{.CSRFToken}}"><input type="hidden" name="app_id" value="{{.Selected.ID}}"><label class="field">Provider name<input name="name" maxlength="80" required></label><label class="field">Provider client ID<input name="client_id" required></label><label class="field">Provider client secret<input name="client_secret" type="password" required></label><label class="field">Authorization URL<input name="authorization_url" type="url" placeholder="https://provider.example/oauth/authorize" required></label><label class="field">Token URL<input name="token_url" type="url" placeholder="https://provider.example/oauth/token" required></label><label class="field">Scopes (space separated)<input name="scopes" placeholder="read write"></label><button class="button secondary" type="submit">Save provider</button></form></div><form method="post" action="/app/developer/apps/delete"><input type="hidden" name="_csrf" value="{{.CSRFToken}}"><input type="hidden" name="app_id" value="{{.Selected.ID}}"><button class="button danger" type="submit">Delete app</button></form>{{end}}
     </section>
   </div>
 </main>{{template "shell-close" .Shell}}
 {{end}}
-{{define "scripts"}}` + shellScript + searchSuggestionsScript + `` + developerAppsScript + `{{end}}`
+{{define "scripts"}}` + shellScript + searchSuggestionsScript + developerAppsScript + appEditorScript + `{{end}}`
 
 var developerAppsTemplate = mustPage(developerAppsMarkup)
 
@@ -302,7 +386,7 @@ func (h Handler) issueDeveloperAppToken(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	appID := domain.AppID(strings.TrimSpace(fields["app_id"]))
-	token, err := h.Messages.IssueDeveloperAppToken(r.Context(), principal.WorkspaceID, principal.UserID, appID, []string{"connections:write"})
+	token, err := h.Messages.IssueDeveloperAppToken(r.Context(), principal.WorkspaceID, principal.UserID, appID, strings.Split(fields["scopes"], ","))
 	if err != nil {
 		h.renderDeveloperApps(w, r, principal, csrf, string(appID), "", developerAppError(err), nil, nil, developerAppStatus(err))
 		return
@@ -358,7 +442,7 @@ func (h Handler) renderDeveloperAppsWithToken(w http.ResponseWriter, r *http.Req
 	}
 	data := developerAppsData{Apps: apps, Selected: &app, Manifest: manifest, CSRFToken: csrf, Notice: "App-level token generated.", AppToken: &token}
 	setDeveloperAppLinks(&data, app, manifest)
-	data.AppTokens = h.loadDeveloperAppTokens(r, principal, app.ID)
+	h.loadDeveloperSettings(r, principal, &data)
 	data.Shell = h.newShell(r, principal, shellRequest{Destination: ""})
 	h.writeHTML(w, developerAppsTemplate, data, http.StatusCreated, "app console rendering unavailable")
 }
@@ -387,7 +471,7 @@ func (h Handler) renderDeveloperApps(w http.ResponseWriter, r *http.Request, pri
 		h.writePageError(w, http.StatusServiceUnavailable, "Apps are temporarily unavailable", "The app store could not be read. Try again.")
 		return
 	}
-	data := developerAppsData{Apps: apps, CSRFToken: csrf, StarterManifest: starterAppManifest, Manifest: starterAppManifest, Problems: problems, Credentials: credentials}
+	data := developerAppsData{Apps: apps, CSRFToken: csrf, Manifest: starterAppManifest, Problems: problems, Credentials: credentials}
 	if len(configuration) != 0 {
 		data.Configuration = configuration[0]
 	}
@@ -400,10 +484,10 @@ func (h Handler) renderDeveloperApps(w http.ResponseWriter, r *http.Request, pri
 			data.Selected = &app
 			data.Manifest = manifest
 			setDeveloperAppLinks(&data, app, manifest)
-			data.AppTokens = h.loadDeveloperAppTokens(r, principal, app.ID)
 		}
 	}
 	if submittedManifest != "" {
+		data.Unsaved = submittedManifest != data.Manifest
 		data.Manifest = submittedManifest
 	}
 	if status >= http.StatusBadRequest {
@@ -411,6 +495,7 @@ func (h Handler) renderDeveloperApps(w http.ResponseWriter, r *http.Request, pri
 	} else {
 		data.Notice = message
 	}
+	h.loadDeveloperSettings(r, principal, &data)
 	data.Shell = h.newShell(r, principal, shellRequest{Destination: ""})
 	h.writeHTML(w, developerAppsTemplate, data, status, "app console rendering unavailable")
 }
@@ -421,7 +506,8 @@ func setDeveloperAppLinks(data *developerAppsData, app domain.App, manifest stri
 	if len(problems) != 0 {
 		return
 	}
-	if len(parsed.RedirectURLs) != 0 {
+	data.CanInstall = len(parsed.BotScopes)+len(parsed.UserScopes) > 0
+	if data.CanInstall && len(parsed.RedirectURLs) != 0 {
 		values := url.Values{
 			"client_id":    {app.ClientID},
 			"redirect_uri": {parsed.RedirectURLs[0]},
@@ -449,7 +535,7 @@ func setDeveloperAppLinks(data *developerAppsData, app domain.App, manifest stri
 
 func developerAppStatus(err error) int {
 	switch {
-	case errors.Is(err, domain.ErrAppNotDistributable), errors.Is(err, domain.ErrInvalidExternalAuthProvider):
+	case errors.Is(err, domain.ErrInvalidAppManifest), errors.Is(err, domain.ErrAppNotDistributable), errors.Is(err, domain.ErrInvalidExternalAuthProvider):
 		return http.StatusBadRequest
 	case errors.Is(err, domain.ErrExternalAuthConnection):
 		return http.StatusBadGateway
@@ -466,6 +552,8 @@ func developerAppStatus(err error) int {
 
 func developerAppError(err error) string {
 	switch {
+	case errors.Is(err, domain.ErrInvalidAppManifest):
+		return "Check the Events Request URL. It must accept the signed verification request and reply with the challenge."
 	case errors.Is(err, domain.ErrAppNotDistributable):
 		return "Add a redirect URL to the manifest before activating public distribution: an install has nowhere to return to without one."
 	case errors.Is(err, domain.ErrInvalidExternalAuthProvider):

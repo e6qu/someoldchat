@@ -12,7 +12,7 @@ const clientOptions = {
 };
 const client = new WebClient(token, clientOptions);
 // Slack grants admin scopes to user tokens only and refuses a bot on every
-// admin method, so those calls, and the user-only app configuration ones,
+// admin method, so those calls, and app configuration calls,
 // carry the workspace owner's user token.
 const adminClient = new WebClient(process.env.SAMEOLDCHAT_ADMIN_TOKEN ?? "xoxp-admin-qualification", clientOptions);
 const apiOrigin = new URL(apiUrl).origin;
@@ -1501,12 +1501,20 @@ assert.equal((await client.apiCall("apps.auth.external.delete", {
 	external_token_id: "Et-qualification",
 })).ok, true);
 
-// apps.icon.set wants app_configurations:write, a user scope.
+// apps.icon.set wants app_configurations:write.
 assert.equal((await adminClient.apiCall("apps.icon.set", {
 	app_id: "A1",
 	image_url: "https://example.invalid/icon.png",
 })).ok, true);
 assert.equal((await client.apps.user.connection.update({ user_id: "U1", status: "connected" })).ok, true);
+const backfill = await client.apiCall("apps.user.connection.bulkUpdate", {
+	connected_user_ids: ["U1", "U-missing"],
+	disconnected_user_ids: ["U2"],
+});
+assert.deepEqual(backfill.changed_user_ids, ["U2"]);
+assert.deepEqual(backfill.failures, [{ user_id: "U-missing", error: "user_not_found" }]);
+const repeat = await client.apiCall("apps.user.connection.bulkUpdate", { disconnected_user_ids: ["U2"] });
+assert.deepEqual(repeat.changed_user_ids, []);
 const assistantInfo = await client.apiCall("assistant.search.info");
 assert.equal(assistantInfo.ok, true);
 assert.equal(assistantInfo.enabled, true);
@@ -1538,7 +1546,7 @@ assert.equal((await adminClient.apiCall("admin.analytics.messages.metadata")).ok
 const adminActivities = await adminClient.apiCall("admin.apps.activities.list", { app_id: "A1", limit: 10 });
 assert.equal(adminActivities.ok, true);
 assert.ok(Array.isArray(adminActivities.activities));
-assert.equal((await client.apiCall("apps.activities.list", { limit: 10 })).ok, true);
+assert.equal((await userClient.apiCall("apps.activities.list", { app_id: "A1", limit: 10 })).ok, true);
 
 const channelLookup = await adminClient.apiCall("admin.conversations.lookup", { limit: 100 });
 assert.equal(channelLookup.ok, true);
@@ -1855,9 +1863,21 @@ assert.equal(installedBot.bot_id, firstInstall.bot.id);
 const authorized = await installer.authorize({ teamId: "T1", isEnterpriseInstall: false });
 assert.equal(authorized.botToken, firstInstall.bot.token);
 // A reinstall that leaves the redirect implied keeps the same bot user.
-const reinstall = await install({ scopes: ["chat:write"], userScopes: [] });
+const reinstall = await install({ scopes: ["incoming-webhook"], userScopes: [] });
 assert.equal(reinstall.bot.userId, firstInstall.bot.userId);
 assert.equal(reinstall.bot.id, firstInstall.bot.id);
+// A second approval keeps the first bot grant. The SDK should be able
+// to use the returned webhook directly against the local fixture.
+assert.deepEqual([...reinstall.bot.scopes].sort(), ["chat:write", "incoming-webhook"]);
+assert.equal(reinstall.incomingWebhook.channelId, "C1");
+assert.equal(new URL(reinstall.incomingWebhook.url).origin, apiOrigin);
+const hookPost = await fetch(reinstall.incomingWebhook.url, {
+	method: "POST",
+	headers: { "content-type": "application/json" },
+	body: JSON.stringify({ text: "Webhook from the OAuth SDK" }),
+});
+assert.equal(hookPost.status, 200);
+assert.equal(await hookPost.text(), "ok");
 // A user-scope-only install carries the installer's token and no bot.
 const userInstall = await install({ scopes: [], userScopes: ["search:read"] });
 assert.equal(userInstall.bot, undefined);

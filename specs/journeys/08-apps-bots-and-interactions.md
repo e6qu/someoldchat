@@ -26,11 +26,19 @@ Refresh/replay cannot install twice or reveal a token. Denial, changed scopes,
 wrong workspace, disabled distribution, invalid state/code, and concurrent
 installation have distinct outcomes.
 
+Owners can install a saved revision in the development workspace without a
+redirect. The consent page separates bot and user access. Editing the
+manifest after opening consent requires a new review. A reinstall adds
+permissions to live v2 grants for the same identity, following
+[Slack's OAuth flow](https://docs.slack.dev/authentication/installing-with-oauth/).
+Only approved `commands` grants expose manifest commands and shortcuts to
+members of OAuth installations.
+
 The incoming-webhook channel selection is implemented: an app that requests the
 `incoming-webhook` scope shows a picker of the channels the installer can reach,
 and approving mints a webhook bound to the chosen channel — the app's bot is
 added there so the hook's posts land — whose URL `oauth.v2.access` returns once,
-in an `incoming_webhook` object. The installer must be a member of the channel
+in an `incoming_webhook` object. Direct installation shows the URL once on the result page. The installer must be a member of the channel
 they name; a channel named without the scope is ignored; and a hook the mint
 could not complete is absent from the response rather than failing the install.
 
@@ -144,11 +152,22 @@ envelope acknowledgement. Both transports project the same event envelope and
 object hydration, including create/change/delete and file share/unshare
 variants.
 
+A bot with [`app_mentions:read`](https://docs.slack.dev/reference/scopes/app_mentions.read/)
+can receive a direct mention without channel history. A user history grant
+cannot turn the bot's mention grant into permission to read ordinary messages.
+Each callback lists the authorizations for its own event type.
+
 Retries/backoff expose delivery health and never become duplicate app-visible
 effects when the app handles idempotency. A bot losing channel access stops
 receiving protected events.
 
 ## APP-09 — Manage tokens, webhooks, distribution, and uninstall
+
+The owner can generate [app-level tokens](https://docs.slack.dev/authentication/tokens/)
+with `connections:write` for Socket Mode or `authorizations:read` for event
+lookups, inspect active webhook bindings in joined channels and disable them
+without exposing secrets. [Relay](../../docs/slack-apps/README.md) exercises
+the loop from creation to private command replies in the browser suite.
 
 Authorized app administrators can inspect token type/scope/creation/last-use
 metadata without re-reading secrets, rotate/revoke credentials, manage incoming

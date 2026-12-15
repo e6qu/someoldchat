@@ -47,6 +47,9 @@ const (
 	// authorityAdmin and authorityOwner are the administrative tiers.
 	authorityAdmin
 	authorityOwner
+	// App ownership is independent of administrative rank. The fixture
+	// app belongs to U-member, even when U-owner administers the workspace.
+	authorityAppOwner
 )
 
 func (a authority) String() string {
@@ -59,6 +62,8 @@ func (a authority) String() string {
 		return "not-guest"
 	case authorityAdmin:
 		return "admin"
+	case authorityAppOwner:
+		return "app-owner"
 	case authorityOwner:
 		return "owner"
 	}
@@ -74,10 +79,10 @@ type tier struct {
 }
 
 func tiers() []tier {
-	member := func(a authority) bool { return a <= authorityNotGuest }
+	member := func(a authority) bool { return a <= authorityNotGuest || a == authorityAppOwner }
 	guest := func(a authority) bool { return a <= authorityAnyMember }
 	return []tier{
-		{name: "owner", user: "U-owner", holds: func(a authority) bool { return true }},
+		{name: "owner", user: "U-owner", holds: func(a authority) bool { return a != authorityAppOwner }},
 		{name: "admin", user: "U-admin", holds: func(a authority) bool { return a <= authorityAdmin }},
 		{name: "member", user: "U-member", holds: member},
 		{name: "multi-channel-guest", user: "U-guest-multi", holds: guest},
@@ -181,7 +186,7 @@ func TestATierBelowTheRequirementIsRefusedForItsStanding(t *testing.T) {
 // refusal about standing apart from a refusal about arguments.
 func holderOf(required authority) domain.UserID {
 	for _, candidate := range tiers() {
-		if candidate.user == "U-owner" && candidate.holds(required) {
+		if candidate.holds(required) {
 			return candidate.user
 		}
 	}
@@ -367,6 +372,8 @@ func fixtureArgument(argument reflect.Type, caller domain.UserID, chosen filling
 		return reflect.ValueOf(fixtureFileID)
 	case reflect.TypeOf(domain.WorkflowID("")):
 		return reflect.ValueOf(fixtureWorkflowID)
+	case reflect.TypeOf(domain.IncomingWebhookID("")):
+		return reflect.ValueOf(domain.IncomingWebhookID("F-hook"))
 	case reflect.TypeOf(domain.AppID("")):
 		return reflect.ValueOf(fixtureAppID)
 	case reflect.TypeOf(domain.DialogID("")):
@@ -534,7 +541,7 @@ func fixtureArgument(argument reflect.Type, caller domain.UserID, chosen filling
 		// The version the fixture canvas holds a revision at, so
 		// RestoreCanvasRevision finds one to restore rather than answering the
 		// holder and a stranger alike with not-found.
-		if method == "RestoreCanvasRevision" {
+		if method == "RestoreCanvasRevision" || method == "InstallDeveloperApp" {
 			return reflect.ValueOf(int64(1))
 		}
 		// The version the fixture canvas is at after its one seeded edit, so
@@ -578,6 +585,8 @@ func fixtureArgument(argument reflect.Type, caller domain.UserID, chosen filling
 // honest about the probe not knowing that argument's meaning.
 func fixtureStringArgument(method string) reflect.Value {
 	switch method {
+	case "RevokeDeveloperAppToken":
+		return reflect.ValueOf(domain.HashToken("xapp-fixture"))
 	case "AdminRenameConversation", "AdminUnlinkConversationObjects":
 		// A channel name the holder may give the seeded channel; both now
 		// refuse an empty name, which would answer every tier alike.
@@ -823,9 +832,9 @@ func seedFixtureObjects(t *testing.T, repository *memory.Store, at time.Time) {
 		SigningSecretCiphertext:     "fixture-signing-ciphertext",
 		VerificationTokenHash:       "fixture-verification-hash",
 		VerificationTokenCiphertext: "fixture-verification-ciphertext",
-		ManifestVersion:             1, Distribution: "private", CreatedAt: at, UpdatedAt: at,
+		SocketModeEnabled:           true, ManifestVersion: 1, Distribution: "private", CreatedAt: at, UpdatedAt: at,
 	}, domain.AppManifestRevision{
-		AppID: fixtureAppID, Version: 1, CreatedBy: "U-member", Manifest: `{"display_information":{"name":"Fixture app"},"features":{"app_home":{"messages_tab_enabled":true}},"settings":{"socket_mode_enabled":true,"event_subscriptions":{"bot_events":["agent_session_stopped"]}}}`, CreatedAt: at,
+		AppID: fixtureAppID, Version: 1, CreatedBy: "U-member", Manifest: `{"display_information":{"name":"Fixture app"},"oauth_config":{"scopes":{"bot":["chat:write"]}},"features":{"app_home":{"messages_tab_enabled":true}},"settings":{"socket_mode_enabled":true,"event_subscriptions":{"bot_events":["agent_session_stopped"]}}}`, CreatedAt: at,
 	}, domain.OAuthClient{
 		ID: "fixture-client", AppID: fixtureAppID, SecretHash: "fixture-client-secret-hash",
 	}))
@@ -841,6 +850,8 @@ func seedFixtureObjects(t *testing.T, repository *memory.Store, at time.Time) {
 	// the dialog operations have one to find.
 	seed("app bot user", repository.SeedUser(domain.User{ID: "U-fixture-bot", WorkspaceID: "T1", Name: "fixture-bot"}))
 	seed("app bot", repository.CreateBot(ctx, domain.Bot{ID: "F-bot", WorkspaceID: "T1", AppID: fixtureAppID, UserID: "U-fixture-bot", Name: "fixture-bot", UpdatedAt: at}))
+	seed("app-level token", repository.CreateAppToken(ctx, "xapp-fixture", domain.AppTokenRecord{AppID: fixtureAppID, Scopes: []string{"connections:write"}, IssuedAt: at}))
+	seed("incoming webhook", repository.CreateIncomingWebhook(ctx, domain.IncomingWebhook{ID: "F-hook", WorkspaceID: "T1", AppID: fixtureAppID, ConversationID: "C1", UserID: "U-fixture-bot", Enabled: true, SecretHash: domain.HashToken("fixture-hook"), CreatedAt: at}))
 	// The app is processing in an agent session on the seeded message, and
 	// its manifest subscribes to agent_session_stopped, so the session
 	// operations — read, status, rename, retitle and stop — each find what

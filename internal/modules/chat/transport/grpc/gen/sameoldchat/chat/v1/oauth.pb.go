@@ -113,6 +113,84 @@ func (x *OAuthExchangeRequest) GetToken() string {
 	return ""
 }
 
+// The owner grants the exact revision reviewed in the development workspace.
+// The service resolves the client and scopes, never accepting them from the UI.
+type InstallDeveloperAppRequest struct {
+	state                  protoimpl.MessageState `protogen:"open.v1"`
+	WorkspaceId            string                 `protobuf:"bytes,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
+	UserId                 string                 `protobuf:"bytes,2,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	AppId                  string                 `protobuf:"bytes,3,opt,name=app_id,json=appId,proto3" json:"app_id,omitempty"`
+	ManifestVersion        int64                  `protobuf:"varint,4,opt,name=manifest_version,json=manifestVersion,proto3" json:"manifest_version,omitempty"`
+	IncomingWebhookChannel string                 `protobuf:"bytes,5,opt,name=incoming_webhook_channel,json=incomingWebhookChannel,proto3" json:"incoming_webhook_channel,omitempty"`
+	unknownFields          protoimpl.UnknownFields
+	sizeCache              protoimpl.SizeCache
+}
+
+func (x *InstallDeveloperAppRequest) Reset() {
+	*x = InstallDeveloperAppRequest{}
+	mi := &file_sameoldchat_chat_v1_oauth_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *InstallDeveloperAppRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*InstallDeveloperAppRequest) ProtoMessage() {}
+
+func (x *InstallDeveloperAppRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_sameoldchat_chat_v1_oauth_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use InstallDeveloperAppRequest.ProtoReflect.Descriptor instead.
+func (*InstallDeveloperAppRequest) Descriptor() ([]byte, []int) {
+	return file_sameoldchat_chat_v1_oauth_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *InstallDeveloperAppRequest) GetWorkspaceId() string {
+	if x != nil {
+		return x.WorkspaceId
+	}
+	return ""
+}
+
+func (x *InstallDeveloperAppRequest) GetUserId() string {
+	if x != nil {
+		return x.UserId
+	}
+	return ""
+}
+
+func (x *InstallDeveloperAppRequest) GetAppId() string {
+	if x != nil {
+		return x.AppId
+	}
+	return ""
+}
+
+func (x *InstallDeveloperAppRequest) GetManifestVersion() int64 {
+	if x != nil {
+		return x.ManifestVersion
+	}
+	return 0
+}
+
+func (x *InstallDeveloperAppRequest) GetIncomingWebhookChannel() string {
+	if x != nil {
+		return x.IncomingWebhookChannel
+	}
+	return ""
+}
+
 type OAuthToken struct {
 	state                       protoimpl.MessageState `protogen:"open.v1"`
 	AccessToken                 string                 `protobuf:"bytes,1,opt,name=access_token,json=accessToken,proto3" json:"access_token,omitempty"`
@@ -145,7 +223,7 @@ type OAuthToken struct {
 
 func (x *OAuthToken) Reset() {
 	*x = OAuthToken{}
-	mi := &file_sameoldchat_chat_v1_oauth_proto_msgTypes[1]
+	mi := &file_sameoldchat_chat_v1_oauth_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -157,7 +235,7 @@ func (x *OAuthToken) String() string {
 func (*OAuthToken) ProtoMessage() {}
 
 func (x *OAuthToken) ProtoReflect() protoreflect.Message {
-	mi := &file_sameoldchat_chat_v1_oauth_proto_msgTypes[1]
+	mi := &file_sameoldchat_chat_v1_oauth_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -170,7 +248,7 @@ func (x *OAuthToken) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OAuthToken.ProtoReflect.Descriptor instead.
 func (*OAuthToken) Descriptor() ([]byte, []int) {
-	return file_sameoldchat_chat_v1_oauth_proto_rawDescGZIP(), []int{1}
+	return file_sameoldchat_chat_v1_oauth_proto_rawDescGZIP(), []int{2}
 }
 
 func (x *OAuthToken) GetAccessToken() string {
@@ -335,7 +413,7 @@ type OpenIDConnectTokenRequest struct {
 
 func (x *OpenIDConnectTokenRequest) Reset() {
 	*x = OpenIDConnectTokenRequest{}
-	mi := &file_sameoldchat_chat_v1_oauth_proto_msgTypes[2]
+	mi := &file_sameoldchat_chat_v1_oauth_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -347,7 +425,7 @@ func (x *OpenIDConnectTokenRequest) String() string {
 func (*OpenIDConnectTokenRequest) ProtoMessage() {}
 
 func (x *OpenIDConnectTokenRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_sameoldchat_chat_v1_oauth_proto_msgTypes[2]
+	mi := &file_sameoldchat_chat_v1_oauth_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -360,7 +438,7 @@ func (x *OpenIDConnectTokenRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OpenIDConnectTokenRequest.ProtoReflect.Descriptor instead.
 func (*OpenIDConnectTokenRequest) Descriptor() ([]byte, []int) {
-	return file_sameoldchat_chat_v1_oauth_proto_rawDescGZIP(), []int{2}
+	return file_sameoldchat_chat_v1_oauth_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *OpenIDConnectTokenRequest) GetClientId() string {
@@ -423,7 +501,7 @@ type OpenIDConnectTokenResponse struct {
 
 func (x *OpenIDConnectTokenResponse) Reset() {
 	*x = OpenIDConnectTokenResponse{}
-	mi := &file_sameoldchat_chat_v1_oauth_proto_msgTypes[3]
+	mi := &file_sameoldchat_chat_v1_oauth_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -435,7 +513,7 @@ func (x *OpenIDConnectTokenResponse) String() string {
 func (*OpenIDConnectTokenResponse) ProtoMessage() {}
 
 func (x *OpenIDConnectTokenResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_sameoldchat_chat_v1_oauth_proto_msgTypes[3]
+	mi := &file_sameoldchat_chat_v1_oauth_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -448,7 +526,7 @@ func (x *OpenIDConnectTokenResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OpenIDConnectTokenResponse.ProtoReflect.Descriptor instead.
 func (*OpenIDConnectTokenResponse) Descriptor() ([]byte, []int) {
-	return file_sameoldchat_chat_v1_oauth_proto_rawDescGZIP(), []int{3}
+	return file_sameoldchat_chat_v1_oauth_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *OpenIDConnectTokenResponse) GetOauthToken() *OAuthToken {
@@ -486,7 +564,7 @@ type OpenIDKey struct {
 
 func (x *OpenIDKey) Reset() {
 	*x = OpenIDKey{}
-	mi := &file_sameoldchat_chat_v1_oauth_proto_msgTypes[4]
+	mi := &file_sameoldchat_chat_v1_oauth_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -498,7 +576,7 @@ func (x *OpenIDKey) String() string {
 func (*OpenIDKey) ProtoMessage() {}
 
 func (x *OpenIDKey) ProtoReflect() protoreflect.Message {
-	mi := &file_sameoldchat_chat_v1_oauth_proto_msgTypes[4]
+	mi := &file_sameoldchat_chat_v1_oauth_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -511,7 +589,7 @@ func (x *OpenIDKey) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OpenIDKey.ProtoReflect.Descriptor instead.
 func (*OpenIDKey) Descriptor() ([]byte, []int) {
-	return file_sameoldchat_chat_v1_oauth_proto_rawDescGZIP(), []int{4}
+	return file_sameoldchat_chat_v1_oauth_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *OpenIDKey) GetKeyId() string {
@@ -543,7 +621,7 @@ type OpenIDKeysRequest struct {
 
 func (x *OpenIDKeysRequest) Reset() {
 	*x = OpenIDKeysRequest{}
-	mi := &file_sameoldchat_chat_v1_oauth_proto_msgTypes[5]
+	mi := &file_sameoldchat_chat_v1_oauth_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -555,7 +633,7 @@ func (x *OpenIDKeysRequest) String() string {
 func (*OpenIDKeysRequest) ProtoMessage() {}
 
 func (x *OpenIDKeysRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_sameoldchat_chat_v1_oauth_proto_msgTypes[5]
+	mi := &file_sameoldchat_chat_v1_oauth_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -568,7 +646,7 @@ func (x *OpenIDKeysRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OpenIDKeysRequest.ProtoReflect.Descriptor instead.
 func (*OpenIDKeysRequest) Descriptor() ([]byte, []int) {
-	return file_sameoldchat_chat_v1_oauth_proto_rawDescGZIP(), []int{5}
+	return file_sameoldchat_chat_v1_oauth_proto_rawDescGZIP(), []int{6}
 }
 
 type OpenIDKeysResponse struct {
@@ -580,7 +658,7 @@ type OpenIDKeysResponse struct {
 
 func (x *OpenIDKeysResponse) Reset() {
 	*x = OpenIDKeysResponse{}
-	mi := &file_sameoldchat_chat_v1_oauth_proto_msgTypes[6]
+	mi := &file_sameoldchat_chat_v1_oauth_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -592,7 +670,7 @@ func (x *OpenIDKeysResponse) String() string {
 func (*OpenIDKeysResponse) ProtoMessage() {}
 
 func (x *OpenIDKeysResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_sameoldchat_chat_v1_oauth_proto_msgTypes[6]
+	mi := &file_sameoldchat_chat_v1_oauth_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -605,7 +683,7 @@ func (x *OpenIDKeysResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OpenIDKeysResponse.ProtoReflect.Descriptor instead.
 func (*OpenIDKeysResponse) Descriptor() ([]byte, []int) {
-	return file_sameoldchat_chat_v1_oauth_proto_rawDescGZIP(), []int{6}
+	return file_sameoldchat_chat_v1_oauth_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *OpenIDKeysResponse) GetKeys() []*OpenIDKey {
@@ -624,7 +702,7 @@ type OpenIDConnectUserInfoRequest struct {
 
 func (x *OpenIDConnectUserInfoRequest) Reset() {
 	*x = OpenIDConnectUserInfoRequest{}
-	mi := &file_sameoldchat_chat_v1_oauth_proto_msgTypes[7]
+	mi := &file_sameoldchat_chat_v1_oauth_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -636,7 +714,7 @@ func (x *OpenIDConnectUserInfoRequest) String() string {
 func (*OpenIDConnectUserInfoRequest) ProtoMessage() {}
 
 func (x *OpenIDConnectUserInfoRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_sameoldchat_chat_v1_oauth_proto_msgTypes[7]
+	mi := &file_sameoldchat_chat_v1_oauth_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -649,7 +727,7 @@ func (x *OpenIDConnectUserInfoRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OpenIDConnectUserInfoRequest.ProtoReflect.Descriptor instead.
 func (*OpenIDConnectUserInfoRequest) Descriptor() ([]byte, []int) {
-	return file_sameoldchat_chat_v1_oauth_proto_rawDescGZIP(), []int{7}
+	return file_sameoldchat_chat_v1_oauth_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *OpenIDConnectUserInfoRequest) GetToken() string {
@@ -683,7 +761,7 @@ type OpenIDConnectUserInfoResponse struct {
 
 func (x *OpenIDConnectUserInfoResponse) Reset() {
 	*x = OpenIDConnectUserInfoResponse{}
-	mi := &file_sameoldchat_chat_v1_oauth_proto_msgTypes[8]
+	mi := &file_sameoldchat_chat_v1_oauth_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -695,7 +773,7 @@ func (x *OpenIDConnectUserInfoResponse) String() string {
 func (*OpenIDConnectUserInfoResponse) ProtoMessage() {}
 
 func (x *OpenIDConnectUserInfoResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_sameoldchat_chat_v1_oauth_proto_msgTypes[8]
+	mi := &file_sameoldchat_chat_v1_oauth_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -708,7 +786,7 @@ func (x *OpenIDConnectUserInfoResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OpenIDConnectUserInfoResponse.ProtoReflect.Descriptor instead.
 func (*OpenIDConnectUserInfoResponse) Descriptor() ([]byte, []int) {
-	return file_sameoldchat_chat_v1_oauth_proto_rawDescGZIP(), []int{8}
+	return file_sameoldchat_chat_v1_oauth_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *OpenIDConnectUserInfoResponse) GetSubject() string {
@@ -837,7 +915,7 @@ type ShortTokenRotationRequest struct {
 
 func (x *ShortTokenRotationRequest) Reset() {
 	*x = ShortTokenRotationRequest{}
-	mi := &file_sameoldchat_chat_v1_oauth_proto_msgTypes[9]
+	mi := &file_sameoldchat_chat_v1_oauth_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -849,7 +927,7 @@ func (x *ShortTokenRotationRequest) String() string {
 func (*ShortTokenRotationRequest) ProtoMessage() {}
 
 func (x *ShortTokenRotationRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_sameoldchat_chat_v1_oauth_proto_msgTypes[9]
+	mi := &file_sameoldchat_chat_v1_oauth_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -862,7 +940,7 @@ func (x *ShortTokenRotationRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ShortTokenRotationRequest.ProtoReflect.Descriptor instead.
 func (*ShortTokenRotationRequest) Descriptor() ([]byte, []int) {
-	return file_sameoldchat_chat_v1_oauth_proto_rawDescGZIP(), []int{9}
+	return file_sameoldchat_chat_v1_oauth_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *ShortTokenRotationRequest) GetClientId() string {
@@ -904,7 +982,7 @@ type ShortTokenRotationResponse struct {
 
 func (x *ShortTokenRotationResponse) Reset() {
 	*x = ShortTokenRotationResponse{}
-	mi := &file_sameoldchat_chat_v1_oauth_proto_msgTypes[10]
+	mi := &file_sameoldchat_chat_v1_oauth_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -916,7 +994,7 @@ func (x *ShortTokenRotationResponse) String() string {
 func (*ShortTokenRotationResponse) ProtoMessage() {}
 
 func (x *ShortTokenRotationResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_sameoldchat_chat_v1_oauth_proto_msgTypes[10]
+	mi := &file_sameoldchat_chat_v1_oauth_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -929,7 +1007,7 @@ func (x *ShortTokenRotationResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ShortTokenRotationResponse.ProtoReflect.Descriptor instead.
 func (*ShortTokenRotationResponse) Descriptor() ([]byte, []int) {
-	return file_sameoldchat_chat_v1_oauth_proto_rawDescGZIP(), []int{10}
+	return file_sameoldchat_chat_v1_oauth_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *ShortTokenRotationResponse) GetToken() string {
@@ -951,7 +1029,13 @@ const file_sameoldchat_chat_v1_oauth_proto_rawDesc = "" +
 	"\fredirect_uri\x18\x04 \x01(\tR\vredirectUri\x12\x1b\n" +
 	"\tuser_only\x18\x05 \x01(\bR\buserOnly\x12#\n" +
 	"\rrefresh_token\x18\x06 \x01(\tR\frefreshToken\x12\x14\n" +
-	"\x05token\x18\a \x01(\tR\x05token\"\x94\a\n" +
+	"\x05token\x18\a \x01(\tR\x05token\"\xd4\x01\n" +
+	"\x1aInstallDeveloperAppRequest\x12!\n" +
+	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12\x17\n" +
+	"\auser_id\x18\x02 \x01(\tR\x06userId\x12\x15\n" +
+	"\x06app_id\x18\x03 \x01(\tR\x05appId\x12)\n" +
+	"\x10manifest_version\x18\x04 \x01(\x03R\x0fmanifestVersion\x128\n" +
+	"\x18incoming_webhook_channel\x18\x05 \x01(\tR\x16incomingWebhookChannel\"\x94\a\n" +
 	"\n" +
 	"OAuthToken\x12!\n" +
 	"\faccess_token\x18\x01 \x01(\tR\vaccessToken\x12\x1b\n" +
@@ -1035,8 +1119,9 @@ const file_sameoldchat_chat_v1_oauth_proto_rawDesc = "" +
 	"\x05token\x18\x03 \x01(\tR\x05token\x12\x1b\n" +
 	"\tnew_token\x18\x04 \x01(\tR\bnewToken\"2\n" +
 	"\x1aShortTokenRotationResponse\x12\x14\n" +
-	"\x05token\x18\x01 \x01(\tR\x05token2\xdd\a\n" +
-	"\fOAuthService\x12[\n" +
+	"\x05token\x18\x01 \x01(\tR\x05token2\xc6\b\n" +
+	"\fOAuthService\x12g\n" +
+	"\x13InstallDeveloperApp\x12/.sameoldchat.chat.v1.InstallDeveloperAppRequest\x1a\x1f.sameoldchat.chat.v1.OAuthToken\x12[\n" +
 	"\rExchangeOAuth\x12).sameoldchat.chat.v1.OAuthExchangeRequest\x1a\x1f.sameoldchat.chat.v1.OAuthToken\x12]\n" +
 	"\x0fExchangeOAuthV2\x12).sameoldchat.chat.v1.OAuthExchangeRequest\x1a\x1f.sameoldchat.chat.v1.OAuthToken\x12\\\n" +
 	"\x0eRefreshOAuthV2\x12).sameoldchat.chat.v1.OAuthExchangeRequest\x1a\x1f.sameoldchat.chat.v1.OAuthToken\x12b\n" +
@@ -1060,47 +1145,50 @@ func file_sameoldchat_chat_v1_oauth_proto_rawDescGZIP() []byte {
 	return file_sameoldchat_chat_v1_oauth_proto_rawDescData
 }
 
-var file_sameoldchat_chat_v1_oauth_proto_msgTypes = make([]protoimpl.MessageInfo, 13)
+var file_sameoldchat_chat_v1_oauth_proto_msgTypes = make([]protoimpl.MessageInfo, 14)
 var file_sameoldchat_chat_v1_oauth_proto_goTypes = []any{
 	(*OAuthExchangeRequest)(nil),          // 0: sameoldchat.chat.v1.OAuthExchangeRequest
-	(*OAuthToken)(nil),                    // 1: sameoldchat.chat.v1.OAuthToken
-	(*OpenIDConnectTokenRequest)(nil),     // 2: sameoldchat.chat.v1.OpenIDConnectTokenRequest
-	(*OpenIDConnectTokenResponse)(nil),    // 3: sameoldchat.chat.v1.OpenIDConnectTokenResponse
-	(*OpenIDKey)(nil),                     // 4: sameoldchat.chat.v1.OpenIDKey
-	(*OpenIDKeysRequest)(nil),             // 5: sameoldchat.chat.v1.OpenIDKeysRequest
-	(*OpenIDKeysResponse)(nil),            // 6: sameoldchat.chat.v1.OpenIDKeysResponse
-	(*OpenIDConnectUserInfoRequest)(nil),  // 7: sameoldchat.chat.v1.OpenIDConnectUserInfoRequest
-	(*OpenIDConnectUserInfoResponse)(nil), // 8: sameoldchat.chat.v1.OpenIDConnectUserInfoResponse
-	(*ShortTokenRotationRequest)(nil),     // 9: sameoldchat.chat.v1.ShortTokenRotationRequest
-	(*ShortTokenRotationResponse)(nil),    // 10: sameoldchat.chat.v1.ShortTokenRotationResponse
-	nil,                                   // 11: sameoldchat.chat.v1.OpenIDConnectUserInfoResponse.UserImagesEntry
-	nil,                                   // 12: sameoldchat.chat.v1.OpenIDConnectUserInfoResponse.TeamImagesEntry
+	(*InstallDeveloperAppRequest)(nil),    // 1: sameoldchat.chat.v1.InstallDeveloperAppRequest
+	(*OAuthToken)(nil),                    // 2: sameoldchat.chat.v1.OAuthToken
+	(*OpenIDConnectTokenRequest)(nil),     // 3: sameoldchat.chat.v1.OpenIDConnectTokenRequest
+	(*OpenIDConnectTokenResponse)(nil),    // 4: sameoldchat.chat.v1.OpenIDConnectTokenResponse
+	(*OpenIDKey)(nil),                     // 5: sameoldchat.chat.v1.OpenIDKey
+	(*OpenIDKeysRequest)(nil),             // 6: sameoldchat.chat.v1.OpenIDKeysRequest
+	(*OpenIDKeysResponse)(nil),            // 7: sameoldchat.chat.v1.OpenIDKeysResponse
+	(*OpenIDConnectUserInfoRequest)(nil),  // 8: sameoldchat.chat.v1.OpenIDConnectUserInfoRequest
+	(*OpenIDConnectUserInfoResponse)(nil), // 9: sameoldchat.chat.v1.OpenIDConnectUserInfoResponse
+	(*ShortTokenRotationRequest)(nil),     // 10: sameoldchat.chat.v1.ShortTokenRotationRequest
+	(*ShortTokenRotationResponse)(nil),    // 11: sameoldchat.chat.v1.ShortTokenRotationResponse
+	nil,                                   // 12: sameoldchat.chat.v1.OpenIDConnectUserInfoResponse.UserImagesEntry
+	nil,                                   // 13: sameoldchat.chat.v1.OpenIDConnectUserInfoResponse.TeamImagesEntry
 }
 var file_sameoldchat_chat_v1_oauth_proto_depIdxs = []int32{
-	1,  // 0: sameoldchat.chat.v1.OpenIDConnectTokenResponse.oauth_token:type_name -> sameoldchat.chat.v1.OAuthToken
-	4,  // 1: sameoldchat.chat.v1.OpenIDKeysResponse.keys:type_name -> sameoldchat.chat.v1.OpenIDKey
-	11, // 2: sameoldchat.chat.v1.OpenIDConnectUserInfoResponse.user_images:type_name -> sameoldchat.chat.v1.OpenIDConnectUserInfoResponse.UserImagesEntry
-	12, // 3: sameoldchat.chat.v1.OpenIDConnectUserInfoResponse.team_images:type_name -> sameoldchat.chat.v1.OpenIDConnectUserInfoResponse.TeamImagesEntry
-	0,  // 4: sameoldchat.chat.v1.OAuthService.ExchangeOAuth:input_type -> sameoldchat.chat.v1.OAuthExchangeRequest
-	0,  // 5: sameoldchat.chat.v1.OAuthService.ExchangeOAuthV2:input_type -> sameoldchat.chat.v1.OAuthExchangeRequest
-	0,  // 6: sameoldchat.chat.v1.OAuthService.RefreshOAuthV2:input_type -> sameoldchat.chat.v1.OAuthExchangeRequest
-	0,  // 7: sameoldchat.chat.v1.OAuthService.ExchangeOAuthV2Token:input_type -> sameoldchat.chat.v1.OAuthExchangeRequest
-	9,  // 8: sameoldchat.chat.v1.OAuthService.BeginShortTokenRotation:input_type -> sameoldchat.chat.v1.ShortTokenRotationRequest
-	9,  // 9: sameoldchat.chat.v1.OAuthService.CompleteShortTokenRotation:input_type -> sameoldchat.chat.v1.ShortTokenRotationRequest
-	2,  // 10: sameoldchat.chat.v1.OAuthService.OpenIDConnectToken:input_type -> sameoldchat.chat.v1.OpenIDConnectTokenRequest
-	7,  // 11: sameoldchat.chat.v1.OAuthService.OpenIDConnectUserInfo:input_type -> sameoldchat.chat.v1.OpenIDConnectUserInfoRequest
-	5,  // 12: sameoldchat.chat.v1.OAuthService.OpenIDKeys:input_type -> sameoldchat.chat.v1.OpenIDKeysRequest
-	1,  // 13: sameoldchat.chat.v1.OAuthService.ExchangeOAuth:output_type -> sameoldchat.chat.v1.OAuthToken
-	1,  // 14: sameoldchat.chat.v1.OAuthService.ExchangeOAuthV2:output_type -> sameoldchat.chat.v1.OAuthToken
-	1,  // 15: sameoldchat.chat.v1.OAuthService.RefreshOAuthV2:output_type -> sameoldchat.chat.v1.OAuthToken
-	1,  // 16: sameoldchat.chat.v1.OAuthService.ExchangeOAuthV2Token:output_type -> sameoldchat.chat.v1.OAuthToken
-	10, // 17: sameoldchat.chat.v1.OAuthService.BeginShortTokenRotation:output_type -> sameoldchat.chat.v1.ShortTokenRotationResponse
-	10, // 18: sameoldchat.chat.v1.OAuthService.CompleteShortTokenRotation:output_type -> sameoldchat.chat.v1.ShortTokenRotationResponse
-	3,  // 19: sameoldchat.chat.v1.OAuthService.OpenIDConnectToken:output_type -> sameoldchat.chat.v1.OpenIDConnectTokenResponse
-	8,  // 20: sameoldchat.chat.v1.OAuthService.OpenIDConnectUserInfo:output_type -> sameoldchat.chat.v1.OpenIDConnectUserInfoResponse
-	6,  // 21: sameoldchat.chat.v1.OAuthService.OpenIDKeys:output_type -> sameoldchat.chat.v1.OpenIDKeysResponse
-	13, // [13:22] is the sub-list for method output_type
-	4,  // [4:13] is the sub-list for method input_type
+	2,  // 0: sameoldchat.chat.v1.OpenIDConnectTokenResponse.oauth_token:type_name -> sameoldchat.chat.v1.OAuthToken
+	5,  // 1: sameoldchat.chat.v1.OpenIDKeysResponse.keys:type_name -> sameoldchat.chat.v1.OpenIDKey
+	12, // 2: sameoldchat.chat.v1.OpenIDConnectUserInfoResponse.user_images:type_name -> sameoldchat.chat.v1.OpenIDConnectUserInfoResponse.UserImagesEntry
+	13, // 3: sameoldchat.chat.v1.OpenIDConnectUserInfoResponse.team_images:type_name -> sameoldchat.chat.v1.OpenIDConnectUserInfoResponse.TeamImagesEntry
+	1,  // 4: sameoldchat.chat.v1.OAuthService.InstallDeveloperApp:input_type -> sameoldchat.chat.v1.InstallDeveloperAppRequest
+	0,  // 5: sameoldchat.chat.v1.OAuthService.ExchangeOAuth:input_type -> sameoldchat.chat.v1.OAuthExchangeRequest
+	0,  // 6: sameoldchat.chat.v1.OAuthService.ExchangeOAuthV2:input_type -> sameoldchat.chat.v1.OAuthExchangeRequest
+	0,  // 7: sameoldchat.chat.v1.OAuthService.RefreshOAuthV2:input_type -> sameoldchat.chat.v1.OAuthExchangeRequest
+	0,  // 8: sameoldchat.chat.v1.OAuthService.ExchangeOAuthV2Token:input_type -> sameoldchat.chat.v1.OAuthExchangeRequest
+	10, // 9: sameoldchat.chat.v1.OAuthService.BeginShortTokenRotation:input_type -> sameoldchat.chat.v1.ShortTokenRotationRequest
+	10, // 10: sameoldchat.chat.v1.OAuthService.CompleteShortTokenRotation:input_type -> sameoldchat.chat.v1.ShortTokenRotationRequest
+	3,  // 11: sameoldchat.chat.v1.OAuthService.OpenIDConnectToken:input_type -> sameoldchat.chat.v1.OpenIDConnectTokenRequest
+	8,  // 12: sameoldchat.chat.v1.OAuthService.OpenIDConnectUserInfo:input_type -> sameoldchat.chat.v1.OpenIDConnectUserInfoRequest
+	6,  // 13: sameoldchat.chat.v1.OAuthService.OpenIDKeys:input_type -> sameoldchat.chat.v1.OpenIDKeysRequest
+	2,  // 14: sameoldchat.chat.v1.OAuthService.InstallDeveloperApp:output_type -> sameoldchat.chat.v1.OAuthToken
+	2,  // 15: sameoldchat.chat.v1.OAuthService.ExchangeOAuth:output_type -> sameoldchat.chat.v1.OAuthToken
+	2,  // 16: sameoldchat.chat.v1.OAuthService.ExchangeOAuthV2:output_type -> sameoldchat.chat.v1.OAuthToken
+	2,  // 17: sameoldchat.chat.v1.OAuthService.RefreshOAuthV2:output_type -> sameoldchat.chat.v1.OAuthToken
+	2,  // 18: sameoldchat.chat.v1.OAuthService.ExchangeOAuthV2Token:output_type -> sameoldchat.chat.v1.OAuthToken
+	11, // 19: sameoldchat.chat.v1.OAuthService.BeginShortTokenRotation:output_type -> sameoldchat.chat.v1.ShortTokenRotationResponse
+	11, // 20: sameoldchat.chat.v1.OAuthService.CompleteShortTokenRotation:output_type -> sameoldchat.chat.v1.ShortTokenRotationResponse
+	4,  // 21: sameoldchat.chat.v1.OAuthService.OpenIDConnectToken:output_type -> sameoldchat.chat.v1.OpenIDConnectTokenResponse
+	9,  // 22: sameoldchat.chat.v1.OAuthService.OpenIDConnectUserInfo:output_type -> sameoldchat.chat.v1.OpenIDConnectUserInfoResponse
+	7,  // 23: sameoldchat.chat.v1.OAuthService.OpenIDKeys:output_type -> sameoldchat.chat.v1.OpenIDKeysResponse
+	14, // [14:24] is the sub-list for method output_type
+	4,  // [4:14] is the sub-list for method input_type
 	4,  // [4:4] is the sub-list for extension type_name
 	4,  // [4:4] is the sub-list for extension extendee
 	0,  // [0:4] is the sub-list for field type_name
@@ -1117,7 +1205,7 @@ func file_sameoldchat_chat_v1_oauth_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_sameoldchat_chat_v1_oauth_proto_rawDesc), len(file_sameoldchat_chat_v1_oauth_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   13,
+			NumMessages:   14,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

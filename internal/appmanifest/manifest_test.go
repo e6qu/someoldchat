@@ -195,7 +195,7 @@ func TestParseRejectsMalformedCurrentManifestFields(t *testing.T) {
 }
 
 func TestParseRejectsUserOnlyScopesRequestedForTheBot(t *testing.T) {
-	for _, scope := range []string{"dnd:write", "identity.basic", "identity.email", "stars:read", "stars:write", "search:read", "users.profile:write", "app_configurations:write", "admin", "admin.users:read", "admin.conversations:write"} {
+	for _, scope := range []string{"dnd:write", "identity.basic", "identity.email", "stars:read", "stars:write", "search:read", "users.profile:write", "channels:write", "auditlogs:read", "admin", "admin.users:read", "admin.conversations:write"} {
 		_, problems := Parse(`{"display_information": {"name": "Scoped"}, "oauth_config": {"scopes": {"bot": ["chat:write", "` + scope + `"]}}}`)
 		if len(problems) != 1 || problems[0].Pointer != "/oauth_config/scopes/bot" || !strings.Contains(problems[0].Message, scope) {
 			t.Fatalf("bot %s: problems=%+v", scope, problems)
@@ -205,7 +205,7 @@ func TestParseRejectsUserOnlyScopesRequestedForTheBot(t *testing.T) {
 		}
 	}
 	// dnd:read and users.profile:read are bot scopes.
-	if _, problems := Parse(`{"display_information": {"name": "Scoped"}, "oauth_config": {"scopes": {"bot": ["dnd:read", "users.profile:read"]}}}`); len(problems) != 0 {
+	if _, problems := Parse(`{"display_information": {"name": "Scoped"}, "oauth_config": {"scopes": {"bot": ["dnd:read", "users.profile:read", "app_configurations:write"]}}}`); len(problems) != 0 {
 		t.Fatalf("bot read scopes: problems=%+v", problems)
 	}
 }
@@ -232,6 +232,20 @@ func TestParseStoresValidatedUnfurlDomains(t *testing.T) {
 		}
 		if !found {
 			t.Errorf("%s: problems=%+v, want one at %s", raw, problems, pointer)
+		}
+	}
+}
+func TestOAuthScopesCannotCrossTokenClasses(t *testing.T) {
+	for _, test := range []struct{ kind, scope string }{
+		{"bot", "connections:write"}, {"user", "authorizations:read"},
+		{"bot", "admin.users:read"}, {"user", "app_mentions:read"}, {"user", "incoming-webhook"},
+		{"user", "commands"}, {"user", "channels:manage"}, {"user", "triggers:read"},
+		{"bot", "chat:write admin.users:read"}, {"bot", "users:read,admin"},
+	} {
+		raw := `{"display_information":{"name":"Scopes"},"oauth_config":{"scopes":{"` + test.kind + `":["` + test.scope + `"]}}}`
+		_, problems := Parse(raw)
+		if len(problems) != 1 || problems[0].Pointer != "/oauth_config/scopes/"+test.kind {
+			t.Errorf("%s %q problems=%+v", test.kind, test.scope, problems)
 		}
 	}
 }

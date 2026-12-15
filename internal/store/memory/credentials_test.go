@@ -94,7 +94,7 @@ func TestOAuthCodeIsHashedAndExpires(t *testing.T) {
 
 	stored.expiresAt = time.Now().UTC().Add(-time.Second)
 	s.oauthCodes[domain.HashToken(grant.Code)] = stored
-	if _, err := s.ExchangeOAuthCode(ctx, "client", "client-secret", grant.Code, grant.RedirectURI, "access-expired", domain.OAuthToken{}); !errors.Is(err, store.ErrNotFound) {
+	if _, err := s.ExchangeOAuthCode(ctx, domain.OAuthClient{ID: "client", SecretHash: domain.HashToken("client-secret")}, grant.Code, grant.RedirectURI, "access-expired", domain.OAuthToken{}); !errors.Is(err, store.ErrNotFound) {
 		t.Fatalf("expired code exchange error=%v, want %v", err, store.ErrNotFound)
 	}
 
@@ -103,7 +103,7 @@ func TestOAuthCodeIsHashedAndExpires(t *testing.T) {
 	if err := s.CreateOAuthCode(ctx, fresh); err != nil {
 		t.Fatal(err)
 	}
-	token, err := s.ExchangeOAuthCode(ctx, "client", "client-secret", fresh.Code, fresh.RedirectURI, "access-live", domain.OAuthToken{})
+	token, err := s.ExchangeOAuthCode(ctx, domain.OAuthClient{ID: "client", SecretHash: domain.HashToken("client-secret")}, fresh.Code, fresh.RedirectURI, "access-live", domain.OAuthToken{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -114,7 +114,7 @@ func TestOAuthCodeIsHashedAndExpires(t *testing.T) {
 	if err != nil || len(installations) != 1 || installations[0].WorkspaceID != "T1" {
 		t.Fatalf("atomic OAuth installation=%+v err=%v", installations, err)
 	}
-	if _, err := s.ExchangeOAuthCode(ctx, "client", "wrong-secret", fresh.Code, fresh.RedirectURI, "access-wrong", domain.OAuthToken{}); !errors.Is(err, store.ErrNotFound) {
+	if _, err := s.ExchangeOAuthCode(ctx, domain.OAuthClient{ID: "client", SecretHash: domain.HashToken("wrong-secret")}, fresh.Code, fresh.RedirectURI, "access-wrong", domain.OAuthToken{}); !errors.Is(err, store.ErrNotFound) {
 		t.Fatalf("wrong client secret error=%v, want %v", err, store.ErrNotFound)
 	}
 }

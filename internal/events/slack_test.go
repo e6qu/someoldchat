@@ -612,3 +612,24 @@ func TestEventIDBelongsToRecordAcceptsOnlyDerivedIdentifiers(t *testing.T) {
 		t.Fatal("an empty record identifier owns nothing")
 	}
 }
+func TestMentionAndHistoryCallbacksSeparateTheirGrants(t *testing.T) {
+	record := Record{Sequence: 1, Event: Event{
+		ID: "Ev1", WorkspaceID: "T1", Topic: "message.created", CreatedAt: time.Unix(1700000000, 0).UTC(),
+		Authorizations: []Authorization{{UserID: "UB", IsBot: true}, {UserID: "U2"}},
+		Payload:        `{"type":"message","event_ts":"1700000000.000100","ts":"1700000000.000100","channel":"C1","user":"U1","text":"<@UB>","app_mentioned":true,"exclude_bot_history":true}`,
+	}}
+	bodies, err := SlackEventBodies(record, "A1")
+	if err != nil || len(bodies) != 2 {
+		t.Fatalf("bodies=%s err=%v", bodies, err)
+	}
+	for i, user := range []string{"U2", "UB"} {
+		var result struct {
+			Authorizations []struct {
+				UserID string `json:"user_id"`
+			} `json:"authorizations"`
+		}
+		if err := json.Unmarshal(bodies[i], &result); err != nil || len(result.Authorizations) != 1 || result.Authorizations[0].UserID != user || strings.Contains(string(bodies[i]), "exclude_bot_history") {
+			t.Fatalf("want only %s without routing metadata, got %s: %v", user, bodies[i], err)
+		}
+	}
+}

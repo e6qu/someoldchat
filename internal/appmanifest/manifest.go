@@ -112,24 +112,61 @@ type Shortcut struct {
 	Type        string
 }
 
-// Parse validates the cross-field invariants in Slack's current app-manifest
-// contract and returns canonical JSON for durable versioning. The API contract
-// accepts a JSON manifest encoded as a string; YAML conversion belongs to the
-// developer UI before this boundary.
-// userTokenOnlyScope reports whether Slack grants a scope to user tokens only.
+// UserTokenOnlyScope reports whether Slack grants a scope to user tokens only.
 // A manifest that asked for one under scopes.bot was accepted, and the
 // installed bot then held a scope no Slack bot can: dnd:write let it snooze
 // its installer, stars:* read their saved items, identity.* sign them in.
 // Admin scopes are user-token-only too: Slack grants them to an
 // administrator's user token and refuses a bot on every admin method.
-func userTokenOnlyScope(scope string) bool {
+func UserTokenOnlyScope(scope string) bool {
 	switch scope {
-	case "dnd:write", "stars:read", "stars:write", "search:read", "users.profile:write", "app_configurations:write", "admin":
+	case "hosting:read", "auditlogs:read", "channels:write", "dnd:write", "stars:read", "stars:write", "search:read",
+		"users.profile:write", "admin", "openid", "email", "profile":
 		return true
 	}
 	return strings.HasPrefix(scope, "identity.") || strings.HasPrefix(scope, "admin.")
 }
 
+// AppLevelScope applies to the app across workspaces, never a bot or installer.
+func AppLevelScope(scope string) bool {
+	return scope == "connections:write" || scope == "authorizations:read"
+}
+
+// BotTokenOnlyScope lists grants specific to the app's bot identity.
+func BotTokenOnlyScope(scope string) bool {
+	switch scope {
+	case "app_mentions:read", "commands", "incoming-webhook", "chat:write.customize", "chat:write.public",
+		"channels:join", "channels:manage", "remote_files:write", "code_channels:manage",
+		"datastore:read", "datastore:write", "triggers:read", "triggers:write",
+		"conversations.connect:read", "conversations.connect:write", "conversations.connect:manage":
+		return true
+	}
+	return false
+}
+
+func validateOAuthScopes(scopes []string, kind string, problems *[]Error) {
+	for _, scope := range scopes {
+		var message string
+		switch {
+		case strings.ContainsAny(scope, ", \t\r\n") || len(strings.Fields(scope)) != 1:
+			message = "Each scope must be a single permission"
+		case AppLevelScope(scope):
+			message = "Scope " + scope + " requires an app-level token"
+		case kind == "bot" && UserTokenOnlyScope(scope):
+			message = "Scope " + scope + " is only available to user tokens"
+		case kind == "user" && BotTokenOnlyScope(scope):
+			message = "Scope " + scope + " is only available to bot tokens"
+		default:
+			continue
+		}
+		*problems = append(*problems, Error{Message: message, Pointer: "/oauth_config/scopes/" + kind})
+	}
+}
+
+// Parse validates the cross-field invariants in Slack's current app-manifest
+// contract and returns canonical JSON for durable versioning. The API contract
+// accepts a JSON manifest encoded as a string; YAML conversion belongs to the
+// developer UI before this boundary.
 func Parse(raw string) (Parsed, []Error) {
 	raw = strings.TrimSpace(raw)
 	if raw == "" {
@@ -246,11 +283,8 @@ func Parse(raw string) (Parsed, []Error) {
 	if len(botScopes) > 255 {
 		problems = append(problems, Error{Message: "Bot scopes can contain at most 255 scopes", Pointer: "/oauth_config/scopes/bot"})
 	}
-	for _, scope := range botScopes {
-		if userTokenOnlyScope(scope) {
-			problems = append(problems, Error{Message: "Scope " + scope + " is only available to user tokens; request it under oauth_config.scopes.user", Pointer: "/oauth_config/scopes/bot"})
-		}
-	}
+	validateOAuthScopes(botScopes, "bot", &problems)
+	validateOAuthScopes(userScopes, "user", &problems)
 	if len(userScopes) > 255 {
 		problems = append(problems, Error{Message: "User scopes can contain at most 255 scopes", Pointer: "/oauth_config/scopes/user"})
 	}

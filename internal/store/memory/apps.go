@@ -366,6 +366,7 @@ func (s *Store) DeleteApp(_ context.Context, appID domain.AppID, ownerID domain.
 	for key, installation := range s.appInstallations {
 		if installation.AppID == appID {
 			installation.Enabled = false
+			delete(s.appConnections, key)
 			s.appInstallations[key] = installation
 		}
 	}
@@ -425,4 +426,30 @@ func (s *Store) deactivateBotUserLocked(bot domain.Bot) {
 	for _, members := range s.memberships {
 		delete(members, bot.UserID)
 	}
+}
+func (s *Store) ApplyAppConnections(_ context.Context, workspace domain.WorkspaceID, app domain.AppID, changes []store.AppConnectionChange) (domain.AppConnectionResult, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var result domain.AppConnectionResult
+	key := appInstallationKey(app, workspace)
+	if !s.appInstallations[key].Enabled {
+		return result, store.ErrNotFound
+	}
+	if s.appConnections[key] == nil {
+		s.appConnections[key] = make(map[domain.UserID]domain.AppUserConnection)
+	}
+	for _, change := range changes {
+		id := change.UserID
+		if user, ok := s.users[id]; !ok || user.WorkspaceID != workspace || user.Deleted || !s.members[string(workspace)+"\x00"+string(id)].Active {
+			result.Missing = append(result.Missing, id)
+			continue
+		}
+		if s.appConnections[key][id] == change.Status {
+			continue
+		}
+		s.appConnections[key][id] = change.Status
+		s.outbox = append(s.outbox, change.Event)
+		result.Changed = append(result.Changed, id)
+	}
+	return result, nil
 }

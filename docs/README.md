@@ -4,6 +4,7 @@ Start with the [repository overview](../README.md). This directory explains
 how the application is structured, built, operated, and deployed.
 
 - [Slack journey comparison](../specs/journeys/comparison.md) lists the evidence and limits for each workspace flow.
+- [Test a Slack app](slack-apps/README.md) runs a webhook, Socket Mode bot and slash command locally.
 - [Browser demo](demo/README.md) walks through scripted conversations and local preview.
 - [Storybook](storybook/README.md) covers workspace components, themes and the GitHub Pages deployment.
 - [Architecture](architecture.md) describes component boundaries and data flow.
