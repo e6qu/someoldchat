@@ -19,6 +19,7 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
+	OAuthService_InstallDeveloperApp_FullMethodName        = "/sameoldchat.chat.v1.OAuthService/InstallDeveloperApp"
 	OAuthService_ExchangeOAuth_FullMethodName              = "/sameoldchat.chat.v1.OAuthService/ExchangeOAuth"
 	OAuthService_ExchangeOAuthV2_FullMethodName            = "/sameoldchat.chat.v1.OAuthService/ExchangeOAuthV2"
 	OAuthService_RefreshOAuthV2_FullMethodName             = "/sameoldchat.chat.v1.OAuthService/RefreshOAuthV2"
@@ -34,6 +35,7 @@ const (
 //
 // For semantics around ctx use and closing/ending streaming RPCs, please refer to https://pkg.go.dev/google.golang.org/grpc/?tab=doc#ClientConn.NewStream.
 type OAuthServiceClient interface {
+	InstallDeveloperApp(ctx context.Context, in *InstallDeveloperAppRequest, opts ...grpc.CallOption) (*OAuthToken, error)
 	ExchangeOAuth(ctx context.Context, in *OAuthExchangeRequest, opts ...grpc.CallOption) (*OAuthToken, error)
 	ExchangeOAuthV2(ctx context.Context, in *OAuthExchangeRequest, opts ...grpc.CallOption) (*OAuthToken, error)
 	RefreshOAuthV2(ctx context.Context, in *OAuthExchangeRequest, opts ...grpc.CallOption) (*OAuthToken, error)
@@ -51,6 +53,16 @@ type oAuthServiceClient struct {
 
 func NewOAuthServiceClient(cc grpc.ClientConnInterface) OAuthServiceClient {
 	return &oAuthServiceClient{cc}
+}
+
+func (c *oAuthServiceClient) InstallDeveloperApp(ctx context.Context, in *InstallDeveloperAppRequest, opts ...grpc.CallOption) (*OAuthToken, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(OAuthToken)
+	err := c.cc.Invoke(ctx, OAuthService_InstallDeveloperApp_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
 }
 
 func (c *oAuthServiceClient) ExchangeOAuth(ctx context.Context, in *OAuthExchangeRequest, opts ...grpc.CallOption) (*OAuthToken, error) {
@@ -147,6 +159,7 @@ func (c *oAuthServiceClient) OpenIDKeys(ctx context.Context, in *OpenIDKeysReque
 // All implementations should embed UnimplementedOAuthServiceServer
 // for forward compatibility.
 type OAuthServiceServer interface {
+	InstallDeveloperApp(context.Context, *InstallDeveloperAppRequest) (*OAuthToken, error)
 	ExchangeOAuth(context.Context, *OAuthExchangeRequest) (*OAuthToken, error)
 	ExchangeOAuthV2(context.Context, *OAuthExchangeRequest) (*OAuthToken, error)
 	RefreshOAuthV2(context.Context, *OAuthExchangeRequest) (*OAuthToken, error)
@@ -165,6 +178,9 @@ type OAuthServiceServer interface {
 // pointer dereference when methods are called.
 type UnimplementedOAuthServiceServer struct{}
 
+func (UnimplementedOAuthServiceServer) InstallDeveloperApp(context.Context, *InstallDeveloperAppRequest) (*OAuthToken, error) {
+	return nil, status.Error(codes.Unimplemented, "method InstallDeveloperApp not implemented")
+}
 func (UnimplementedOAuthServiceServer) ExchangeOAuth(context.Context, *OAuthExchangeRequest) (*OAuthToken, error) {
 	return nil, status.Error(codes.Unimplemented, "method ExchangeOAuth not implemented")
 }
@@ -210,6 +226,24 @@ func RegisterOAuthServiceServer(s grpc.ServiceRegistrar, srv OAuthServiceServer)
 		t.testEmbeddedByValue()
 	}
 	s.RegisterService(&OAuthService_ServiceDesc, srv)
+}
+
+func _OAuthService_InstallDeveloperApp_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(InstallDeveloperAppRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(OAuthServiceServer).InstallDeveloperApp(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: OAuthService_InstallDeveloperApp_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(OAuthServiceServer).InstallDeveloperApp(ctx, req.(*InstallDeveloperAppRequest))
+	}
+	return interceptor(ctx, in, info, handler)
 }
 
 func _OAuthService_ExchangeOAuth_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
@@ -381,6 +415,10 @@ var OAuthService_ServiceDesc = grpc.ServiceDesc{
 	ServiceName: "sameoldchat.chat.v1.OAuthService",
 	HandlerType: (*OAuthServiceServer)(nil),
 	Methods: []grpc.MethodDesc{
+		{
+			MethodName: "InstallDeveloperApp",
+			Handler:    _OAuthService_InstallDeveloperApp_Handler,
+		},
 		{
 			MethodName: "ExchangeOAuth",
 			Handler:    _OAuthService_ExchangeOAuth_Handler,

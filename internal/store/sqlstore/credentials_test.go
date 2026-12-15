@@ -128,7 +128,7 @@ func TestSQLiteOAuthCodeIsHashedAndExpires(t *testing.T) {
 	if _, err := s.db.ExecContext(ctx, `UPDATE oauth_codes SET expires_at = ?`, time.Now().UTC().Add(-time.Second).UnixNano()); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.ExchangeOAuthCode(ctx, "client", "client-secret", grant.Code, grant.RedirectURI, "access-expired", domain.OAuthToken{}); !errors.Is(err, store.ErrNotFound) {
+	if _, err := s.ExchangeOAuthCode(ctx, domain.OAuthClient{ID: "client", SecretHash: domain.HashToken("client-secret")}, grant.Code, grant.RedirectURI, "access-expired", domain.OAuthToken{}); !errors.Is(err, store.ErrNotFound) {
 		t.Fatalf("expired code exchange error=%v, want %v", err, store.ErrNotFound)
 	}
 
@@ -139,7 +139,7 @@ func TestSQLiteOAuthCodeIsHashedAndExpires(t *testing.T) {
 	if err := s.CreateOAuthCode(ctx, fresh); err != nil {
 		t.Fatal(err)
 	}
-	token, err := s.ExchangeOAuthCode(ctx, "client", "client-secret", fresh.Code, fresh.RedirectURI, "access-live", domain.OAuthToken{})
+	token, err := s.ExchangeOAuthCode(ctx, domain.OAuthClient{ID: "client", SecretHash: domain.HashToken("client-secret")}, fresh.Code, fresh.RedirectURI, "access-live", domain.OAuthToken{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -153,7 +153,7 @@ func TestSQLiteOAuthCodeIsHashedAndExpires(t *testing.T) {
 	if err != nil || len(installations) != 1 || installations[0].WorkspaceID != "T1" {
 		t.Fatalf("atomic OAuth installation=%+v err=%v", installations, err)
 	}
-	if _, err := s.ExchangeOAuthCode(ctx, "client", "client-secret", fresh.Code, fresh.RedirectURI, "access-replay", domain.OAuthToken{}); !errors.Is(err, store.ErrNotFound) {
+	if _, err := s.ExchangeOAuthCode(ctx, domain.OAuthClient{ID: "client", SecretHash: domain.HashToken("client-secret")}, fresh.Code, fresh.RedirectURI, "access-replay", domain.OAuthToken{}); !errors.Is(err, store.ErrNotFound) {
 		t.Fatalf("replayed code error=%v, want %v", err, store.ErrNotFound)
 	}
 }
@@ -182,7 +182,7 @@ func TestSQLiteOAuthCodeCarriesIncomingWebhookChannel(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	token, err := s.ExchangeOAuthCode(ctx, "client", "client-secret", "hook-code", "https://example.test/callback", "xoxb-hook", domain.OAuthToken{TokenType: "bot"})
+	token, err := s.ExchangeOAuthCode(ctx, domain.OAuthClient{ID: "client", SecretHash: domain.HashToken("client-secret")}, "hook-code", "https://example.test/callback", "xoxb-hook", domain.OAuthToken{TokenType: "bot"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -220,7 +220,7 @@ func TestSQLiteOAuthBotGrantPersistsBotIdentity(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	token, err := s.ExchangeOAuthCode(ctx, "client", "client-secret", "bot-code", "https://example.test/callback", "xoxb-issued", domain.OAuthToken{TokenType: "bot"})
+	token, err := s.ExchangeOAuthCode(ctx, domain.OAuthClient{ID: "client", SecretHash: domain.HashToken("client-secret")}, "bot-code", "https://example.test/callback", "xoxb-issued", domain.OAuthToken{TokenType: "bot"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -295,7 +295,7 @@ func TestSQLiteOAuthCodeConcurrentRedemptionIsSingleUse(t *testing.T) {
 			go func() {
 				defer group.Done()
 				<-start
-				_, err := s.ExchangeOAuthCode(ctx, "client", "client-secret", grant.Code, grant.RedirectURI, fmt.Sprintf("access-%d-%d", iteration, caller), domain.OAuthToken{})
+				_, err := s.ExchangeOAuthCode(ctx, domain.OAuthClient{ID: "client", SecretHash: domain.HashToken("client-secret")}, grant.Code, grant.RedirectURI, fmt.Sprintf("access-%d-%d", iteration, caller), domain.OAuthToken{})
 				results <- err
 			}()
 		}
@@ -419,7 +419,7 @@ func TestSQLiteOAuthCodeMigrationDiscardsPlaintextAndAddsExpiry(t *testing.T) {
 	if remaining != 0 {
 		t.Fatalf("%d plaintext authorization codes survived the upgrade", remaining)
 	}
-	if _, err := second.ExchangeOAuthCode(ctx, "client", "client-secret", "legacy-plaintext", "https://example.test/callback", "access-legacy", domain.OAuthToken{}); !errors.Is(err, store.ErrNotFound) {
+	if _, err := second.ExchangeOAuthCode(ctx, domain.OAuthClient{ID: "client", SecretHash: domain.HashToken("client-secret")}, "legacy-plaintext", "https://example.test/callback", "access-legacy", domain.OAuthToken{}); !errors.Is(err, store.ErrNotFound) {
 		t.Fatalf("discarded legacy code error=%v, want %v", err, store.ErrNotFound)
 	}
 	columns, err := second.tableColumns(ctx, second.db, "oauth_codes")
@@ -597,10 +597,10 @@ func TestSQLiteClientSecretIsNotComparedByTheDatabase(t *testing.T) {
 	if err := s.CreateOAuthCode(ctx, grant); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.ExchangeOAuthCode(ctx, "client", "wrong-secret", grant.Code, grant.RedirectURI, "access-wrong", domain.OAuthToken{}); !errors.Is(err, store.ErrNotFound) {
+	if _, err := s.ExchangeOAuthCode(ctx, domain.OAuthClient{ID: "client", SecretHash: domain.HashToken("wrong-secret")}, grant.Code, grant.RedirectURI, "access-wrong", domain.OAuthToken{}); !errors.Is(err, store.ErrNotFound) {
 		t.Fatalf("wrong client secret error=%v, want %v", err, store.ErrNotFound)
 	}
-	if _, err := s.ExchangeOAuthCode(ctx, "client", "client-secret", grant.Code, grant.RedirectURI, "access-right", domain.OAuthToken{}); err != nil {
+	if _, err := s.ExchangeOAuthCode(ctx, domain.OAuthClient{ID: "client", SecretHash: domain.HashToken("client-secret")}, grant.Code, grant.RedirectURI, "access-right", domain.OAuthToken{}); err != nil {
 		t.Fatalf("correct client secret was refused: %v", err)
 	}
 

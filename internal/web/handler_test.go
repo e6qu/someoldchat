@@ -3119,6 +3119,9 @@ func TestLiveUpdatesSubscribeToExactlyTheEmittedTopics(t *testing.T) {
 	if _, err := chat.InviteConversationMembers(ctx, "T1", "U1", "Cdev", []domain.UserID{"U2"}); err != nil {
 		t.Fatal(err)
 	}
+	if _, err := chat.PostEphemeral(ctx, "T1", "U1", "Cdev", "U2", "Only you can see this"); err != nil {
+		t.Fatal(err)
+	}
 	message, err := chat.Post(ctx, "T1", "U1", "Cdev", "hello", "", "")
 	if err != nil {
 		t.Fatal(err)

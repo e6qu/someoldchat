@@ -1,0 +1,22 @@
+{
+  "display_information": {
+    "name": "Relay",
+    "description": "Check webhook, Socket Mode and Web API delivery."
+  },
+  "features": {
+    "bot_user": { "display_name": "Relay", "always_online": false },
+    "slash_commands": [
+      { "command": "/relay-check", "description": "Check the Socket Mode connection" }
+    ]
+  },
+  "oauth_config": {
+    "scopes": {
+      "bot": ["app_mentions:read", "chat:write", "commands", "incoming-webhook"]
+    }
+  },
+  "settings": {
+    "socket_mode_enabled": true,
+    "event_subscriptions": { "bot_events": ["app_mention"] },
+    "incoming_webhooks": { "incoming_webhooks_enabled": true }
+  }
+}

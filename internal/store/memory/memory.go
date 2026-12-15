@@ -45,6 +45,7 @@ type Store struct {
 	closedDirects    map[string]struct{}
 	inviteRequests   map[domain.InviteRequestID]domain.InviteRequest
 	appApprovals     map[domain.AppID]domain.AppApproval
+	appConnections   map[string]map[domain.UserID]domain.AppUserConnection
 	appInstallations map[string]domain.AppInstallation
 	// appInstallers is the member whose code redemption last installed each
 	// app, keyed like appInstallations; the SQL profile keeps it in
@@ -326,6 +327,7 @@ func New() *Store {
 		externalUploads:               make(map[domain.ExternalUploadID]domain.ExternalUpload),
 		incomingWebhooks:              make(map[domain.IncomingWebhookID]domain.IncomingWebhook),
 		appDatastoreItems:             make(map[string]domain.AppDatastoreItem),
+		appConnections:                make(map[string]map[domain.UserID]domain.AppUserConnection),
 		appInstallations:              make(map[string]domain.AppInstallation),
 		appInstallers:                 make(map[string]domain.UserID),
 		apps:                          make(map[domain.AppID]domain.App),
@@ -1558,13 +1560,35 @@ func cloneFunctionExecutionToken(value domain.FunctionExecutionToken) domain.Fun
 	return value
 }
 
+func (s *Store) CommandsGranted(_ context.Context, workspaceID domain.WorkspaceID, appID domain.AppID) (bool, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	key := appInstallationKey(appID, workspaceID)
+	if !s.appInstallations[key].Enabled {
+		return false, nil
+	}
+	if s.appInstallers[key] == "" {
+		return true, nil
+	}
+	for _, grant := range s.appAuthorizationsLocked(appID, workspaceID, time.Now().UTC()) {
+		if grant.TokenType.IsBot() && slices.Contains(grant.Scopes, "commands") {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
 func (s *Store) ListAppAuthorizations(_ context.Context, appID domain.AppID, workspaceID domain.WorkspaceID) ([]domain.AppAuthorization, error) {
 	if appID == "" || workspaceID == "" {
 		return nil, store.InvalidArgument("app authorization identity is required")
 	}
 	s.mu.RLock()
 	defer s.mu.RUnlock()
-	now := time.Now().UTC()
+	return s.appAuthorizationsLocked(appID, workspaceID, time.Now().UTC()), nil
+}
+
+func (s *Store) appAuthorizationsLocked(appID domain.AppID, workspaceID domain.WorkspaceID, now time.Time) []domain.AppAuthorization {
+
 	byKey := make(map[string]domain.AppAuthorization)
 	for _, token := range s.tokens {
 		if token.AppID != appID || token.WorkspaceID != workspaceID || token.Revoked || (!token.ExpiresAt.IsZero() && !token.ExpiresAt.After(now)) {
@@ -1595,7 +1619,7 @@ func (s *Store) ListAppAuthorizations(_ context.Context, appID domain.AppID, wor
 		value.Scopes = append([]string(nil), value.Scopes...)
 		result = append(result, value)
 	}
-	return result, nil
+	return result
 }
 
 func (s *Store) SeedAppToken(_ context.Context, token string, record domain.AppTokenRecord) error {
@@ -4636,12 +4660,24 @@ func (s *Store) UninstallApp(_ context.Context, workspaceID domain.WorkspaceID, 
 		return store.ErrNotFound
 	}
 	installation.Enabled = false
+	delete(s.appConnections, key)
 	s.appInstallations[key] = installation
 	s.outbox = append(s.outbox, written...)
 	for key, token := range s.tokens {
 		if token.WorkspaceID == workspaceID && token.AppID == appID {
 			token.Revoked = true
 			s.tokens[key] = token
+		}
+	}
+	for hash, grant := range s.oauthRefreshGrants {
+		if grant.WorkspaceID == workspaceID && grant.AppID == appID {
+			grant.Revoked = true
+			s.oauthRefreshGrants[hash] = grant
+		}
+	}
+	for hash, pending := range s.oauthCodes {
+		if pending.grant.WorkspaceID == workspaceID && s.oauthClients[pending.grant.ClientID].AppID == appID {
+			delete(s.oauthCodes, hash)
 		}
 	}
 	for key, webhook := range s.incomingWebhooks {
@@ -6295,11 +6331,12 @@ func (s *Store) CreateOAuthCode(_ context.Context, value domain.OAuthCode) error
 	return nil
 }
 
-func (s *Store) ExchangeOAuthCode(_ context.Context, clientID, secret, code, redirect, accessToken string, token domain.OAuthToken) (domain.OAuthToken, error) {
+func (s *Store) ExchangeOAuthCode(_ context.Context, verified domain.OAuthClient, code, redirect, accessToken string, token domain.OAuthToken) (domain.OAuthToken, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	clientID := verified.ID
 	client, exists := s.oauthClients[clientID]
-	if !exists || !hmac.Equal([]byte(client.SecretHash), []byte(domain.HashToken(secret))) {
+	if !exists || verified.SecretHash == "" || !hmac.Equal([]byte(client.SecretHash), []byte(verified.SecretHash)) {
 		return domain.OAuthToken{}, store.ErrNotFound
 	}
 	now := time.Now().UTC()
@@ -6316,6 +6353,9 @@ func (s *Store) ExchangeOAuthCode(_ context.Context, clientID, secret, code, red
 	if !exists || !stored.expiresAt.After(now) || grant.ClientID != clientID {
 		return domain.OAuthToken{}, store.ErrNotFound
 	}
+	if approval := s.appApprovals[client.AppID]; approval.WorkspaceID == grant.WorkspaceID && approval.Status == domain.AppApprovalRestricted {
+		return domain.OAuthToken{}, domain.ErrAppUseRestricted
+	}
 	if !store.OAuthRedirectMatches(grant.RedirectURI, redirect) {
 		return domain.OAuthToken{}, store.ErrOAuthRedirectMismatch
 	}
@@ -6325,6 +6365,10 @@ func (s *Store) ExchangeOAuthCode(_ context.Context, clientID, secret, code, red
 	tokenType := domain.TokenType(strings.TrimSpace(string(token.TokenType)))
 	if tokenType == "" {
 		tokenType = domain.TokenUser
+	}
+	if tokenType == domain.TokenBot {
+		existing := s.appAuthorizationsLocked(client.AppID, grant.WorkspaceID, now)
+		grant = store.AddOAuthScopes(grant, existing)
 	}
 	tokenType, accessToken, token, err := store.OAuthGrantIssue(grant, tokenType, accessToken, token)
 	if err != nil {
@@ -6587,11 +6631,28 @@ func (s *Store) ConsumeRTMConnection(_ context.Context, id string) (domain.RTMCo
 	return value, nil
 }
 
+// socketCredentialActive is called while holding s.mu. Seeded credentials
+// may represent an operator-provisioned app without a developer manifest.
+func (s *Store) socketCredentialActive(value domain.SocketModeConnection) bool {
+	if value.CredentialHash == "" {
+		return true
+	}
+	credential, ok := s.appTokens[value.CredentialHash]
+	if !ok || credential.Revoked || credential.AppID != value.AppID || !slices.Contains(credential.Scopes, "connections:write") {
+		return false
+	}
+	app := s.apps[value.AppID]
+	return credential.IssuedAt.IsZero() || app.SocketModeEnabled && !app.Deleted
+}
+
 func (s *Store) CreateSocketModeConnection(_ context.Context, value domain.SocketModeConnection) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if value.ID == "" || value.AppID == "" || !value.ExpiresAt.After(time.Now().UTC()) {
 		return store.InvalidArgument("invalid Socket Mode connection")
+	}
+	if !s.socketCredentialActive(value) {
+		return store.ErrNotFound
 	}
 	if _, exists := s.socketConnections[value.ID]; exists {
 		return store.ErrAlreadyExists
@@ -6615,7 +6676,7 @@ func (s *Store) ConsumeSocketModeConnection(_ context.Context, id string) (domai
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	value, exists := s.socketConnections[id]
-	if !exists || s.socketConnectionActive[id] || !value.ExpiresAt.After(time.Now().UTC()) {
+	if !exists || s.socketConnectionActive[id] || !value.ExpiresAt.After(time.Now().UTC()) || !s.socketCredentialActive(value) {
 		if exists && !value.ExpiresAt.After(time.Now().UTC()) {
 			delete(s.socketConnections, id)
 			delete(s.socketConnectionActive, id)
@@ -6637,6 +6698,7 @@ func (s *Store) ConsumeSocketModeConnection(_ context.Context, id string) (domai
 		return domain.SocketModeConnection{}, store.ErrSocketModeConnectionLimit
 	}
 	s.socketConnectionActive[id] = true
+	value.CredentialHash = ""
 	return value, nil
 }
 
@@ -6649,7 +6711,7 @@ func (s *Store) RenewSocketModeConnection(_ context.Context, id string, expiresA
 	value, exists := s.socketConnections[id]
 	// An expired connection has already given up its slot, so a replacement may
 	// have been admitted; reviving it would exceed the concurrency limit.
-	if !exists || !s.socketConnectionActive[id] || !value.ExpiresAt.After(time.Now().UTC()) {
+	if !exists || !s.socketConnectionActive[id] || !value.ExpiresAt.After(time.Now().UTC()) || !s.socketCredentialActive(value) {
 		return store.ErrNotFound
 	}
 	value.ExpiresAt = expiresAt.UTC()
@@ -12758,6 +12820,28 @@ func (s *Store) LookupIncomingWebhook(_ context.Context, workspaceID domain.Work
 		}
 	}
 	return domain.IncomingWebhook{}, store.ErrNotFound
+}
+
+func (s *Store) ListDeveloperWebhooks(_ context.Context, workspaceID domain.WorkspaceID, userID domain.UserID, appID domain.AppID) ([]domain.DeveloperWebhook, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	var result []domain.DeveloperWebhook
+	for _, hook := range s.incomingWebhooks {
+		if hook.WorkspaceID != workspaceID || hook.AppID != appID {
+			continue
+		}
+		if _, ok := s.memberships[hook.ConversationID][userID]; !ok {
+			continue
+		}
+		result = append(result, domain.DeveloperWebhook{ID: hook.ID, Channel: s.conversations[hook.ConversationID].Name, CreatedAt: hook.CreatedAt, Enabled: hook.Enabled})
+	}
+	sort.Slice(result, func(i, j int) bool {
+		if result[i].CreatedAt.Equal(result[j].CreatedAt) {
+			return result[i].ID < result[j].ID
+		}
+		return result[i].CreatedAt.After(result[j].CreatedAt)
+	})
+	return result, nil
 }
 
 func (s *Store) SetIncomingWebhookEnabled(_ context.Context, workspaceID domain.WorkspaceID, id domain.IncomingWebhookID, enabled bool, event events.Event) error {

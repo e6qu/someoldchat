@@ -1,3 +1,5 @@
+import { readFile } from 'node:fs/promises';
+import { connectRelay } from '../../../docs/slack-apps/relay.mjs';
 import { test, expect } from '@playwright/test';
 import { expectAccessible } from '../accessibility.mjs';
 
@@ -1225,6 +1227,7 @@ test('[APP-01 APP-02 APP-09] developer app console creates, validates, edits, an
   await expect(page).toHaveURL(/\/app\/developer\/apps$/);
   await expect(page.getByText('You have not created an app yet.')).toBeVisible();
 });
+
 
 test('[ADMIN-04 APP-08 APP-09 WORKFLOW-02] hosted app datastores and event delivery state are inspectable from app administration', async ({ page, context, request }) => {
   await signIn(context);
@@ -6154,7 +6157,6 @@ async function installInteractiveApp(page, request) {
 }
 
 async function runGlobalShortcut(page, app, name) {
-  await page.goto(`/app?channel=${CHANNEL}`);
   // Shortcuts are one level down, in the composer's ＋ menu, as in Slack.
   await page.locator('#composer').getByRole('button', { name: 'Attach' }).click();
   await page.getByRole('menuitem', { name: 'Shortcuts', exact: true }).click();
@@ -6211,6 +6213,7 @@ test('[APP-04 APP-07 A11Y-01] a global shortcut opens an app modal that validate
     return {};
   });
   try {
+    await page.goto(`/app?channel=${CHANNEL}`);
     await runGlobalShortcut(page, app, 'File a report');
     const modal = page.getByRole('dialog', { name: 'File a report' });
     await expect(modal).toBeVisible();
@@ -6236,7 +6239,10 @@ test('[APP-04 APP-07 A11Y-01] a global shortcut opens an app modal that validate
     expect(submissions.at(-1).summary.value.value).toBe('The nightly build is broken');
 
     // Closing is the member's action: the modal goes away at once and the app,
-    // which asked for notify_on_close, is told with view_closed.
+    // which asked for notify_on_close, is told with view_closed. Reopen
+    // from the channel the app returned us to. A second goto here raced
+    // the live view submission and masked a broken return journey.
+    await expect(page).toHaveURL(`/app?channel=${CHANNEL}`);
     await runGlobalShortcut(page, app, 'File a report');
     await expect(page.getByRole('dialog', { name: 'File a report' })).toBeVisible();
     await page.getByRole('dialog', { name: 'File a report' }).getByRole('button', { name: 'Cancel' }).click();
@@ -6283,6 +6289,7 @@ test('[APP-04 APP-07] a legacy dialog loads external options, shows the app\'s e
     return {};
   });
   try {
+    await page.goto(`/app?channel=${CHANNEL}`);
     await runGlobalShortcut(page, app, 'Open a ticket');
     const dialog = page.getByRole('dialog', { name: 'Open a ticket' });
     await expect(dialog).toBeVisible();
@@ -6422,6 +6429,143 @@ test('[COMP-03 APP-10] a mention reaches the whole workspace and offers to add s
     data: { channel: channel.id },
   });
   expect((await members.json()).members).toContain(bot.botUserID);
+});
+
+test('[APP-02 APP-05 APP-08] documented Relay app posts, replies in a thread and answers a slash command', async ({ page, context, request, baseURL }) => {
+  await signIn(context);
+  const manifest = await readFile(new URL('../../../docs/slack-apps/manifest.json', import.meta.url), 'utf8');
+  await page.goto('/app/developer/apps');
+  await page.locator('#manifest').fill(manifest);
+  await page.getByRole('button', { name: 'Create app' }).click();
+  await page.getByRole('link', { name: 'Install to Workspace' }).click();
+  await page.getByRole('combobox', { name: 'Channel' }).selectOption(CHANNEL);
+  await page.getByRole('button', { name: 'Allow' }).click();
+  const botToken = await page.locator('dt:text-is("Bot User OAuth Token") + dd code').textContent();
+  const hook = await page.locator('dt:has-text("Webhook URL") + dd code').textContent();
+  await page.getByRole('link', { name: 'Back to app settings' }).click();
+  await page.getByLabel('App-level scopes').selectOption('connections:write');
+  await page.getByRole('button', { name: 'Generate app-level token' }).click();
+  const appToken = await page.locator('.secret code').first().textContent();
+  await expect(page).toHaveURL(/\/app\/developer\/apps\?app=/);
+  const settings = page.url();
+  const log = [];
+  const socket = await connectRelay({
+    SAMEOLDCHAT_API_URL: new URL('/api/', baseURL).href,
+    SLACK_BOT_TOKEN: botToken, SLACK_APP_TOKEN: appToken, SLACK_WEBHOOK_URL: hook,
+  }, message => log.push(message));
+  try {
+    await expect.poll(() => log).toContain('Relay connected');
+    const bot = await callAPI(request, botToken, 'auth.test', {});
+    await page.goto(`/app?channel=${CHANNEL}`);
+    const composer = composerEditor(page);
+    await composer.pressSequentially('hello @Relay');
+    await page.getByRole('listbox', { name: 'Mention suggestions' }).getByRole('option', { name: /Relay/ }).click();
+    await expect(composerField(page)).toHaveValue(`hello <@${bot.user_id}> `);
+    await composer.press('Enter');
+    await expect.poll(() => log).toContain('Thread reply sent');
+    const history = await callAPI(request, API_TOKEN, 'conversations.history', { channel: CHANNEL, limit: 10 });
+    const post = history.messages.find(message => message.text.trim() === `hello <@${bot.user_id}>`);
+    expect(post).toBeDefined();
+    const thread = await callAPI(request, API_TOKEN, 'conversations.replies', { channel: CHANNEL, ts: post.ts });
+    expect(thread.messages.at(-1)).toMatchObject({ text: 'Relay received your mention.', user: bot.user_id });
+    await composer.fill('/relay-ch');
+    await expect(page.getByRole('option', { name: /\/relay-check/ })).toBeVisible();
+    await composer.press('Enter');
+    await expect(composerField(page)).toHaveValue('/relay-check ');
+    await composer.press('Enter');
+    await expect(page.getByText('Relay is listening.', { exact: true })).toBeVisible();
+  } finally {
+    socket.close();
+    await page.goto(settings);
+    await page.getByRole('button', { name: 'Delete app' }).click();
+    await expect(page).toHaveURL(/\/app\/developer\/apps$/);
+  }
+});
+
+test('[APP-01 APP-02 APP-08 APP-09 A11Y-01] guided developer install delivers webhooks and scoped mentions over Socket Mode', async ({ page, context, request }) => {
+  await signIn(context);
+  const name = `Notify ${Date.now()}`;
+  await page.goto('/app/developer/apps');
+  await page.getByLabel('App name', { exact: true }).fill(name);
+  await page.locator('#permissions summary').click();
+  await page.getByLabel('Bot Token Scopes').selectOption('app_mentions:read');
+  await page.getByLabel('User Token Scopes').selectOption('users:read');
+  await page.locator('#webhooks summary').click();
+  await page.getByLabel('Activate Incoming Webhooks').check();
+  await page.locator('#socket summary').click();
+  await page.getByLabel('Enable Socket Mode').check();
+  await page.locator('#events summary').click();
+  await page.getByLabel('Subscribe to bot events').fill('app_mention, message.channels');
+  await expect(page.locator('[data-event-warning]')).toContainText('channels:history');
+  await page.getByLabel('Subscribe to bot events').fill('app_mention');
+  await page.locator('#commands summary').click();
+  await page.getByRole('button', { name: 'Create command' }).click();
+  await page.getByLabel('Command', { exact: true }).fill('/notify-me');
+  await page.getByLabel('Command description').fill('Notify me about a deployment');
+  await expectAccessible(page, '#app-editor');
+  await page.getByRole('button', { name: 'Create app' }).click();
+  await expect(page.getByRole('heading', { name: 'Save these app credentials now' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Open install flow' })).toHaveCount(0);
+  await page.getByRole('link', { name: 'Install to Workspace' }).click();
+  await expect(page.getByRole('heading', { name: `Authorize ${name}` })).toBeVisible();
+  await expect(page.locator('.scope-list')).toHaveCount(2);
+  await expect(page.locator('main')).toContainText('Add shortcuts and slash commands');
+  await page.getByRole('button', { name: 'Cancel' }).click();
+  await page.getByRole('link', { name: 'Install to Workspace' }).click();
+  await page.getByRole('combobox', { name: 'Channel' }).selectOption(CHANNEL);
+  await expectAccessible(page);
+  await page.getByRole('button', { name: 'Allow' }).click();
+  await expect(page.getByRole('heading', { name: /App installed in/ })).toBeVisible();
+  await expect(page).toHaveURL(/\/app\/developer\/apps\?app=/);
+  const token = await page.locator('dt:text-is("Bot User OAuth Token") + dd code').textContent();
+  const userToken = await page.locator('dt:text-is("User OAuth Token") + dd code').textContent();
+  const hook = await page.locator('dt:has-text("Webhook URL") + dd code').textContent();
+  expect(token.startsWith('xoxb-')).toBe(true);
+  expect(userToken.startsWith('xoxp-')).toBe(true);
+  expect(new URL(hook).origin).toBe(new URL(page.url()).origin);
+  await expectAccessible(page);
+  await page.reload();
+  await expect(page.locator('body')).not.toContainText(token);
+  await expect(page.getByRole('link', { name: 'Reinstall to Workspace' })).toBeVisible();
+  await expectAccessible(page, 'main');
+  await page.getByLabel('App-level scopes').selectOption('connections:write,authorizations:read');
+  await page.getByRole('button', { name: 'Generate app-level token' }).click();
+  const appToken = await page.locator('.secret code').first().textContent();
+  const socket = await connectSocketModeApp(request, appToken, async () => ({}));
+  try {
+    const identity = await callAPI(request, token, 'auth.test', {});
+    const hookResponse = await request.post(hook, { data: { text: `Webhook from ${name}` } });
+    expect(await hookResponse.text()).toBe('ok');
+    await callAPI(request, API_TOKEN, 'chat.postMessage', { channel: CHANNEL, text: `<@${identity.user_id}> status` });
+    const mention = () => socket.received.find(frame => frame.payload?.event?.type === 'app_mention');
+    await expect.poll(() => mention()?.payload.event.channel).toBe(CHANNEL);
+    const grants = await callAPI(request, appToken, 'apps.event.authorizations.list', { event_context: mention().payload.event_context });
+    expect(grants.authorizations.map(value => value.user_id)).toEqual([identity.user_id]);
+    expect(socket.received.some(frame => frame.payload?.event?.type === 'message')).toBe(false);
+    const history = await request.post('/api/conversations.history', { headers: { authorization: `Bearer ${token}` }, data: { channel: CHANNEL } });
+    expect((await history.json()).error).toBe('missing_scope');
+    socket.check();
+  } finally {
+    socket.close();
+  }
+  await page.setViewportSize({ width: 320, height: 740 });
+  await page.reload();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  await page.getByRole('button', { name: 'Revoke', exact: true }).click();
+  const revoked = await request.post('/api/apps.connections.open', { headers: { authorization: `Bearer ${appToken}` } });
+  expect((await revoked.json()).error).toBe('token_revoked');
+  await page.getByRole('button', { name: /Disable webhook for/ }).click();
+  await expect(page.locator('#bindings')).toContainText('Disabled');
+  expect((await request.post(hook, { data: { text: 'disabled' } })).status()).toBe(404);
+  await page.locator('#install summary').click();
+  await page.getByRole('button', { name: 'Uninstall app' }).click();
+  await expect(page.getByRole('link', { name: 'Install to Workspace' })).toBeVisible();
+  for (const credential of [token, userToken]) {
+    const result = await request.post('/api/auth.test', { headers: { authorization: `Bearer ${credential}` } });
+    expect((await result.json()).error).toBe('token_revoked');
+  }
+  await page.getByRole('button', { name: 'Delete app' }).click();
+  await expect(page).toHaveURL(/\/app\/developer\/apps$/);
 });
 
 test('[AUTH-03] signing out ends the session and the signed-out page is terminal', async ({ page, context }) => {

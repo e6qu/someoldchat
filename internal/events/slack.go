@@ -109,7 +109,8 @@ func ParseEventContext(value string) (string, uint64, domain.EventID, error) {
 // the constructor is the only way to obtain a non-empty Inner, so both are
 // always present. Everything else the wrapper leaves to additionalProperties.
 type Inner struct {
-	fields map[string]json.RawMessage
+	excludeBotHistory bool
+	fields            map[string]json.RawMessage
 }
 
 // Type reports the Slack event name.
@@ -557,7 +558,11 @@ func eventCallback(record Record, appID string, inner Inner, eventID domain.Even
 	}
 	if len(record.Event.Authorizations) != 0 {
 		authorizations := make([]map[string]any, 0, len(record.Event.Authorizations))
+		mention := inner.Type() == "app_mention"
 		for _, value := range record.Event.Authorizations {
+			if (inner.excludeBotHistory && value.IsBot) || (mention && !value.IsBot) {
+				continue
+			}
 			teamID := value.TeamID
 			if teamID == "" {
 				teamID = record.Event.WorkspaceID
@@ -674,14 +679,16 @@ func SocketModeEnvelopes(record Record, appID string) ([]SocketModeEnvelope, err
 		if len(inners) > 1 {
 			id += "#" + strconv.Itoa(index)
 		}
-		envelopes = append(envelopes, SocketModeEnvelope{ID: id, Frame: map[string]any{
-			"envelope_id":              id,
-			"type":                     "events_api",
-			"accepts_response_payload": true,
-			"payload":                  payload,
-		}})
+		envelopes = append(envelopes, NewSocketModeEnvelope(id, payload))
 	}
 	return envelopes, nil
+}
+
+// NewSocketModeEnvelope wraps one approved event_callback for acknowledgement.
+func NewSocketModeEnvelope(id string, payload map[string]json.RawMessage) SocketModeEnvelope {
+	return SocketModeEnvelope{ID: id, Frame: map[string]any{
+		"envelope_id": id, "type": "events_api", "accepts_response_payload": true, "payload": payload,
+	}}
 }
 
 // RTMEvents renders a durable record as the bare inner events an RTM socket
@@ -1110,11 +1117,12 @@ func projectedMessage(delivered Delivered, surface Surface) ([]Inner, error) {
 		_ = json.Unmarshal(raw, &mentioned)
 		stripped := make(map[string]json.RawMessage, len(inner.fields)-1)
 		for name, value := range inner.fields {
-			if name != "app_mentioned" {
+			if name != "app_mentioned" && name != "exclude_bot_history" {
 				stripped[name] = value
 			}
 		}
-		inner = Inner{fields: stripped}
+		_ = json.Unmarshal(inner.fields["exclude_bot_history"], &inner.excludeBotHistory)
+		inner.fields = stripped
 	}
 	inners := []Inner{inner}
 	if mentioned && surface != SurfaceRTM && inner.Type() == "message" {

@@ -163,7 +163,7 @@ func main() {
 	if err != nil {
 		panic(err)
 	}
-	installManifest := `{"display_information":{"name":"Install Qualification"},"oauth_config":{"redirect_urls":["https://example.com/install"],"scopes":{"bot":["chat:write"],"user":["search:read","openid","email","profile"]}}}`
+	installManifest := `{"display_information":{"name":"Install Qualification"},"oauth_config":{"redirect_urls":["https://example.com/install"],"scopes":{"bot":["chat:write","incoming-webhook"],"user":["search:read","openid","email","profile"]}}}`
 	if err := store.CreateApp(context.Background(),
 		domain.App{ID: "A4", DevelopmentWorkspaceID: "T1", OwnerID: "U1", Name: "Install Qualification", ClientID: "install-client", SigningSecretHash: domain.HashToken("install-signing"), SigningSecretCiphertext: installSigningCiphertext, VerificationTokenHash: domain.HashToken("install-verification"), VerificationTokenCiphertext: installVerificationCiphertext, ManifestVersion: 1, Distribution: "private", CreatedAt: now, UpdatedAt: now},
 		domain.AppManifestRevision{AppID: "A4", Version: 1, Manifest: installManifest, CreatedBy: "U1", CreatedAt: now},
@@ -478,7 +478,9 @@ func main() {
 		}
 		authorization, err := messages.AuthorizeOAuth(r.Context(), domain.OAuthAuthorizationRequest{
 			ClientID: query.Get("client_id"), WorkspaceID: "T1", UserID: "U1", RedirectURI: query.Get("redirect_uri"),
-			BotScopes: split(query.Get("scope")), UserScopes: split(query.Get("user_scope")), State: query.Get("state"),
+			// Simulate the installer's channel selection for webhook consent.
+			IncomingWebhookChannel: "C1",
+			BotScopes:              split(query.Get("scope")), UserScopes: split(query.Get("user_scope")), State: query.Get("state"),
 		})
 		if err != nil {
 			http.Error(w, err.Error(), http.StatusBadRequest)

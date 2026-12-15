@@ -92,6 +92,24 @@ message AppGetRequest {
   string app_id = 3;
 }
 
+message DeveloperWebhook {
+  string id = 1;
+  string channel = 2;
+  int64 created_at_unix_nano = 3;
+  bool enabled = 4;
+}
+
+message DeveloperWebhooksResponse {
+  repeated DeveloperWebhook webhooks = 1;
+}
+
+message DisableDeveloperWebhookRequest {
+  string workspace_id = 1;
+  string user_id = 2;
+  string app_id = 3;
+  string webhook_id = 4;
+}
+
 message AppTokenIssueRequest {
   string workspace_id = 1;
   string user_id = 2;
@@ -280,6 +298,19 @@ message ExternalAuthTokenRequest {
   string external_token_id = 4;
 }
 
+message AppConnectionsRequest {
+  string workspace_id = 1;
+  string user_id = 2;
+  string app_id = 3;
+  repeated string connected = 4;
+  repeated string disconnected = 5;
+}
+
+message AppConnectionsResponse {
+  repeated string changed = 1;
+  repeated string missing = 2;
+}
+
 message UserConnectionRequest {
   string workspace_id = 1;
   string user_id = 2;
@@ -424,6 +455,9 @@ message AppResolutionRequest {
 }
 
 service AppsService {
+  rpc ListDeveloperWebhooks(AppGetRequest) returns (DeveloperWebhooksResponse);
+  rpc DisableDeveloperWebhook(DisableDeveloperWebhookRequest) returns (AppMutationResponse);
+  rpc UninstallDeveloperApp(AppGetRequest) returns (AppMutationResponse);
   rpc SetAppIcon(AppIconRequest) returns (AppMutationResponse);
   rpc ExternalAuthToken(ExternalAuthTokenRequest) returns (ExternalAuthTokenValue);
   rpc DeleteExternalAuthToken(ExternalAuthTokenRequest) returns (AppMutationResponse);
@@ -431,6 +465,7 @@ service AppsService {
   rpc AppExternalAuthProviders(AppExternalAuthProvidersRequest) returns (ExternalAuthProvidersResponse);
   rpc StartExternalAuthConnection(StartExternalAuthConnectionRequest) returns (ExternalAuthConnectionResponse);
   rpc CompleteExternalAuthConnection(CompleteExternalAuthConnectionRequest) returns (AppMutationResponse);
+  rpc BulkUpdateUserAppConnections(AppConnectionsRequest) returns (AppConnectionsResponse);
   rpc UpdateUserAppConnection(UserConnectionRequest) returns (AppMutationResponse);
   rpc AssistantSearchAvailability(UserConnectionRequest) returns (AssistantSearchAvailabilityValue);
   rpc AssistantSearchContext(AssistantSearchRequest) returns (MessagePage);

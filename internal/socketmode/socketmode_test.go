@@ -1021,3 +1021,19 @@ func TestHandlerKeepsSeveralInteractionsInFlight(t *testing.T) {
 		t.Fatalf("interactions delivered before any acknowledgement=%v, want all three", seen)
 	}
 }
+func TestSocketDeliveryKeepsOnlyTheSubscribedFanoutAndItsStableID(t *testing.T) {
+	record := events.Record{Event: events.Event{ID: "Ev-123"}}
+	d := leasedDelivery{callbacks: [][]byte{[]byte(`{"event_id":"Ev-123-1","event":{"type":"app_mention"}}`)}}
+	envelopes, err := d.envelopes(record)
+	if err != nil || len(envelopes) != 1 || envelopes[0].ID != "Ev-123#1" || envelopes[0].Frame["envelope_id"] != "Ev-123#1" {
+		t.Fatalf("envelopes=%v err=%v", envelopes, err)
+	}
+	d.delivered = []string{"Ev-123#1"}
+	if len(d.undelivered(envelopes)) != 0 {
+		t.Fatal("the acknowledged mention would be retried")
+	}
+	d.callbacks = [][]byte{[]byte(`{"event_id":"Ev-999-1"}`)}
+	if _, err := d.envelopes(record); !errors.Is(err, events.ErrPayloadMalformed) {
+		t.Fatalf("wrong record accepted: %v", err)
+	}
+}

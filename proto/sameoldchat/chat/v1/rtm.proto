@@ -25,6 +25,7 @@ message SocketModeConnectionRequest {
   string app_id = 1;
   string id = 2;
   int64 expires_at_unix_nano = 3;
+  string credential_hash = 4;
 }
 
 message SocketModeConnection {

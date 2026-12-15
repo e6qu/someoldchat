@@ -104,6 +104,10 @@ func (m Messages) UninstallApp(ctx context.Context, clientID, clientSecret strin
 	if client.AppID != appID {
 		return domain.ErrOAuthAppMismatch
 	}
+	return m.uninstallApp(ctx, workspaceID, appID)
+}
+
+func (m Messages) uninstallApp(ctx context.Context, workspaceID domain.WorkspaceID, appID domain.AppID) error {
 	// The announcement commits with the uninstall. It is target-routed and
 	// automatic, and the storage reads carve its topic out of the
 	// enabled-installation scope so the app can still receive the one event
@@ -258,6 +262,9 @@ func (m Messages) ClaimAppEvent(ctx context.Context, appID domain.AppID, surface
 			return events.AppEventClaim{}, false, err
 		}
 		if len(filtered) != 0 {
+			if len(bodies) > 1 {
+				claim.SocketCallbacks = filtered
+			}
 			claim.Record.Event.Authorizations, err = events.SlackEventBodyAuthorizations(filtered[0])
 			if err != nil {
 				m.deferAppEvent(ctx, appID, surface, owner, record.Sequence, "authorization_filter_failed")
@@ -3248,6 +3255,13 @@ func (m Messages) oauthExchange(ctx context.Context, clientID, clientSecret, cod
 	if !secretDigestsEqual(client.SecretHash, domain.HashToken(clientSecret)) {
 		return domain.OAuthToken{}, domain.ErrBadOAuthClientSecret
 	}
+	return m.redeemOAuthGrant(ctx, client, code, redirectURI, codeVerifier, tokenType, rotationAllowed)
+}
+
+// redeemOAuthGrant takes a verified client, never a request-supplied digest.
+// The repository rechecks it when it atomically consumes the one-time code.
+func (m Messages) redeemOAuthGrant(ctx context.Context, client domain.OAuthClient, code, redirectURI, codeVerifier string, tokenType domain.TokenType, rotationAllowed bool) (domain.OAuthToken, error) {
+	var err error
 	rotating := false
 	if rotationAllowed {
 		app, _, appErr := m.Store.GetApp(ctx, client.AppID)
@@ -3295,7 +3309,7 @@ func (m Messages) oauthExchange(ctx context.Context, clientID, clientSecret, cod
 			exchange.AuthedUserExpiresAt = exchange.ExpiresAt
 		}
 	}
-	token, err := m.Store.ExchangeOAuthCode(ctx, clientID, clientSecret, code, strings.TrimSpace(redirectURI), accessToken, exchange)
+	token, err := m.Store.ExchangeOAuthCode(ctx, client, code, strings.TrimSpace(redirectURI), accessToken, exchange)
 	if err != nil {
 		if errors.Is(err, store.ErrNotFound) {
 			return domain.OAuthToken{}, domain.ErrInvalidOAuth
@@ -4236,6 +4250,9 @@ func (m Messages) SetAppIcon(ctx context.Context, workspaceID domain.WorkspaceID
 	if err != nil {
 		return err
 	}
+	if app.DevelopmentWorkspaceID != workspaceID {
+		return store.ErrNotFound
+	}
 	if app.OwnerID != actorID {
 		if adminErr := m.requireWorkspaceAdmin(ctx, workspaceID, actorID); adminErr != nil {
 			return adminErr
@@ -4288,50 +4305,62 @@ func (m Messages) DeleteExternalAuthToken(ctx context.Context, workspaceID domai
 	return m.Store.DeleteExternalAuthToken(ctx, workspaceID, appID, strings.TrimSpace(id), event)
 }
 
-// UpdateUserAppConnection records an app's report of one member's connection
-// to it: connected or disconnected. The member is the one the app names, not
-// the caller — an app reports about the people using it — and must be an
-// active member of the workspace the app is installed in. It used to record
-// every call as the caller refreshing their own connection, so an app telling
-// the workspace that someone had disconnected recorded the opposite, about
-// somebody else.
+// UpdateUserAppConnection shares the batch's durable state. The single-user
+// method reports a missing member as an error instead of a partial result.
 func (m Messages) UpdateUserAppConnection(ctx context.Context, workspaceID domain.WorkspaceID, actorID domain.UserID, appID domain.AppID, targetID domain.UserID, status domain.AppUserConnection) error {
-	if err := m.authorizeWorkspace(ctx, workspaceID, actorID); err != nil {
-		return err
+	var connected, disconnected []domain.UserID
+	switch status {
+	case domain.AppUserConnected:
+		connected = []domain.UserID{targetID}
+	case domain.AppUserDisconnected:
+		disconnected = []domain.UserID{targetID}
 	}
-	if appID == "" || targetID == "" || !status.Valid() {
-		return domain.ErrInvalidWorkspace
-	}
-	target, err := m.Store.GetUser(ctx, targetID)
+	// An unknown status leaves both lists empty, which the batch rejects
+	// after checking the caller's workspace membership.
+	result, err := m.BulkUpdateUserAppConnections(ctx, workspaceID, actorID, appID, connected, disconnected)
 	if err != nil {
-		if errors.Is(err, store.ErrNotFound) {
-			return domain.ErrUserNotFound
-		}
 		return err
 	}
-	if target.WorkspaceID != workspaceID || target.Deleted {
+	if len(result.Missing) > 0 {
 		return domain.ErrUserNotFound
 	}
-	installations, err := m.Store.ListAppInstallations(ctx, appID)
-	if err != nil {
-		return err
+	return nil
+}
+
+// BulkUpdateUserAppConnections validates the entire report before any writes.
+// Keep input order, coalesce duplicates and refuse contradictory reports.
+func (m Messages) BulkUpdateUserAppConnections(ctx context.Context, workspaceID domain.WorkspaceID, actorID domain.UserID, appID domain.AppID, connected, disconnected []domain.UserID) (domain.AppConnectionResult, error) {
+	var empty domain.AppConnectionResult
+	if err := m.authorizeWorkspace(ctx, workspaceID, actorID); err != nil {
+		return empty, err
 	}
-	installed := false
-	for _, installation := range installations {
-		if installation.WorkspaceID == workspaceID && installation.Enabled {
-			installed = true
-			break
+	size := len(connected) + len(disconnected)
+	if appID == "" || size == 0 || size > 1000 {
+		return empty, store.InvalidArgument("expected 1 to 1000 app connection reports")
+	}
+	seen := make(map[domain.UserID]domain.AppUserConnection, size)
+	changes := make([]store.AppConnectionChange, 0, size)
+	for _, batch := range []struct {
+		ids    []domain.UserID
+		status domain.AppUserConnection
+	}{{connected, domain.AppUserConnected}, {disconnected, domain.AppUserDisconnected}} {
+		for _, id := range batch.ids {
+			if strings.TrimSpace(string(id)) == "" || (seen[id] != "" && seen[id] != batch.status) {
+				return empty, store.InvalidArgument("invalid app connection user")
+			}
+			if seen[id] != "" {
+				continue
+			}
+			seen[id] = batch.status
+			event, err := newEvent(workspaceID, actorID, events.NewPayload("app.user_connection_updated",
+				events.String("app_id", string(appID)), events.String("user_id", string(id)), events.String("status", string(batch.status))), time.Now().UTC())
+			if err != nil {
+				return empty, err
+			}
+			changes = append(changes, store.AppConnectionChange{UserID: id, Status: batch.status, Event: event})
 		}
 	}
-	if !installed {
-		return store.ErrNotFound
-	}
-	event, eventErr := newEvent(workspaceID, actorID, events.NewPayload("app.user_connection_updated",
-		events.String("app_id", string(appID)), events.String("user_id", string(targetID)), events.String("status", string(status))), time.Now().UTC())
-	if eventErr != nil {
-		return eventErr
-	}
-	return m.Store.AppendEvent(ctx, event)
+	return m.Store.ApplyAppConnections(ctx, workspaceID, appID, changes)
 }
 
 // AssistantSearchAvailability reports what an assistant may search here.
@@ -9474,6 +9503,11 @@ func (m Messages) createInstallIncomingWebhook(ctx context.Context, token domain
 	if token.IncomingWebhookChannel == "" || token.AppID == "" || token.WorkspaceID == "" || !slices.Contains(token.Scopes, "incoming-webhook") {
 		return token
 	}
+	// Membership may have been withdrawn after consent but before the
+	// callback exchanged the code. A stale grant cannot invite the bot.
+	if m.requireConversationMembership(ctx, token.WorkspaceID, token.InstallerID, token.IncomingWebhookChannel) != nil {
+		return token
+	}
 	conversation, err := m.Store.GetConversation(ctx, token.IncomingWebhookChannel)
 	if err != nil || conversation.WorkspaceID != token.WorkspaceID || conversation.IsDirectOrGroup() || conversation.Archived {
 		return token
@@ -9520,6 +9554,10 @@ func (m Messages) AdminSetIncomingWebhookEnabled(ctx context.Context, workspaceI
 	if err := m.requireWorkspaceAdmin(ctx, workspaceID, actorID); err != nil {
 		return err
 	}
+	return m.setWebhookEnabled(ctx, workspaceID, actorID, webhookID, enabled)
+}
+
+func (m Messages) setWebhookEnabled(ctx context.Context, workspaceID domain.WorkspaceID, actorID domain.UserID, webhookID domain.IncomingWebhookID, enabled bool) error {
 	event, err := newEvent(workspaceID, actorID, events.NewPayload("incoming_webhook.enabled", events.String("incoming_webhook_id", string(webhookID)), events.Bool("enabled", enabled)), time.Now().UTC())
 	if err != nil {
 		return err

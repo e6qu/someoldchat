@@ -411,3 +411,24 @@ func TestAFannedOutRecordRetriesOnlyTheCallbacksTheAppFailed(t *testing.T) {
 		t.Fatalf("the message and its app_mention share event_id %q", eventIDs["message"])
 	}
 }
+func TestMentionScopeDoesNotGrantMessageHistory(t *testing.T) {
+	ctx := context.Background()
+	workspace := newDeliveryWorkspace(t)
+	endpoint := newAppEndpoint(t, func(callback) int { return http.StatusOK })
+	workspace.installApp(t, endpoint, "UBOT", []string{"message.channels", "app_mention"}, []string{"app_mentions:read"})
+	workspace.repository.SeedConversation(domain.Conversation{ID: "C1", WorkspaceID: "T1", Name: "general"})
+	workspace.repository.SeedConversationMember("C1", "U1")
+	workspace.repository.SeedConversationMember("C1", "UBOT")
+	for _, text := range []string{"private context", "<@UOTHER> please help", "<@UBOT> status"} {
+		if _, err := workspace.messages.Post(ctx, "T1", "U1", "C1", text, "", ""); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := workspace.processor(endpoint.server.Client()).RunOnce(ctx); err != nil {
+		t.Fatal(err)
+	}
+	received := endpoint.received()
+	if len(received) != 1 || received[0].Type != "app_mention" || received[0].Text != "<@UBOT> status" || received[0].AuthUser != "UBOT" {
+		t.Fatalf("callbacks=%+v, want the bot's mention alone", received)
+	}
+}

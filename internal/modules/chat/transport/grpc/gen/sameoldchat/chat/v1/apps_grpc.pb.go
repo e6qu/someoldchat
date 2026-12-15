@@ -19,6 +19,9 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
+	AppsService_ListDeveloperWebhooks_FullMethodName            = "/sameoldchat.chat.v1.AppsService/ListDeveloperWebhooks"
+	AppsService_DisableDeveloperWebhook_FullMethodName          = "/sameoldchat.chat.v1.AppsService/DisableDeveloperWebhook"
+	AppsService_UninstallDeveloperApp_FullMethodName            = "/sameoldchat.chat.v1.AppsService/UninstallDeveloperApp"
 	AppsService_SetAppIcon_FullMethodName                       = "/sameoldchat.chat.v1.AppsService/SetAppIcon"
 	AppsService_ExternalAuthToken_FullMethodName                = "/sameoldchat.chat.v1.AppsService/ExternalAuthToken"
 	AppsService_DeleteExternalAuthToken_FullMethodName          = "/sameoldchat.chat.v1.AppsService/DeleteExternalAuthToken"
@@ -26,6 +29,7 @@ const (
 	AppsService_AppExternalAuthProviders_FullMethodName         = "/sameoldchat.chat.v1.AppsService/AppExternalAuthProviders"
 	AppsService_StartExternalAuthConnection_FullMethodName      = "/sameoldchat.chat.v1.AppsService/StartExternalAuthConnection"
 	AppsService_CompleteExternalAuthConnection_FullMethodName   = "/sameoldchat.chat.v1.AppsService/CompleteExternalAuthConnection"
+	AppsService_BulkUpdateUserAppConnections_FullMethodName     = "/sameoldchat.chat.v1.AppsService/BulkUpdateUserAppConnections"
 	AppsService_UpdateUserAppConnection_FullMethodName          = "/sameoldchat.chat.v1.AppsService/UpdateUserAppConnection"
 	AppsService_AssistantSearchAvailability_FullMethodName      = "/sameoldchat.chat.v1.AppsService/AssistantSearchAvailability"
 	AppsService_AssistantSearchContext_FullMethodName           = "/sameoldchat.chat.v1.AppsService/AssistantSearchContext"
@@ -72,6 +76,9 @@ const (
 //
 // For semantics around ctx use and closing/ending streaming RPCs, please refer to https://pkg.go.dev/google.golang.org/grpc/?tab=doc#ClientConn.NewStream.
 type AppsServiceClient interface {
+	ListDeveloperWebhooks(ctx context.Context, in *AppGetRequest, opts ...grpc.CallOption) (*DeveloperWebhooksResponse, error)
+	DisableDeveloperWebhook(ctx context.Context, in *DisableDeveloperWebhookRequest, opts ...grpc.CallOption) (*AppMutationResponse, error)
+	UninstallDeveloperApp(ctx context.Context, in *AppGetRequest, opts ...grpc.CallOption) (*AppMutationResponse, error)
 	SetAppIcon(ctx context.Context, in *AppIconRequest, opts ...grpc.CallOption) (*AppMutationResponse, error)
 	ExternalAuthToken(ctx context.Context, in *ExternalAuthTokenRequest, opts ...grpc.CallOption) (*ExternalAuthTokenValue, error)
 	DeleteExternalAuthToken(ctx context.Context, in *ExternalAuthTokenRequest, opts ...grpc.CallOption) (*AppMutationResponse, error)
@@ -79,6 +86,7 @@ type AppsServiceClient interface {
 	AppExternalAuthProviders(ctx context.Context, in *AppExternalAuthProvidersRequest, opts ...grpc.CallOption) (*ExternalAuthProvidersResponse, error)
 	StartExternalAuthConnection(ctx context.Context, in *StartExternalAuthConnectionRequest, opts ...grpc.CallOption) (*ExternalAuthConnectionResponse, error)
 	CompleteExternalAuthConnection(ctx context.Context, in *CompleteExternalAuthConnectionRequest, opts ...grpc.CallOption) (*AppMutationResponse, error)
+	BulkUpdateUserAppConnections(ctx context.Context, in *AppConnectionsRequest, opts ...grpc.CallOption) (*AppConnectionsResponse, error)
 	UpdateUserAppConnection(ctx context.Context, in *UserConnectionRequest, opts ...grpc.CallOption) (*AppMutationResponse, error)
 	AssistantSearchAvailability(ctx context.Context, in *UserConnectionRequest, opts ...grpc.CallOption) (*AssistantSearchAvailabilityValue, error)
 	AssistantSearchContext(ctx context.Context, in *AssistantSearchRequest, opts ...grpc.CallOption) (*MessagePage, error)
@@ -127,6 +135,36 @@ type appsServiceClient struct {
 
 func NewAppsServiceClient(cc grpc.ClientConnInterface) AppsServiceClient {
 	return &appsServiceClient{cc}
+}
+
+func (c *appsServiceClient) ListDeveloperWebhooks(ctx context.Context, in *AppGetRequest, opts ...grpc.CallOption) (*DeveloperWebhooksResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(DeveloperWebhooksResponse)
+	err := c.cc.Invoke(ctx, AppsService_ListDeveloperWebhooks_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *appsServiceClient) DisableDeveloperWebhook(ctx context.Context, in *DisableDeveloperWebhookRequest, opts ...grpc.CallOption) (*AppMutationResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(AppMutationResponse)
+	err := c.cc.Invoke(ctx, AppsService_DisableDeveloperWebhook_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *appsServiceClient) UninstallDeveloperApp(ctx context.Context, in *AppGetRequest, opts ...grpc.CallOption) (*AppMutationResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(AppMutationResponse)
+	err := c.cc.Invoke(ctx, AppsService_UninstallDeveloperApp_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
 }
 
 func (c *appsServiceClient) SetAppIcon(ctx context.Context, in *AppIconRequest, opts ...grpc.CallOption) (*AppMutationResponse, error) {
@@ -193,6 +231,16 @@ func (c *appsServiceClient) CompleteExternalAuthConnection(ctx context.Context, 
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(AppMutationResponse)
 	err := c.cc.Invoke(ctx, AppsService_CompleteExternalAuthConnection_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *appsServiceClient) BulkUpdateUserAppConnections(ctx context.Context, in *AppConnectionsRequest, opts ...grpc.CallOption) (*AppConnectionsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(AppConnectionsResponse)
+	err := c.cc.Invoke(ctx, AppsService_BulkUpdateUserAppConnections_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -603,6 +651,9 @@ func (c *appsServiceClient) AuthorizeOAuth(ctx context.Context, in *OAuthAuthori
 // All implementations should embed UnimplementedAppsServiceServer
 // for forward compatibility.
 type AppsServiceServer interface {
+	ListDeveloperWebhooks(context.Context, *AppGetRequest) (*DeveloperWebhooksResponse, error)
+	DisableDeveloperWebhook(context.Context, *DisableDeveloperWebhookRequest) (*AppMutationResponse, error)
+	UninstallDeveloperApp(context.Context, *AppGetRequest) (*AppMutationResponse, error)
 	SetAppIcon(context.Context, *AppIconRequest) (*AppMutationResponse, error)
 	ExternalAuthToken(context.Context, *ExternalAuthTokenRequest) (*ExternalAuthTokenValue, error)
 	DeleteExternalAuthToken(context.Context, *ExternalAuthTokenRequest) (*AppMutationResponse, error)
@@ -610,6 +661,7 @@ type AppsServiceServer interface {
 	AppExternalAuthProviders(context.Context, *AppExternalAuthProvidersRequest) (*ExternalAuthProvidersResponse, error)
 	StartExternalAuthConnection(context.Context, *StartExternalAuthConnectionRequest) (*ExternalAuthConnectionResponse, error)
 	CompleteExternalAuthConnection(context.Context, *CompleteExternalAuthConnectionRequest) (*AppMutationResponse, error)
+	BulkUpdateUserAppConnections(context.Context, *AppConnectionsRequest) (*AppConnectionsResponse, error)
 	UpdateUserAppConnection(context.Context, *UserConnectionRequest) (*AppMutationResponse, error)
 	AssistantSearchAvailability(context.Context, *UserConnectionRequest) (*AssistantSearchAvailabilityValue, error)
 	AssistantSearchContext(context.Context, *AssistantSearchRequest) (*MessagePage, error)
@@ -659,6 +711,15 @@ type AppsServiceServer interface {
 // pointer dereference when methods are called.
 type UnimplementedAppsServiceServer struct{}
 
+func (UnimplementedAppsServiceServer) ListDeveloperWebhooks(context.Context, *AppGetRequest) (*DeveloperWebhooksResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListDeveloperWebhooks not implemented")
+}
+func (UnimplementedAppsServiceServer) DisableDeveloperWebhook(context.Context, *DisableDeveloperWebhookRequest) (*AppMutationResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method DisableDeveloperWebhook not implemented")
+}
+func (UnimplementedAppsServiceServer) UninstallDeveloperApp(context.Context, *AppGetRequest) (*AppMutationResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method UninstallDeveloperApp not implemented")
+}
 func (UnimplementedAppsServiceServer) SetAppIcon(context.Context, *AppIconRequest) (*AppMutationResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method SetAppIcon not implemented")
 }
@@ -679,6 +740,9 @@ func (UnimplementedAppsServiceServer) StartExternalAuthConnection(context.Contex
 }
 func (UnimplementedAppsServiceServer) CompleteExternalAuthConnection(context.Context, *CompleteExternalAuthConnectionRequest) (*AppMutationResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method CompleteExternalAuthConnection not implemented")
+}
+func (UnimplementedAppsServiceServer) BulkUpdateUserAppConnections(context.Context, *AppConnectionsRequest) (*AppConnectionsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method BulkUpdateUserAppConnections not implemented")
 }
 func (UnimplementedAppsServiceServer) UpdateUserAppConnection(context.Context, *UserConnectionRequest) (*AppMutationResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method UpdateUserAppConnection not implemented")
@@ -820,6 +884,60 @@ func RegisterAppsServiceServer(s grpc.ServiceRegistrar, srv AppsServiceServer) {
 	s.RegisterService(&AppsService_ServiceDesc, srv)
 }
 
+func _AppsService_ListDeveloperWebhooks_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(AppGetRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AppsServiceServer).ListDeveloperWebhooks(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AppsService_ListDeveloperWebhooks_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AppsServiceServer).ListDeveloperWebhooks(ctx, req.(*AppGetRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AppsService_DisableDeveloperWebhook_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(DisableDeveloperWebhookRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AppsServiceServer).DisableDeveloperWebhook(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AppsService_DisableDeveloperWebhook_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AppsServiceServer).DisableDeveloperWebhook(ctx, req.(*DisableDeveloperWebhookRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AppsService_UninstallDeveloperApp_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(AppGetRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AppsServiceServer).UninstallDeveloperApp(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AppsService_UninstallDeveloperApp_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AppsServiceServer).UninstallDeveloperApp(ctx, req.(*AppGetRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _AppsService_SetAppIcon_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(AppIconRequest)
 	if err := dec(in); err != nil {
@@ -942,6 +1060,24 @@ func _AppsService_CompleteExternalAuthConnection_Handler(srv interface{}, ctx co
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(AppsServiceServer).CompleteExternalAuthConnection(ctx, req.(*CompleteExternalAuthConnectionRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AppsService_BulkUpdateUserAppConnections_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(AppConnectionsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AppsServiceServer).BulkUpdateUserAppConnections(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AppsService_BulkUpdateUserAppConnections_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AppsServiceServer).BulkUpdateUserAppConnections(ctx, req.(*AppConnectionsRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -1674,6 +1810,18 @@ var AppsService_ServiceDesc = grpc.ServiceDesc{
 	HandlerType: (*AppsServiceServer)(nil),
 	Methods: []grpc.MethodDesc{
 		{
+			MethodName: "ListDeveloperWebhooks",
+			Handler:    _AppsService_ListDeveloperWebhooks_Handler,
+		},
+		{
+			MethodName: "DisableDeveloperWebhook",
+			Handler:    _AppsService_DisableDeveloperWebhook_Handler,
+		},
+		{
+			MethodName: "UninstallDeveloperApp",
+			Handler:    _AppsService_UninstallDeveloperApp_Handler,
+		},
+		{
 			MethodName: "SetAppIcon",
 			Handler:    _AppsService_SetAppIcon_Handler,
 		},
@@ -1700,6 +1848,10 @@ var AppsService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "CompleteExternalAuthConnection",
 			Handler:    _AppsService_CompleteExternalAuthConnection_Handler,
+		},
+		{
+			MethodName: "BulkUpdateUserAppConnections",
+			Handler:    _AppsService_BulkUpdateUserAppConnections_Handler,
 		},
 		{
 			MethodName: "UpdateUserAppConnection",

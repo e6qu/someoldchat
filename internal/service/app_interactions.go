@@ -1029,6 +1029,13 @@ func (m Messages) ListAppShortcuts(ctx context.Context, workspaceID domain.Works
 		if len(problems) != 0 || !containsString(parsed.BotScopes, "commands") {
 			continue
 		}
+		granted, err := m.Store.CommandsGranted(ctx, workspaceID, snapshot.App.ID)
+		if err != nil {
+			return nil, err
+		}
+		if !granted {
+			continue
+		}
 		// An app the member may not use offers them nothing to invoke. The
 		// listing names no channel, so only the permission type applies here;
 		// the channel restriction is decided when the member invokes it.
@@ -1105,6 +1112,13 @@ func (m Messages) DispatchAppShortcut(ctx context.Context, workspaceID domain.Wo
 	}
 	if !parsed.InteractivityEnabled || (!parsed.SocketModeEnabled && parsed.InteractivityRequestURL == "") ||
 		!containsString(parsed.BotScopes, "commands") {
+		return domain.ErrAppInteractionUnavailable
+	}
+	granted, err := m.Store.CommandsGranted(ctx, workspaceID, appID)
+	if err != nil {
+		return err
+	}
+	if !granted {
 		return domain.ErrAppInteractionUnavailable
 	}
 	if err := m.requireAppUse(ctx, workspaceID, userID, appID, conversationID); err != nil {
@@ -1517,7 +1531,7 @@ func (m Messages) slashCommandApp(ctx context.Context, workspaceID domain.Worksp
 	var installedAt time.Time
 	for _, snapshot := range snapshots {
 		parsed, problems := appmanifest.Parse(snapshot.Manifest)
-		if len(problems) != 0 {
+		if len(problems) != 0 || !containsString(parsed.BotScopes, "commands") {
 			continue
 		}
 		installation, installed, err := m.appInstallationInWorkspace(ctx, snapshot.App.ID, workspaceID)
@@ -1529,6 +1543,13 @@ func (m Messages) slashCommandApp(ctx context.Context, workspaceID domain.Worksp
 		}
 		for _, candidate := range parsed.SlashCommands {
 			if candidate.Command == command {
+				granted, err := m.Store.CommandsGranted(ctx, workspaceID, snapshot.App.ID)
+				if err != nil {
+					return domain.AppManifestSnapshot{}, appmanifest.Parsed{}, appmanifest.SlashCommand{}, err
+				}
+				if !granted {
+					continue
+				}
 				if matchedSnapshot.App.ID == "" || installation.CreatedAt.After(installedAt) ||
 					(installation.CreatedAt.Equal(installedAt) && string(snapshot.App.ID) > string(matchedSnapshot.App.ID)) {
 					matchedSnapshot, matchedParsed, matchedCommand = snapshot, parsed, candidate

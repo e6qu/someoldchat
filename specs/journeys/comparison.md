@@ -1,6 +1,6 @@
 # Slack journey comparison
 
-Review date 2026-12-13. Each journey ID links to the Slack reference used for
+Review date 2026-12-13. App journeys updated 2026-12-15. Each journey ID links to the Slack reference used for
 that row. The section links lead to the detailed behavior and acceptance
 criteria. This review compares the documented web journeys with the
 [first-party browser scenarios](../../tests/browser/specs), the service and
@@ -127,14 +127,14 @@ surfaces outside these targets require separate assessment. See the
 | Slack reference | First-party behavior or evidence gap | Demo | Evidence |
 | --- | --- | --- | --- |
 | [APP-01](https://slack.com/help/articles/360001537467-Guide-to-apps-in-Slack) | Installed apps are reachable from People and the workspace. No hosted Slack Marketplace. | Two fictional apps | B |
-| [APP-02](https://docs.slack.dev/authentication/installing-with-oauth/) | Consent and code exchange are exercised with a test client. External redirects need provider testing. | Local installation only | B + S |
+| [APP-02](https://docs.slack.dev/authentication/installing-with-oauth/) | Owner installation and OAuth code exchange cover separate bot and user consent, channel-bound webhooks and additive live v2 grants. | Local installation only | B + S |
 | [APP-03](https://slack.com/help/articles/360001537467-Guide-to-apps-in-Slack) | App Home updates, bot posts and interactive blocks have coverage. | App details and labeled posts | B |
 | [APP-04](https://docs.slack.dev/interactivity/implementing-shortcuts/) | Global and message shortcuts use installed app capabilities. | — | B |
 | [APP-05](https://docs.slack.dev/interactivity/implementing-slash-commands/) | Composer discovery and slash invocation have browser evidence. | /trail and /weather | B + S |
 | [APP-06](https://docs.slack.dev/interactivity/handling-user-interaction/) | Response URLs are observed at an app endpoint outside the browser. | — | — |
 | [APP-07](https://docs.slack.dev/surfaces/modals/) | Modal validation, submission and interactive actions have scenarios. | Local dialogs only | B |
-| [APP-08](https://docs.slack.dev/apis/events-api/) | Event delivery and Socket Mode are exercised with app fixtures. | — | B + S |
-| [APP-09](https://docs.slack.dev/authentication/installing-with-oauth/) | Developer console and administrator operations cover app lifecycle. Token revocation also needs API evidence. | Local uninstall preserves prior posts | B |
+| [APP-08](https://docs.slack.dev/apis/events-api/) | HTTP and Socket Mode filter history and mentions independently. Relay replies to a mention in a thread. | — | B + S |
+| [APP-09](https://docs.slack.dev/authentication/installing-with-oauth/) | Guided settings, app-level tokens, webhook disablement, revocation and uninstall are exercised against the API. | Local uninstall preserves prior posts | B + S |
 | [APP-10](https://slack.com/help/articles/360001537467-Guide-to-apps-in-Slack) | Channel access is separate from workspace installation. Private-channel add, reload, removal and app opening are exercised. | Attach, post, detach and uninstall | B + S |
 
 ## [Profile, presence, and notifications](09-profile-presence-and-notifications.md)

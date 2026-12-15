@@ -39,7 +39,8 @@ absolute URLs the file objects carry. They also install an app from nothing:
 Node through `@slack/oauth`'s `InstallProvider`, Python through
 `slack_sdk.oauth`'s state store, URL generator, and installation store. Each
 walk reinstalls with an implied `redirect_uri` and keeps the bot user, and
-completes a user-scope-only install through `oauth.v2.access`. The fixture's
+completes a user-scope-only install through `oauth.v2.access`. Node adds `incoming-webhook` on reinstall, checks that the stored grant still
+includes `chat:write`, and posts through the URL returned by the SDK. The fixture's
 `GET /qualification/authorize` stands in for the browser consent page, which
 the browser suite qualifies, by approving through the same service call.
 

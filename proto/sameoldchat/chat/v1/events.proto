@@ -76,6 +76,8 @@ message AppEventLease {
   // The event_ids of this record's fanned-out callbacks the app already
   // accepted; a retry re-posts only the others.
   repeated string delivered_event_ids = 5;
+  // Subscription-filtered callbacks for records that fan out.
+  repeated bytes socket_callbacks = 6;
 }
 
 message AppEventAckRequest {

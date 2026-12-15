@@ -17,6 +17,10 @@ No account or chat server is needed. [Run the demo locally](docs/demo/README.md)
 Explore the [Storybook design catalog](https://e6qu.github.io/someoldchat/storybook/)
 or [run it locally](docs/storybook/README.md).
 
+[Run a Slack app locally](docs/slack-apps/README.md). Install Relay, post through
+an incoming webhook, mention the bot for a threaded reply and try a private slash
+command over Socket Mode.
+
 ## Documents
 
 - [Project status and planned work](PLAN.md)

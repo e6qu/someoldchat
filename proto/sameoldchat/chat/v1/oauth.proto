@@ -14,6 +14,16 @@ message OAuthExchangeRequest {
   string token = 7;
 }
 
+// The owner grants the exact revision reviewed in the development workspace.
+// The service resolves the client and scopes, never accepting them from the UI.
+message InstallDeveloperAppRequest {
+  string workspace_id = 1;
+  string user_id = 2;
+  string app_id = 3;
+  int64 manifest_version = 4;
+  string incoming_webhook_channel = 5;
+}
+
 message OAuthToken {
   string access_token = 1;
   string client_id = 2;
@@ -111,6 +121,7 @@ message ShortTokenRotationResponse {
 }
 
 service OAuthService {
+  rpc InstallDeveloperApp(InstallDeveloperAppRequest) returns (OAuthToken);
   rpc ExchangeOAuth(OAuthExchangeRequest) returns (OAuthToken);
   rpc ExchangeOAuthV2(OAuthExchangeRequest) returns (OAuthToken);
   rpc RefreshOAuthV2(OAuthExchangeRequest) returns (OAuthToken);

@@ -48,8 +48,8 @@ journey to its Slack source and records the browser and scripted demo coverage.
 
 ## Web API and app-platform gaps
 
-Of 384 current Web API methods, 340 have registered handlers. The ledger
-marks 44 as `unimplemented`, covering 14 administration methods, nine app
+Of 384 current Web API methods, 341 have registered handlers. The ledger
+marks 43 as `unimplemented`, covering 14 administration methods, eight app
 methods, 18 Slackbot methods and three To-dos methods. The deprecated
 `reminders.*` API cannot substitute for `todos.*`. The current events catalog
 adds `managed_app_deleted` and retires the `file_comment_deleted` and

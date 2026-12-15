@@ -611,7 +611,7 @@ func (s lastActiveScan) Scan(value any) error {
 	return nil
 }
 
-const schemaVersion = 221
+const schemaVersion = 223
 
 // storedTimestampColumns lists every TEXT column that holds an encoded instant.
 // Each of them takes part in an ORDER BY, a keyset-pagination predicate, a
@@ -3605,6 +3605,35 @@ func (s *Store) migrateOn(ctx context.Context, db queryExecutor) error {
 			return fmt.Errorf("migrate assistant threads: %w", err)
 		}
 	}
+	// --- schema 223: bind Socket Mode leases to their app credential ---
+	if version < 223 {
+		columns, err := s.tableColumns(ctx, db, "socket_mode_connections")
+		if err != nil {
+			return err
+		}
+		if !columns["credential_hash"] {
+			// A ticket from an older deployment cannot prove which token
+			// opened it. Force those transient connections to reconnect.
+			if _, err := db.ExecContext(ctx, `DELETE FROM socket_mode_connections`); err != nil {
+				return fmt.Errorf("expire unbound sockets: %w", err)
+			}
+			if _, err := db.ExecContext(ctx, `ALTER TABLE socket_mode_connections ADD COLUMN credential_hash TEXT NOT NULL DEFAULT ''`); err != nil {
+				return fmt.Errorf("bind socket credentials: %w", err)
+			}
+		}
+	}
+	// --- end schema 223 ---
+	// --- schema 222: app-reported connection state ---
+	if version < 222 {
+		if _, err := db.ExecContext(ctx, `CREATE TABLE IF NOT EXISTS app_user_connections (
+			app_id TEXT NOT NULL, workspace_id TEXT NOT NULL, user_id TEXT NOT NULL,
+			status TEXT NOT NULL CHECK (status IN ('connected', 'disconnected')),
+			PRIMARY KEY (app_id, workspace_id, user_id)
+		)`); err != nil {
+			return fmt.Errorf("migrate app user connections: %w", err)
+		}
+	}
+	// --- end schema 222 ---
 	// --- schema 221: Slack Connect invitation review ---
 	if version < 221 {
 		// An invitation records whether the invited organization joins
@@ -7738,14 +7767,29 @@ func (s *Store) GetFunctionExecutionToken(ctx context.Context, workspace domain.
 	return value, nil
 }
 
+func (s *Store) CommandsGranted(ctx context.Context, workspaceID domain.WorkspaceID, appID domain.AppID) (bool, error) {
+	var count int
+	err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM app_installations i
+		WHERE i.app_id = ? AND i.workspace_id = ? AND i.enabled = 1
+		AND (i.installer_id = '' OR EXISTS (SELECT 1 FROM tokens t
+			WHERE t.app_id = i.app_id AND t.workspace_id = i.workspace_id
+			AND t.token_type = 'bot' AND t.revoked = 0 AND (t.expires_at = 0 OR t.expires_at > ?)
+			AND (' ' || t.scopes || ' ') LIKE '% commands %'))`, appID, workspaceID, time.Now().UTC().UnixNano()).Scan(&count)
+	return count != 0, err
+}
+
 func (s *Store) ListAppAuthorizations(ctx context.Context, appID domain.AppID, workspaceID domain.WorkspaceID) ([]domain.AppAuthorization, error) {
 	if appID == "" || workspaceID == "" {
 		return nil, store.InvalidArgument("app authorization identity is required")
 	}
-	rows, err := s.db.QueryContext(ctx, `SELECT user_id, bot_id, token_type, scopes
+	return appAuthorizations(ctx, s.db, appID, workspaceID, time.Now().UTC())
+}
+
+func appAuthorizations(ctx context.Context, db queryExecutor, appID domain.AppID, workspaceID domain.WorkspaceID, now time.Time) ([]domain.AppAuthorization, error) {
+	rows, err := db.QueryContext(ctx, `SELECT user_id, bot_id, token_type, scopes
 		FROM tokens WHERE app_id = ? AND workspace_id = ? AND revoked = 0
 		AND (expires_at = 0 OR expires_at > ?) AND token_type IN ('bot', 'user')
-		ORDER BY token_type, user_id, bot_id, token_hash`, appID, workspaceID, time.Now().UTC().UnixNano())
+		ORDER BY token_type, user_id, bot_id, token_hash`, appID, workspaceID, now.UnixNano())
 	if err != nil {
 		return nil, err
 	}
@@ -9536,7 +9580,16 @@ func (s *Store) UninstallApp(ctx context.Context, workspaceID domain.WorkspaceID
 	if _, err := tx.ExecContext(ctx, `UPDATE tokens SET revoked = 1 WHERE workspace_id = ? AND app_id = ?`, workspaceID, appID); err != nil {
 		return err
 	}
+	if _, err := tx.ExecContext(ctx, `UPDATE oauth_refresh_tokens SET revoked = 1 WHERE workspace_id = ? AND app_id = ?`, workspaceID, appID); err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM oauth_codes WHERE workspace_id = ? AND client_id IN (SELECT id FROM oauth_clients WHERE app_id = ?)`, workspaceID, appID); err != nil {
+		return err
+	}
 	if _, err := tx.ExecContext(ctx, `UPDATE incoming_webhooks SET enabled = 0 WHERE workspace_id = ? AND app_id = ?`, workspaceID, appID); err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM app_user_connections WHERE workspace_id = ? AND app_id = ?`, workspaceID, appID); err != nil {
 		return err
 	}
 	if _, err := tx.ExecContext(ctx, `DELETE FROM app_datastore_items WHERE workspace_id = ? AND app_id = ?`, workspaceID, appID); err != nil {
@@ -9582,6 +9635,30 @@ func (s *Store) LookupIncomingWebhook(ctx context.Context, workspaceID domain.Wo
 	value.Enabled = enabled != 0
 	value.CreatedAt = time.Unix(0, created).UTC()
 	return value, nil
+}
+
+func (s *Store) ListDeveloperWebhooks(ctx context.Context, workspaceID domain.WorkspaceID, userID domain.UserID, appID domain.AppID) ([]domain.DeveloperWebhook, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT h.id,c.name,h.created_at,h.enabled
+		FROM incoming_webhooks h JOIN conversations c ON c.id=h.conversation_id
+		JOIN conversation_members m ON m.conversation_id=c.id AND m.user_id=?
+		WHERE h.workspace_id=? AND h.app_id=? ORDER BY h.created_at DESC,h.id`, userID, workspaceID, appID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var result []domain.DeveloperWebhook
+	for rows.Next() {
+		var hook domain.DeveloperWebhook
+		var created int64
+		var enabled int
+		if err := rows.Scan(&hook.ID, &hook.Channel, &created, &enabled); err != nil {
+			return nil, err
+		}
+		hook.CreatedAt = time.Unix(0, created).UTC()
+		hook.Enabled = enabled != 0
+		result = append(result, hook)
+	}
+	return result, rows.Err()
 }
 
 func (s *Store) SetIncomingWebhookEnabled(ctx context.Context, workspaceID domain.WorkspaceID, id domain.IncomingWebhookID, enabled bool, event events.Event) error {
@@ -12075,10 +12152,10 @@ func (s *Store) CreateOAuthCode(ctx context.Context, value domain.OAuthCode) err
 	return classify(err)
 }
 
-func (s *Store) ExchangeOAuthCode(ctx context.Context, clientID, secret, code, redirect, accessToken string, token domain.OAuthToken) (domain.OAuthToken, error) {
+func (s *Store) ExchangeOAuthCode(ctx context.Context, verified domain.OAuthClient, code, redirect, accessToken string, token domain.OAuthToken) (domain.OAuthToken, error) {
 	var exchanged domain.OAuthToken
 	err := underContention(ctx, func() error {
-		value, err := s.exchangeOAuthCodeOnce(ctx, clientID, secret, code, redirect, accessToken, token)
+		value, err := s.exchangeOAuthCodeOnce(ctx, verified, code, redirect, accessToken, token)
 		if err == nil {
 			exchanged = value
 		}
@@ -12087,7 +12164,7 @@ func (s *Store) ExchangeOAuthCode(ctx context.Context, clientID, secret, code, r
 	return exchanged, err
 }
 
-func (s *Store) exchangeOAuthCodeOnce(ctx context.Context, clientID, secret, code, redirect, accessToken string, token domain.OAuthToken) (domain.OAuthToken, error) {
+func (s *Store) exchangeOAuthCodeOnce(ctx context.Context, verified domain.OAuthClient, code, redirect, accessToken string, token domain.OAuthToken) (domain.OAuthToken, error) {
 	tx, err := s.beginWrite(ctx)
 	if err != nil {
 		return domain.OAuthToken{}, err
@@ -12098,12 +12175,13 @@ func (s *Store) exchangeOAuthCodeOnce(ctx context.Context, clientID, secret, cod
 	// may compare byte by byte, short circuit, and reveal through timing how
 	// much of the digest matched — and it also hands the secret to the query log
 	// and the statement cache.
+	clientID := verified.ID
 	var appID domain.AppID
 	var storedSecretHash string
 	if err := tx.QueryRowContext(ctx, `SELECT app_id, secret_hash FROM oauth_clients WHERE id = ?`, clientID).Scan(&appID, &storedSecretHash); err != nil {
 		return domain.OAuthToken{}, translateNotFound(err)
 	}
-	if !hmac.Equal([]byte(storedSecretHash), []byte(domain.HashToken(secret))) {
+	if verified.SecretHash == "" || !hmac.Equal([]byte(storedSecretHash), []byte(verified.SecretHash)) {
 		return domain.OAuthToken{}, store.ErrNotFound
 	}
 	codeHash := domain.HashToken(code)
@@ -12129,6 +12207,13 @@ func (s *Store) exchangeOAuthCodeOnce(ctx context.Context, clientID, secret, cod
 		return domain.OAuthToken{}, err
 	}
 	grant.AuthorizedAt = timeFromUnixNanoOrZero(authorizedAt)
+	var restricted int
+	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM app_approvals WHERE workspace_id=? AND app_id=? AND status=?`, grant.WorkspaceID, appID, domain.AppApprovalRestricted).Scan(&restricted); err != nil {
+		return domain.OAuthToken{}, err
+	}
+	if restricted != 0 {
+		return domain.OAuthToken{}, domain.ErrAppUseRestricted
+	}
 	if !store.OAuthRedirectMatches(grant.RedirectURI, redirect) {
 		return domain.OAuthToken{}, store.ErrOAuthRedirectMismatch
 	}
@@ -12139,6 +12224,13 @@ func (s *Store) exchangeOAuthCodeOnce(ctx context.Context, clientID, secret, cod
 	tokenType := domain.TokenType(strings.TrimSpace(string(token.TokenType)))
 	if tokenType == "" {
 		tokenType = domain.TokenUser
+	}
+	if tokenType == domain.TokenBot {
+		existing, err := appAuthorizations(ctx, tx, appID, grant.WorkspaceID, now)
+		if err != nil {
+			return domain.OAuthToken{}, err
+		}
+		grant = store.AddOAuthScopes(grant, existing)
 	}
 	tokenType, accessToken, token, err = store.OAuthGrantIssue(grant, tokenType, accessToken, token)
 	if err != nil {
@@ -12575,6 +12667,16 @@ func (s *Store) CreateSocketModeConnection(ctx context.Context, value domain.Soc
 	return underContention(ctx, func() error { return s.createSocketModeConnectionOnce(ctx, value) })
 }
 
+// Public tickets name an app-level token. A later revocation must also
+// prevent consuming an unused ticket and renewing an already active lease.
+// issued_at = 0 denotes an operator-provisioned credential.
+const liveSocketTokens = `SELECT t.token_hash, t.app_id FROM app_tokens t
+	WHERE t.revoked = 0 AND (' ' || t.scopes || ' ') LIKE '% connections:write %'
+	AND (t.issued_at = 0 OR EXISTS (SELECT 1 FROM slack_apps a
+		WHERE a.id = t.app_id AND a.deleted = 0 AND a.socket_mode_enabled = 1))`
+const liveSocketTicket = `(credential_hash = '' OR EXISTS (SELECT 1 FROM (` + liveSocketTokens + `) AS live
+	WHERE live.token_hash = socket_mode_connections.credential_hash AND live.app_id = socket_mode_connections.app_id))`
+
 func (s *Store) createSocketModeConnectionOnce(ctx context.Context, value domain.SocketModeConnection) error {
 	// s.now(), not the wall clock: the admission decision two lines down is made
 	// against the injected clock, and a validation that disagrees with it makes
@@ -12604,7 +12706,16 @@ func (s *Store) createSocketModeConnectionOnce(ctx context.Context, value domain
 	if active >= domain.SocketModeConnectionLimit {
 		return store.ErrSocketModeConnectionLimit
 	}
-	_, err = tx.ExecContext(ctx, `INSERT INTO socket_mode_connections(id, app_id, expires_at) VALUES (?, ?, ?)`, value.ID, value.AppID, value.ExpiresAt.UTC().UnixNano())
+	if value.CredentialHash != "" {
+		var valid int
+		if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM (`+liveSocketTokens+`) AS live WHERE token_hash = ? AND app_id = ?`, value.CredentialHash, value.AppID).Scan(&valid); err != nil {
+			return err
+		}
+		if valid == 0 {
+			return store.ErrNotFound
+		}
+	}
+	_, err = tx.ExecContext(ctx, `INSERT INTO socket_mode_connections(id, app_id, expires_at, credential_hash) VALUES (?, ?, ?, ?)`, value.ID, value.AppID, value.ExpiresAt.UTC().UnixNano(), value.CredentialHash)
 	if err != nil {
 		return classify(err)
 	}
@@ -12669,7 +12780,7 @@ func (s *Store) consumeSocketModeConnectionOnce(ctx context.Context, id string) 
 	}
 	var value domain.SocketModeConnection
 	var expiresAt, consumedAt int64
-	if err := tx.QueryRowContext(ctx, `SELECT id, app_id, expires_at, consumed_at FROM socket_mode_connections WHERE id = ?`, id).Scan(&value.ID, &value.AppID, &expiresAt, &consumedAt); err != nil {
+	if err := tx.QueryRowContext(ctx, `SELECT id, app_id, expires_at, consumed_at FROM socket_mode_connections WHERE id = ? AND `+liveSocketTicket, id).Scan(&value.ID, &value.AppID, &expiresAt, &consumedAt); err != nil {
 		return domain.SocketModeConnection{}, translateNotFound(err)
 	}
 	value.ExpiresAt = time.Unix(0, expiresAt).UTC()
@@ -12711,7 +12822,7 @@ func (s *Store) RenewSocketModeConnection(ctx context.Context, id string, expire
 	// An already-expired connection must not be resurrected: its slot has been
 	// released, so a replacement may already have been admitted and reviving this
 	// one would put the app over the concurrent-connection limit.
-	result, err := s.db.ExecContext(ctx, `UPDATE socket_mode_connections SET expires_at = ? WHERE id = ? AND consumed_at > 0 AND expires_at > ?`, expiresAt.UTC().UnixNano(), id, s.now().UnixNano())
+	result, err := s.db.ExecContext(ctx, `UPDATE socket_mode_connections SET expires_at = ? WHERE id = ? AND consumed_at > 0 AND expires_at > ? AND `+liveSocketTicket, expiresAt.UTC().UnixNano(), id, s.now().UnixNano())
 	if err != nil {
 		return err
 	}

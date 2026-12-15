@@ -9,6 +9,8 @@ package auth
 // Every scope in allScopes must appear here — TestEveryGrantableScopeIsExplained
 // enforces it, so a new scope cannot ship a bare token to the consent screen.
 var scopeDescriptions = map[Scope]string{
+	ScopeCommands:           "Add shortcuts and slash commands",
+	ScopeAppMentionsRead:    "Read messages that directly mention the app in conversations it belongs to",
 	ScopeChatWrite:          "Send messages",
 	ScopeChatWriteCustomize: "Send messages with a customized name and icon",
 	ScopeChatWritePublic:    "Send messages to public channels it has not joined",
@@ -60,6 +62,7 @@ var scopeDescriptions = map[Scope]string{
 	ScopeTeamRead:            "View basic information about the workspace",
 	ScopeTeamPreferencesRead: "View the workspace's preferences",
 	ScopeEmojiRead:           "View custom emoji",
+	ScopeHostingRead:         "Read the app’s activity logs",
 	ScopeAuthorizationsRead:  "View the app's own installations",
 	ScopeLinksRead:           "View links to its domains shared in messages",
 	ScopeLinksWrite:          "Unfurl links it posts into rich previews",

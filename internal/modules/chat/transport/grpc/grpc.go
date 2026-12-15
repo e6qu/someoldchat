@@ -595,7 +595,7 @@ func (r Remote) ConsumeRTMConnection(ctx context.Context, id string) (domain.RTM
 }
 
 func (r Remote) CreateSocketModeConnection(ctx context.Context, value domain.SocketModeConnection) error {
-	_, err := r.rtm.CreateSocketModeConnection(ctx, &chatv1.SocketModeConnectionRequest{AppId: string(value.AppID), Id: value.ID, ExpiresAtUnixNano: value.ExpiresAt.UnixNano()})
+	_, err := r.rtm.CreateSocketModeConnection(ctx, &chatv1.SocketModeConnectionRequest{CredentialHash: value.CredentialHash, AppId: string(value.AppID), Id: value.ID, ExpiresAtUnixNano: value.ExpiresAt.UnixNano()})
 	return err
 }
 
@@ -4693,6 +4693,17 @@ func (r Remote) OAuthExchange(ctx context.Context, clientID, clientSecret, code,
 	return decodeOAuthToken(out), nil
 }
 
+func (r Remote) InstallDeveloperApp(ctx context.Context, workspaceID domain.WorkspaceID, userID domain.UserID, appID domain.AppID, version int64, channel domain.ConversationID) (domain.OAuthToken, error) {
+	out, err := r.oauth.InstallDeveloperApp(ctx, &chatv1.InstallDeveloperAppRequest{
+		WorkspaceId: string(workspaceID), UserId: string(userID), AppId: string(appID),
+		ManifestVersion: version, IncomingWebhookChannel: string(channel),
+	})
+	if err != nil {
+		return domain.OAuthToken{}, err
+	}
+	return decodeOAuthToken(out), nil
+}
+
 func (r Remote) OAuthV2Exchange(ctx context.Context, clientID, clientSecret, code, redirectURI string, userOnly bool) (domain.OAuthToken, error) {
 	out, err := r.oauth.ExchangeOAuthV2(ctx, &chatv1.OAuthExchangeRequest{ClientId: clientID, ClientSecret: clientSecret, Code: code, RedirectUri: redirectURI, UserOnly: userOnly})
 	if err != nil {
@@ -6008,7 +6019,7 @@ func (r Remote) ClaimAppEvent(ctx context.Context, appID domain.AppID, surface, 
 		return events.AppEventClaim{}, false, err
 	}
 	return events.AppEventClaim{
-		Record: record, Attempt: int(out.GetAttempt()), RetryReason: out.GetRetryReason(), Delivered: out.GetDeliveredEventIds(),
+		SocketCallbacks: out.GetSocketCallbacks(), Record: record, Attempt: int(out.GetAttempt()), RetryReason: out.GetRetryReason(), Delivered: out.GetDeliveredEventIds(),
 	}, true, nil
 }
 
@@ -8884,6 +8895,14 @@ func (s *Server) ExchangeOAuth(ctx context.Context, input *chatv1.OAuthExchangeR
 	return encodeOAuthToken(value), nil
 }
 
+func (s *Server) InstallDeveloperApp(ctx context.Context, input *chatv1.InstallDeveloperAppRequest) (*chatv1.OAuthToken, error) {
+	value, err := s.implementation.InstallDeveloperApp(ctx, domain.WorkspaceID(input.GetWorkspaceId()), domain.UserID(input.GetUserId()), domain.AppID(input.GetAppId()), input.GetManifestVersion(), domain.ConversationID(input.GetIncomingWebhookChannel()))
+	if err != nil {
+		return nil, mapError(err)
+	}
+	return encodeOAuthToken(value), nil
+}
+
 func (s *Server) ExchangeOAuthV2(ctx context.Context, input *chatv1.OAuthExchangeRequest) (*chatv1.OAuthToken, error) {
 	value, err := s.implementation.OAuthV2Exchange(ctx, input.GetClientId(), input.GetClientSecret(), input.GetCode(), input.GetRedirectUri(), input.GetUserOnly())
 	if err != nil {
@@ -9080,7 +9099,7 @@ func (s *Server) ConsumeConnection(ctx context.Context, input *chatv1.RTMConnect
 }
 
 func (s *Server) CreateSocketModeConnection(ctx context.Context, input *chatv1.SocketModeConnectionRequest) (*chatv1.SocketModeConnection, error) {
-	value := domain.SocketModeConnection{ID: input.GetId(), AppID: domain.AppID(input.GetAppId()), ExpiresAt: time.Unix(0, input.GetExpiresAtUnixNano()).UTC()}
+	value := domain.SocketModeConnection{CredentialHash: input.GetCredentialHash(), ID: input.GetId(), AppID: domain.AppID(input.GetAppId()), ExpiresAt: time.Unix(0, input.GetExpiresAtUnixNano()).UTC()}
 	if err := s.implementation.CreateSocketModeConnection(ctx, value); err != nil {
 		return nil, mapError(err)
 	}
@@ -10490,6 +10509,7 @@ func (s *Server) ClaimAppEvent(ctx context.Context, input *chatv1.AppEventClaimR
 		result.Attempt = int32(claim.Attempt)
 		result.RetryReason = claim.RetryReason
 		result.DeliveredEventIds = claim.Delivered
+		result.SocketCallbacks = claim.SocketCallbacks
 	}
 	return result, nil
 }
@@ -14697,6 +14717,34 @@ func (r Remote) DeleteAppDatastoreItems(ctx context.Context, workspaceID domain.
 	return requireAcknowledgement(out.GetOk(), "app datastore deletion")
 }
 
+func (r Remote) ListDeveloperWebhooks(ctx context.Context, workspaceID domain.WorkspaceID, userID domain.UserID, appID domain.AppID) ([]domain.DeveloperWebhook, error) {
+	out, err := r.apps.ListDeveloperWebhooks(ctx, &chatv1.AppGetRequest{WorkspaceId: string(workspaceID), UserId: string(userID), AppId: string(appID)})
+	if err != nil {
+		return nil, err
+	}
+	var hooks []domain.DeveloperWebhook
+	for _, hook := range out.GetWebhooks() {
+		hooks = append(hooks, domain.DeveloperWebhook{ID: domain.IncomingWebhookID(hook.GetId()), Channel: hook.GetChannel(), CreatedAt: time.Unix(0, hook.GetCreatedAtUnixNano()).UTC(), Enabled: hook.GetEnabled()})
+	}
+	return hooks, nil
+}
+
+func (r Remote) DisableDeveloperWebhook(ctx context.Context, workspaceID domain.WorkspaceID, userID domain.UserID, appID domain.AppID, id domain.IncomingWebhookID) error {
+	out, err := r.apps.DisableDeveloperWebhook(ctx, &chatv1.DisableDeveloperWebhookRequest{WorkspaceId: string(workspaceID), UserId: string(userID), AppId: string(appID), WebhookId: string(id)})
+	if err != nil {
+		return err
+	}
+	return requireAcknowledgement(out.GetOk(), "disable developer webhook")
+}
+
+func (r Remote) UninstallDeveloperApp(ctx context.Context, workspaceID domain.WorkspaceID, userID domain.UserID, appID domain.AppID) error {
+	out, err := r.apps.UninstallDeveloperApp(ctx, &chatv1.AppGetRequest{WorkspaceId: string(workspaceID), UserId: string(userID), AppId: string(appID)})
+	if err != nil {
+		return err
+	}
+	return requireAcknowledgement(out.GetOk(), "uninstall developer app")
+}
+
 func (r Remote) GetDeveloperApp(ctx context.Context, workspaceID domain.WorkspaceID, userID domain.UserID, appID domain.AppID) (domain.App, string, error) {
 	out, err := r.apps.GetDeveloperApp(ctx, &chatv1.AppGetRequest{WorkspaceId: string(workspaceID), UserId: string(userID), AppId: string(appID)})
 	if err != nil {
@@ -15095,6 +15143,32 @@ func (s *Server) DeleteAppDatastoreItems(ctx context.Context, input *chatv1.AppD
 	return &chatv1.AppMutationResponse{Ok: true}, nil
 }
 
+func (s *Server) ListDeveloperWebhooks(ctx context.Context, input *chatv1.AppGetRequest) (*chatv1.DeveloperWebhooksResponse, error) {
+	hooks, err := s.implementation.ListDeveloperWebhooks(ctx, domain.WorkspaceID(input.GetWorkspaceId()), domain.UserID(input.GetUserId()), domain.AppID(input.GetAppId()))
+	if err != nil {
+		return nil, mapError(err)
+	}
+	out := &chatv1.DeveloperWebhooksResponse{}
+	for _, hook := range hooks {
+		out.Webhooks = append(out.Webhooks, &chatv1.DeveloperWebhook{Id: string(hook.ID), Channel: hook.Channel, CreatedAtUnixNano: hook.CreatedAt.UnixNano(), Enabled: hook.Enabled})
+	}
+	return out, nil
+}
+
+func (s *Server) DisableDeveloperWebhook(ctx context.Context, input *chatv1.DisableDeveloperWebhookRequest) (*chatv1.AppMutationResponse, error) {
+	if err := s.implementation.DisableDeveloperWebhook(ctx, domain.WorkspaceID(input.GetWorkspaceId()), domain.UserID(input.GetUserId()), domain.AppID(input.GetAppId()), domain.IncomingWebhookID(input.GetWebhookId())); err != nil {
+		return nil, mapError(err)
+	}
+	return &chatv1.AppMutationResponse{Ok: true}, nil
+}
+
+func (s *Server) UninstallDeveloperApp(ctx context.Context, input *chatv1.AppGetRequest) (*chatv1.AppMutationResponse, error) {
+	if err := s.implementation.UninstallDeveloperApp(ctx, domain.WorkspaceID(input.GetWorkspaceId()), domain.UserID(input.GetUserId()), domain.AppID(input.GetAppId())); err != nil {
+		return nil, mapError(err)
+	}
+	return &chatv1.AppMutationResponse{Ok: true}, nil
+}
+
 func (s *Server) GetDeveloperApp(ctx context.Context, input *chatv1.AppGetRequest) (*chatv1.AppExportResponse, error) {
 	app, manifest, err := s.implementation.GetDeveloperApp(ctx, domain.WorkspaceID(input.GetWorkspaceId()), domain.UserID(input.GetUserId()), domain.AppID(input.GetAppId()))
 	if err != nil {
@@ -15371,4 +15445,19 @@ func decodeFileShares(values []*chatv1.FileShare) []domain.FileShare {
 		shares = append(shares, share)
 	}
 	return shares
+}
+func (r Remote) BulkUpdateUserAppConnections(ctx context.Context, workspace domain.WorkspaceID, actor domain.UserID, app domain.AppID, connected, disconnected []domain.UserID) (domain.AppConnectionResult, error) {
+	out, err := r.apps.BulkUpdateUserAppConnections(ctx, &chatv1.AppConnectionsRequest{WorkspaceId: string(workspace), UserId: string(actor), AppId: string(app), Connected: userStrings(connected), Disconnected: userStrings(disconnected)})
+	if err != nil {
+		return domain.AppConnectionResult{}, err
+	}
+	return domain.AppConnectionResult{Changed: decodeUserIDs(out.GetChanged()), Missing: decodeUserIDs(out.GetMissing())}, nil
+}
+
+func (s *Server) BulkUpdateUserAppConnections(ctx context.Context, input *chatv1.AppConnectionsRequest) (*chatv1.AppConnectionsResponse, error) {
+	result, err := s.implementation.BulkUpdateUserAppConnections(ctx, domain.WorkspaceID(input.GetWorkspaceId()), domain.UserID(input.GetUserId()), domain.AppID(input.GetAppId()), decodeUserIDs(input.GetConnected()), decodeUserIDs(input.GetDisconnected()))
+	if err != nil {
+		return nil, mapError(err)
+	}
+	return &chatv1.AppConnectionsResponse{Changed: userStrings(result.Changed), Missing: userStrings(result.Missing)}, nil
 }

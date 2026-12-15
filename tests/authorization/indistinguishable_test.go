@@ -41,10 +41,9 @@
 //
 // What remains is three kinds of residue, named rather than counted as covered:
 //   - Structural: an operation owner-only on an object the fixture gives the
-//     member (DeleteCanvas, SetListAccess), a developer-app operation the fixture
-//     app's member owner shadows (the IssueDeveloperAppToken family and SetAppIcon, owner-or-admin on the member-owned app), a
-//     second-organization action (AcceptSharedInvite), an enterprise-grid team
-//     relationship a single workspace cannot form (AdminAddUserGroupTeams), or a
+//     member (DeleteCanvas, SetListAccess), an owner-or-admin action on
+//     the member-owned app (SetAppIcon), a second-organization action
+//     (AcceptSharedInvite), or a
 //     per-(message,user) pin whose add and remove share the one probe timestamp
 //     (RemovePin). Closing these would distort the fixture other operations
 //     depend on. RemoveStar left this residue once AddStar was driven in its
@@ -87,7 +86,6 @@ func refusalDoesNotDistinguishTheHolder() map[string]struct{} {
 		"AdminRemoveConversationAccessGroup":      {},
 		"AdminSetConversationArchived":            {},
 		"AdminSetConversationTeams":               {},
-		"AdminSetIncomingWebhookEnabled":          {},
 		"AppHome":                                 {},
 		"AssistantThread":                         {},
 		"CloseView":                               {},
@@ -104,13 +102,7 @@ func refusalDoesNotDistinguishTheHolder() map[string]struct{} {
 		"DiscardWorkflowStagedChanges":            {},
 		"DispatchAppShortcut":                     {},
 		"DispatchSlashCommand":                    {},
-		"GetDeveloperApp":                         {},
-		"GetDeveloperAppDeliveryHealth":           {},
 		"GetFunctionPermission":                   {},
-		"IssueDeveloperAppToken":                  {},
-		"RevokeDeveloperAppTokens":                {},
-		"ListDeveloperAppTokens":                  {},
-		"RevokeDeveloperAppToken":                 {},
 		"ListEphemeralMessages":                   {},
 		"OpenAppHome":                             {},
 		"PostEphemeralWithBlocksAndAttachments":   {},
@@ -134,13 +126,6 @@ func refusalDoesNotDistinguishTheHolder() map[string]struct{} {
 
 // indistinguishableRefusalCeiling is how many operations still answer a caller
 // who holds the authority exactly as they answer one who does not.
-// RevokeDeveloperAppTokens joins its sibling IssueDeveloperAppToken here for the
-// same structural reason: the fixture's one app is owned by U-member, and the
-// matrix's holder is U-owner, so the owner-only operation refuses the holder and
-// a stranger alike with not-found. Driving it would mean re-owning the fixture
-// app, which several other cases depend on. This is a new operation joining the
-// set, not existing ground lost.
-//
 // DeleteListItemComment stays for the reason its canvas sibling does: its
 // author-only delete rule lives in the store's write rather than the service, so
 // with no comment by the holder on the fixture's item it answers the holder and a
@@ -154,17 +139,14 @@ func refusalDoesNotDistinguishTheHolder() map[string]struct{} {
 // attachment for the detach to find would make AttachFileToListItem — which left
 // the set once the item existed — answer "already attached" for the same holder.
 //
-// The developer-app-token family (IssueDeveloperAppToken, RevokeDeveloperAppToken,
-// RevokeDeveloperAppTokens, ListDeveloperAppTokens) stays because the fixture's
-// one app is owned by U-member while the matrix holder is U-owner, so an owner-only
-// developer-app operation refuses the holder and a stranger alike with not-found.
-// Re-owning the fixture app would distort the cases that depend on a member-owned
-// app.
-//
 // 61 to 60: RemoveStar left once AddStar was driven in its channel form, so the
 // holder could own a star on the seeded message for RemoveStar to remove.
 //
 // 60 to 59: AdminAddUserGroupTeams left once it was handed the organization's
 // own workspace, which the holder can assign the fixture group to, instead of a
 // foreign one every tier is refused alike.
-const indistinguishableRefusalCeiling = 59
+//
+// 59 to 52: app management probes now run as the actual app owner and
+// exercise an issued app-level token and channel webhook. The webhook also
+// distinguishes an administrative disable from an unauthorized attempt.
+const indistinguishableRefusalCeiling = 52

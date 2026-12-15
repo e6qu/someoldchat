@@ -258,7 +258,7 @@ func TestAppMentionIsDerivedForTheMentionedAppOnly(t *testing.T) {
 	if err := state.CreateBot(ctx, domain.Bot{ID: "B1", WorkspaceID: "T1", AppID: "A1", UserID: "UB", Name: "mentioned bot", UpdatedAt: time.Now().UTC()}); err != nil {
 		t.Fatal(err)
 	}
-	if err := state.SeedToken(ctx, "xoxb-A1", domain.TokenRecord{WorkspaceID: "T1", UserID: "UB", AppID: "A1", BotID: "B1", TokenType: "bot", Scopes: []string{"channels:history"}}); err != nil {
+	if err := state.SeedToken(ctx, "xoxb-A1", domain.TokenRecord{WorkspaceID: "T1", UserID: "UB", AppID: "A1", BotID: "B1", TokenType: "bot", Scopes: []string{"channels:history", "app_mentions:read"}}); err != nil {
 		t.Fatal(err)
 	}
 	if err := state.CreateBot(ctx, domain.Bot{ID: "B2", WorkspaceID: "T1", AppID: "A2", UserID: "UC", Name: "bystander bot", UpdatedAt: time.Now().UTC()}); err != nil {

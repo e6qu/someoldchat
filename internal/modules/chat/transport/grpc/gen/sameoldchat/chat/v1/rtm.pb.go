@@ -198,6 +198,7 @@ type SocketModeConnectionRequest struct {
 	AppId             string                 `protobuf:"bytes,1,opt,name=app_id,json=appId,proto3" json:"app_id,omitempty"`
 	Id                string                 `protobuf:"bytes,2,opt,name=id,proto3" json:"id,omitempty"`
 	ExpiresAtUnixNano int64                  `protobuf:"varint,3,opt,name=expires_at_unix_nano,json=expiresAtUnixNano,proto3" json:"expires_at_unix_nano,omitempty"`
+	CredentialHash    string                 `protobuf:"bytes,4,opt,name=credential_hash,json=credentialHash,proto3" json:"credential_hash,omitempty"`
 	unknownFields     protoimpl.UnknownFields
 	sizeCache         protoimpl.SizeCache
 }
@@ -251,6 +252,13 @@ func (x *SocketModeConnectionRequest) GetExpiresAtUnixNano() int64 {
 		return x.ExpiresAtUnixNano
 	}
 	return 0
+}
+
+func (x *SocketModeConnectionRequest) GetCredentialHash() string {
+	if x != nil {
+		return x.CredentialHash
+	}
+	return ""
 }
 
 type SocketModeConnection struct {
@@ -1008,11 +1016,12 @@ const file_sameoldchat_chat_v1_rtm_proto_rawDesc = "" +
 	"\fworkspace_id\x18\x02 \x01(\tR\vworkspaceId\x12\x17\n" +
 	"\auser_id\x18\x03 \x01(\tR\x06userId\x12/\n" +
 	"\x14expires_at_unix_nano\x18\x04 \x01(\x03R\x11expiresAtUnixNano\x12\x16\n" +
-	"\x06cursor\x18\x05 \x01(\x04R\x06cursor\"u\n" +
+	"\x06cursor\x18\x05 \x01(\x04R\x06cursor\"\x9e\x01\n" +
 	"\x1bSocketModeConnectionRequest\x12\x15\n" +
 	"\x06app_id\x18\x01 \x01(\tR\x05appId\x12\x0e\n" +
 	"\x02id\x18\x02 \x01(\tR\x02id\x12/\n" +
-	"\x14expires_at_unix_nano\x18\x03 \x01(\x03R\x11expiresAtUnixNano\"n\n" +
+	"\x14expires_at_unix_nano\x18\x03 \x01(\x03R\x11expiresAtUnixNano\x12'\n" +
+	"\x0fcredential_hash\x18\x04 \x01(\tR\x0ecredentialHash\"n\n" +
 	"\x14SocketModeConnection\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x15\n" +
 	"\x06app_id\x18\x02 \x01(\tR\x05appId\x12/\n" +

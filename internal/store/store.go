@@ -529,6 +529,7 @@ type Store interface {
 	GetAppPermission(context.Context, domain.WorkspaceID, domain.AppID) (domain.AppPermission, error)
 	// SetAppPermission writes one app's access control list whole, replacing
 	// what was there. An unknown app is ErrNotFound.
+	ApplyAppConnections(context.Context, domain.WorkspaceID, domain.AppID, []AppConnectionChange) (domain.AppConnectionResult, error)
 	SetAppPermission(context.Context, domain.AppPermission, events.Event) error
 	// ListMCPServerPermissions reports the permissions stored for one app's MCP
 	// servers. A server with none is absent rather than present as a default.
@@ -684,8 +685,12 @@ type Store interface {
 	DeleteApp(context.Context, domain.AppID, domain.UserID, time.Time) error
 	CreateAppInstallation(context.Context, domain.AppInstallation) error
 	ListAppInstallations(context.Context, domain.AppID) ([]domain.AppInstallation, error)
+	// CommandsGranted checks the live bot grant for OAuth installations.
+	// An operator-provisioned installation is authorized by its manifest.
+	CommandsGranted(context.Context, domain.WorkspaceID, domain.AppID) (bool, error)
 	ListAppAuthorizations(context.Context, domain.AppID, domain.WorkspaceID) ([]domain.AppAuthorization, error)
 	UninstallApp(context.Context, domain.WorkspaceID, domain.AppID, ...events.Event) error
+	ListDeveloperWebhooks(context.Context, domain.WorkspaceID, domain.UserID, domain.AppID) ([]domain.DeveloperWebhook, error)
 	CreateIncomingWebhook(context.Context, domain.IncomingWebhook) error
 	LookupIncomingWebhook(context.Context, domain.WorkspaceID, domain.AppID, string) (domain.IncomingWebhook, error)
 	SetIncomingWebhookEnabled(context.Context, domain.WorkspaceID, domain.IncomingWebhookID, bool, events.Event) error
@@ -827,7 +832,7 @@ type Store interface {
 	// names that bot and the candidate bot user and bot are not created; the
 	// returned grant carries the bot the code will redeem for.
 	CreateOAuthAuthorization(context.Context, domain.User, domain.Bot, domain.OAuthCode) (domain.OAuthCode, error)
-	ExchangeOAuthCode(context.Context, string, string, string, string, string, domain.OAuthToken) (domain.OAuthToken, error)
+	ExchangeOAuthCode(context.Context, domain.OAuthClient, string, string, string, domain.OAuthToken) (domain.OAuthToken, error)
 	LookupOAuthRefreshToken(context.Context, string, string) (domain.OAuthRefreshGrant, error)
 	ExchangeOAuthRefreshToken(context.Context, string, string, string, string, string, time.Time) (domain.OAuthToken, error)
 	ExchangeOAuthAccessToken(context.Context, string, string, string, string, string, time.Time) (domain.OAuthToken, error)
@@ -1589,4 +1594,12 @@ type Store interface {
 	GetListAccess(context.Context, domain.ListID, domain.UserID) (domain.ListAccess, error)
 	CreateListDownload(context.Context, domain.ListDownload, events.Event) error
 	GetListDownload(context.Context, domain.WorkspaceID, domain.ListDownloadID) (domain.ListDownload, error)
+}
+
+// AppConnectionChange couples a report to the event written only if it
+// changes the installed app's last report for this workspace member.
+type AppConnectionChange struct {
+	UserID domain.UserID
+	Status domain.AppUserConnection
+	Event  events.Event
 }

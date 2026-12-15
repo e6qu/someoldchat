@@ -1141,6 +1141,10 @@ func parityCases() []parityCase {
 				_, unnamedToken := chat.ExternalAuthToken(ctx, "T1", "A1", "")
 				missingRevocation := chat.DeleteExternalAuthToken(ctx, "T1", "U1", "A1", "Et-nobody")
 				connection := chat.UpdateUserAppConnection(ctx, "T1", "U1", "A1", "U1", domain.AppUserConnected)
+				batch, err := chat.BulkUpdateUserAppConnections(ctx, "T1", "U1", "A1", []domain.UserID{"U1", "U-nobody"}, []domain.UserID{"U2"})
+				if err != nil {
+					return nil, err
+				}
 				unknownConnection := chat.UpdateUserAppConnection(ctx, "T1", "U1", "A-nobody", "U1", domain.AppUserConnected)
 				// The member and the status are the app's report, and both
 				// cross the seam: a disconnection reported about somebody
@@ -1160,7 +1164,7 @@ func parityCases() []parityCase {
 				return []any{
 					availability.Enabled, availability.SearchableSources, len(found.Messages),
 					notAURL != nil, unknownApp != nil, missingToken != nil, unnamedToken != nil,
-					missingRevocation != nil, connection != nil, unknownConnection != nil, disconnection != nil, unknownMember, unknownStatus, emptyQuery != nil,
+					missingRevocation != nil, batch, connection != nil, unknownConnection != nil, disconnection != nil, unknownMember, unknownStatus, emptyQuery != nil,
 				}, nil
 			},
 		},
@@ -8307,6 +8311,40 @@ func parityCases() []parityCase {
 					return nil, err
 				}
 				return []any{put, updated, got, query, count, remaining}, nil
+			},
+		},
+		{
+			name: "install development app without a callback",
+			operate: func(ctx context.Context, chat chatCaller) (any, error) {
+				config, err := chat.IssueAppConfigurationToken(ctx, "T1", "U1")
+				if err != nil {
+					return nil, err
+				}
+				app, _, err := chat.CreateAppFromManifest(ctx, config.Token, `{"display_information":{"name":"Developer install"},"oauth_config":{"scopes":{"bot":["chat:write","incoming-webhook"],"user":["users:read"]}}}`, "")
+				if err != nil {
+					return nil, err
+				}
+				token, err := chat.InstallDeveloperApp(ctx, "T1", "U1", app.ID, app.ManifestVersion, "C1")
+				if err != nil {
+					return nil, err
+				}
+				if token.IncomingWebhookPath == "" || token.AuthedUserAccessToken == "" || token.AccessToken == "" || token.AppID != app.ID {
+					return nil, errors.New("incomplete developer install")
+				}
+				hooks, err := chat.ListDeveloperWebhooks(ctx, "T1", "U1", app.ID)
+				if err != nil {
+					return nil, err
+				}
+				if len(hooks) != 1 || hooks[0].ID != token.IncomingWebhookID || !hooks[0].Enabled || hooks[0].CreatedAt.IsZero() {
+					return nil, errors.New("missing installed webhook")
+				}
+				if err := chat.DisableDeveloperWebhook(ctx, "T1", "U1", app.ID, hooks[0].ID); err != nil {
+					return nil, err
+				}
+				if err := chat.UninstallDeveloperApp(ctx, "T1", "U1", app.ID); err != nil {
+					return nil, err
+				}
+				return []any{token.Scopes, token.AuthedUserScopes, token.IncomingWebhookChannel, token.TokenType}, nil
 			},
 		},
 		{

@@ -1871,7 +1871,7 @@ func publishedIntegrationRepositoryContract(t *testing.T, open opener) {
 		if err := repository.CreateOAuthCode(ctx, domain.OAuthCode{Code: code, ClientID: clientID, WorkspaceID: workspaceID, UserID: userID, Scopes: []string{"chat:write", " users:read ", "chat:write"}, RedirectURI: redirect, Nonce: "nonce-" + suffix, AuthorizedAt: authorizedAt}); err != nil {
 			t.Fatal(err)
 		}
-		token, err := repository.ExchangeOAuthCode(ctx, clientID, "secret", code, redirect, "access-"+suffix, domain.OAuthToken{TokenType: "user"})
+		token, err := repository.ExchangeOAuthCode(ctx, domain.OAuthClient{ID: clientID, SecretHash: domain.HashToken("secret")}, code, redirect, "access-"+suffix, domain.OAuthToken{TokenType: "user"})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -1883,7 +1883,7 @@ func publishedIntegrationRepositoryContract(t *testing.T, open opener) {
 		if token.AppID != client.AppID || token.WorkspaceID != workspaceID || token.UserID != userID || fmt.Sprint(token.Scopes) != "[chat:write users:read]" {
 			t.Fatalf("token=%+v", token)
 		}
-		if _, err := repository.ExchangeOAuthCode(ctx, clientID, "secret", code, redirect, "access-replay-"+suffix, domain.OAuthToken{}); !errors.Is(err, store.ErrNotFound) {
+		if _, err := repository.ExchangeOAuthCode(ctx, domain.OAuthClient{ID: clientID, SecretHash: domain.HashToken("secret")}, code, redirect, "access-replay-"+suffix, domain.OAuthToken{}); !errors.Is(err, store.ErrNotFound) {
 			t.Fatalf("replayed OAuth code error=%v, want ErrNotFound", err)
 		}
 	})
@@ -2082,7 +2082,7 @@ func publishedIntegrationRepositoryContract(t *testing.T, open opener) {
 		if err != nil || token.AppID != appID || len(token.Scopes) != 1 || token.Scopes[0] != "connections:write" {
 			t.Fatalf("app token=%+v err=%v", token, err)
 		}
-		connection := domain.SocketModeConnection{ID: "socket-" + suffix, AppID: token.AppID, ExpiresAt: time.Now().UTC().Add(time.Minute)}
+		connection := domain.SocketModeConnection{CredentialHash: domain.HashToken(appToken), ID: "socket-" + suffix, AppID: token.AppID, ExpiresAt: time.Now().UTC().Add(time.Minute)}
 		if err := repository.CreateSocketModeConnection(ctx, connection); err != nil {
 			t.Fatal(err)
 		}
@@ -2106,6 +2106,45 @@ func publishedIntegrationRepositoryContract(t *testing.T, open opener) {
 		}
 		if _, err := repository.ConsumeSocketModeConnection(ctx, connection.ID); !errors.Is(err, store.ErrNotFound) {
 			t.Fatalf("replayed Socket Mode connection error=%v, want ErrNotFound", err)
+		}
+		// A second token may open its own connection. Revoking the first
+		// token invalidates its outstanding tickets and stops lease renewal
+		// without disturbing the other connection.
+		second := appToken + "-second"
+		if err := repository.SeedAppToken(ctx, second, domain.AppTokenRecord{AppID: appID, Scopes: []string{"connections:write"}}); err != nil {
+			t.Fatal(err)
+		}
+		for _, name := range []string{"active", "waiting", "second"} {
+			ticket := connection
+			ticket.ID += name
+			if name == "second" {
+				ticket.CredentialHash = domain.HashToken(second)
+			}
+			if err := repository.CreateSocketModeConnection(ctx, ticket); err != nil {
+				t.Fatal(err)
+			}
+			if name != "waiting" {
+				if _, err := repository.ConsumeSocketModeConnection(ctx, ticket.ID); err != nil {
+					t.Fatal(err)
+				}
+			}
+		}
+		if err := repository.RevokeAppToken(ctx, appToken); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := repository.ConsumeSocketModeConnection(ctx, connection.ID+"waiting"); !errors.Is(err, store.ErrNotFound) {
+			t.Fatalf("consumed revoked ticket: %v", err)
+		}
+		if err := repository.RenewSocketModeConnection(ctx, connection.ID+"active", time.Now().UTC().Add(time.Minute)); !errors.Is(err, store.ErrNotFound) {
+			t.Fatalf("renewed revoked connection: %v", err)
+		}
+		if err := repository.RenewSocketModeConnection(ctx, connection.ID+"second", time.Now().UTC().Add(time.Minute)); err != nil {
+			t.Fatal(err)
+		}
+		for _, name := range []string{"active", "second"} {
+			if err := repository.ReleaseSocketModeConnection(ctx, connection.ID+name); err != nil {
+				t.Fatal(err)
+			}
 		}
 		// A ticket is inactive until it is dialled, so the concurrent-connection
 		// limit has to hold at consumption. Taking more tickets than the limit
@@ -3087,6 +3126,31 @@ func externalCredentialKeepsItsSecret(t *testing.T, open opener) {
 	if err := repository.CreateApp(ctx, app, revision, domain.OAuthClient{ID: app.ClientID, SecretHash: "secret", AppID: appID}); err != nil {
 		t.Fatal(err)
 	}
+	install := func() {
+		t.Helper()
+		if err := repository.CreateAppInstallation(ctx, domain.AppInstallation{AppID: appID, WorkspaceID: workspaceID, Enabled: true, CreatedAt: now}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	install()
+	report := func(id string, status domain.AppUserConnection, want int) {
+		t.Helper()
+		result, err := repository.ApplyAppConnections(ctx, workspaceID, appID, []store.AppConnectionChange{
+			{UserID: userID, Status: status, Event: event(id, "app.user_connection_updated")},
+			{UserID: "absent", Status: status, Event: event(id+"-missing", "app.user_connection_updated")},
+		})
+		if err != nil || len(result.Changed) != want || !reflect.DeepEqual(result.Missing, []domain.UserID{"absent"}) {
+			t.Fatalf("connection result=%+v err=%v", result, err)
+		}
+	}
+	report("connected", domain.AppUserConnected, 1)
+	report("connected", domain.AppUserConnected, 0)
+	report("disconnected", domain.AppUserDisconnected, 1)
+	if err := repository.UninstallApp(ctx, workspaceID, appID); err != nil {
+		t.Fatal(err)
+	}
+	install()
+	report("fresh", domain.AppUserDisconnected, 1)
 	if err := repository.SetAppIcon(ctx, workspaceID, appID, "https://example.invalid/icon.png", event("icon", "app.icon_set")); err != nil {
 		t.Fatal(err)
 	}

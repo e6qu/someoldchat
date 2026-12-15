@@ -857,6 +857,186 @@ func (x *AppGetRequest) GetAppId() string {
 	return ""
 }
 
+type DeveloperWebhook struct {
+	state             protoimpl.MessageState `protogen:"open.v1"`
+	Id                string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Channel           string                 `protobuf:"bytes,2,opt,name=channel,proto3" json:"channel,omitempty"`
+	CreatedAtUnixNano int64                  `protobuf:"varint,3,opt,name=created_at_unix_nano,json=createdAtUnixNano,proto3" json:"created_at_unix_nano,omitempty"`
+	Enabled           bool                   `protobuf:"varint,4,opt,name=enabled,proto3" json:"enabled,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
+}
+
+func (x *DeveloperWebhook) Reset() {
+	*x = DeveloperWebhook{}
+	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeveloperWebhook) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeveloperWebhook) ProtoMessage() {}
+
+func (x *DeveloperWebhook) ProtoReflect() protoreflect.Message {
+	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeveloperWebhook.ProtoReflect.Descriptor instead.
+func (*DeveloperWebhook) Descriptor() ([]byte, []int) {
+	return file_sameoldchat_chat_v1_apps_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *DeveloperWebhook) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *DeveloperWebhook) GetChannel() string {
+	if x != nil {
+		return x.Channel
+	}
+	return ""
+}
+
+func (x *DeveloperWebhook) GetCreatedAtUnixNano() int64 {
+	if x != nil {
+		return x.CreatedAtUnixNano
+	}
+	return 0
+}
+
+func (x *DeveloperWebhook) GetEnabled() bool {
+	if x != nil {
+		return x.Enabled
+	}
+	return false
+}
+
+type DeveloperWebhooksResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Webhooks      []*DeveloperWebhook    `protobuf:"bytes,1,rep,name=webhooks,proto3" json:"webhooks,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeveloperWebhooksResponse) Reset() {
+	*x = DeveloperWebhooksResponse{}
+	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeveloperWebhooksResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeveloperWebhooksResponse) ProtoMessage() {}
+
+func (x *DeveloperWebhooksResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeveloperWebhooksResponse.ProtoReflect.Descriptor instead.
+func (*DeveloperWebhooksResponse) Descriptor() ([]byte, []int) {
+	return file_sameoldchat_chat_v1_apps_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *DeveloperWebhooksResponse) GetWebhooks() []*DeveloperWebhook {
+	if x != nil {
+		return x.Webhooks
+	}
+	return nil
+}
+
+type DisableDeveloperWebhookRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	WorkspaceId   string                 `protobuf:"bytes,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
+	UserId        string                 `protobuf:"bytes,2,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	AppId         string                 `protobuf:"bytes,3,opt,name=app_id,json=appId,proto3" json:"app_id,omitempty"`
+	WebhookId     string                 `protobuf:"bytes,4,opt,name=webhook_id,json=webhookId,proto3" json:"webhook_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DisableDeveloperWebhookRequest) Reset() {
+	*x = DisableDeveloperWebhookRequest{}
+	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DisableDeveloperWebhookRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DisableDeveloperWebhookRequest) ProtoMessage() {}
+
+func (x *DisableDeveloperWebhookRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DisableDeveloperWebhookRequest.ProtoReflect.Descriptor instead.
+func (*DisableDeveloperWebhookRequest) Descriptor() ([]byte, []int) {
+	return file_sameoldchat_chat_v1_apps_proto_rawDescGZIP(), []int{15}
+}
+
+func (x *DisableDeveloperWebhookRequest) GetWorkspaceId() string {
+	if x != nil {
+		return x.WorkspaceId
+	}
+	return ""
+}
+
+func (x *DisableDeveloperWebhookRequest) GetUserId() string {
+	if x != nil {
+		return x.UserId
+	}
+	return ""
+}
+
+func (x *DisableDeveloperWebhookRequest) GetAppId() string {
+	if x != nil {
+		return x.AppId
+	}
+	return ""
+}
+
+func (x *DisableDeveloperWebhookRequest) GetWebhookId() string {
+	if x != nil {
+		return x.WebhookId
+	}
+	return ""
+}
+
 type AppTokenIssueRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	WorkspaceId   string                 `protobuf:"bytes,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
@@ -869,7 +1049,7 @@ type AppTokenIssueRequest struct {
 
 func (x *AppTokenIssueRequest) Reset() {
 	*x = AppTokenIssueRequest{}
-	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[13]
+	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -881,7 +1061,7 @@ func (x *AppTokenIssueRequest) String() string {
 func (*AppTokenIssueRequest) ProtoMessage() {}
 
 func (x *AppTokenIssueRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[13]
+	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -894,7 +1074,7 @@ func (x *AppTokenIssueRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AppTokenIssueRequest.ProtoReflect.Descriptor instead.
 func (*AppTokenIssueRequest) Descriptor() ([]byte, []int) {
-	return file_sameoldchat_chat_v1_apps_proto_rawDescGZIP(), []int{13}
+	return file_sameoldchat_chat_v1_apps_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *AppTokenIssueRequest) GetWorkspaceId() string {
@@ -936,7 +1116,7 @@ type AppTokenRevokeRequest struct {
 
 func (x *AppTokenRevokeRequest) Reset() {
 	*x = AppTokenRevokeRequest{}
-	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[14]
+	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -948,7 +1128,7 @@ func (x *AppTokenRevokeRequest) String() string {
 func (*AppTokenRevokeRequest) ProtoMessage() {}
 
 func (x *AppTokenRevokeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[14]
+	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -961,7 +1141,7 @@ func (x *AppTokenRevokeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AppTokenRevokeRequest.ProtoReflect.Descriptor instead.
 func (*AppTokenRevokeRequest) Descriptor() ([]byte, []int) {
-	return file_sameoldchat_chat_v1_apps_proto_rawDescGZIP(), []int{14}
+	return file_sameoldchat_chat_v1_apps_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *AppTokenRevokeRequest) GetWorkspaceId() string {
@@ -996,7 +1176,7 @@ type AppTokenCredentials struct {
 
 func (x *AppTokenCredentials) Reset() {
 	*x = AppTokenCredentials{}
-	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[15]
+	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1008,7 +1188,7 @@ func (x *AppTokenCredentials) String() string {
 func (*AppTokenCredentials) ProtoMessage() {}
 
 func (x *AppTokenCredentials) ProtoReflect() protoreflect.Message {
-	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[15]
+	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1021,7 +1201,7 @@ func (x *AppTokenCredentials) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AppTokenCredentials.ProtoReflect.Descriptor instead.
 func (*AppTokenCredentials) Descriptor() ([]byte, []int) {
-	return file_sameoldchat_chat_v1_apps_proto_rawDescGZIP(), []int{15}
+	return file_sameoldchat_chat_v1_apps_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *AppTokenCredentials) GetToken() string {
@@ -1057,7 +1237,7 @@ type AppTokenSummary struct {
 
 func (x *AppTokenSummary) Reset() {
 	*x = AppTokenSummary{}
-	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[16]
+	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1069,7 +1249,7 @@ func (x *AppTokenSummary) String() string {
 func (*AppTokenSummary) ProtoMessage() {}
 
 func (x *AppTokenSummary) ProtoReflect() protoreflect.Message {
-	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[16]
+	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1082,7 +1262,7 @@ func (x *AppTokenSummary) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AppTokenSummary.ProtoReflect.Descriptor instead.
 func (*AppTokenSummary) Descriptor() ([]byte, []int) {
-	return file_sameoldchat_chat_v1_apps_proto_rawDescGZIP(), []int{16}
+	return file_sameoldchat_chat_v1_apps_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *AppTokenSummary) GetId() string {
@@ -1124,7 +1304,7 @@ type AppTokenListRequest struct {
 
 func (x *AppTokenListRequest) Reset() {
 	*x = AppTokenListRequest{}
-	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[17]
+	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1136,7 +1316,7 @@ func (x *AppTokenListRequest) String() string {
 func (*AppTokenListRequest) ProtoMessage() {}
 
 func (x *AppTokenListRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[17]
+	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1149,7 +1329,7 @@ func (x *AppTokenListRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AppTokenListRequest.ProtoReflect.Descriptor instead.
 func (*AppTokenListRequest) Descriptor() ([]byte, []int) {
-	return file_sameoldchat_chat_v1_apps_proto_rawDescGZIP(), []int{17}
+	return file_sameoldchat_chat_v1_apps_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *AppTokenListRequest) GetWorkspaceId() string {
@@ -1182,7 +1362,7 @@ type AppTokenListResponse struct {
 
 func (x *AppTokenListResponse) Reset() {
 	*x = AppTokenListResponse{}
-	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[18]
+	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1194,7 +1374,7 @@ func (x *AppTokenListResponse) String() string {
 func (*AppTokenListResponse) ProtoMessage() {}
 
 func (x *AppTokenListResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[18]
+	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1207,7 +1387,7 @@ func (x *AppTokenListResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AppTokenListResponse.ProtoReflect.Descriptor instead.
 func (*AppTokenListResponse) Descriptor() ([]byte, []int) {
-	return file_sameoldchat_chat_v1_apps_proto_rawDescGZIP(), []int{18}
+	return file_sameoldchat_chat_v1_apps_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *AppTokenListResponse) GetTokens() []*AppTokenSummary {
@@ -1229,7 +1409,7 @@ type AppTokenRevokeOneRequest struct {
 
 func (x *AppTokenRevokeOneRequest) Reset() {
 	*x = AppTokenRevokeOneRequest{}
-	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[19]
+	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1241,7 +1421,7 @@ func (x *AppTokenRevokeOneRequest) String() string {
 func (*AppTokenRevokeOneRequest) ProtoMessage() {}
 
 func (x *AppTokenRevokeOneRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[19]
+	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1254,7 +1434,7 @@ func (x *AppTokenRevokeOneRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AppTokenRevokeOneRequest.ProtoReflect.Descriptor instead.
 func (*AppTokenRevokeOneRequest) Descriptor() ([]byte, []int) {
-	return file_sameoldchat_chat_v1_apps_proto_rawDescGZIP(), []int{19}
+	return file_sameoldchat_chat_v1_apps_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *AppTokenRevokeOneRequest) GetWorkspaceId() string {
@@ -1310,7 +1490,7 @@ type AppDeliveryHealth struct {
 
 func (x *AppDeliveryHealth) Reset() {
 	*x = AppDeliveryHealth{}
-	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[20]
+	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1322,7 +1502,7 @@ func (x *AppDeliveryHealth) String() string {
 func (*AppDeliveryHealth) ProtoMessage() {}
 
 func (x *AppDeliveryHealth) ProtoReflect() protoreflect.Message {
-	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[20]
+	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1335,7 +1515,7 @@ func (x *AppDeliveryHealth) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AppDeliveryHealth.ProtoReflect.Descriptor instead.
 func (*AppDeliveryHealth) Descriptor() ([]byte, []int) {
-	return file_sameoldchat_chat_v1_apps_proto_rawDescGZIP(), []int{20}
+	return file_sameoldchat_chat_v1_apps_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *AppDeliveryHealth) GetAppId() string {
@@ -1472,7 +1652,7 @@ type AppDeliveryAttempt struct {
 
 func (x *AppDeliveryAttempt) Reset() {
 	*x = AppDeliveryAttempt{}
-	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[21]
+	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1484,7 +1664,7 @@ func (x *AppDeliveryAttempt) String() string {
 func (*AppDeliveryAttempt) ProtoMessage() {}
 
 func (x *AppDeliveryAttempt) ProtoReflect() protoreflect.Message {
-	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[21]
+	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1497,7 +1677,7 @@ func (x *AppDeliveryAttempt) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AppDeliveryAttempt.ProtoReflect.Descriptor instead.
 func (*AppDeliveryAttempt) Descriptor() ([]byte, []int) {
-	return file_sameoldchat_chat_v1_apps_proto_rawDescGZIP(), []int{21}
+	return file_sameoldchat_chat_v1_apps_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *AppDeliveryAttempt) GetAppId() string {
@@ -1558,7 +1738,7 @@ type AppListResponse struct {
 
 func (x *AppListResponse) Reset() {
 	*x = AppListResponse{}
-	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[22]
+	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1570,7 +1750,7 @@ func (x *AppListResponse) String() string {
 func (*AppListResponse) ProtoMessage() {}
 
 func (x *AppListResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[22]
+	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1583,7 +1763,7 @@ func (x *AppListResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AppListResponse.ProtoReflect.Descriptor instead.
 func (*AppListResponse) Descriptor() ([]byte, []int) {
-	return file_sameoldchat_chat_v1_apps_proto_rawDescGZIP(), []int{22}
+	return file_sameoldchat_chat_v1_apps_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *AppListResponse) GetApps() []*DeveloperApp {
@@ -1609,7 +1789,7 @@ type InstalledApp struct {
 
 func (x *InstalledApp) Reset() {
 	*x = InstalledApp{}
-	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[23]
+	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1621,7 +1801,7 @@ func (x *InstalledApp) String() string {
 func (*InstalledApp) ProtoMessage() {}
 
 func (x *InstalledApp) ProtoReflect() protoreflect.Message {
-	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[23]
+	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1634,7 +1814,7 @@ func (x *InstalledApp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InstalledApp.ProtoReflect.Descriptor instead.
 func (*InstalledApp) Descriptor() ([]byte, []int) {
-	return file_sameoldchat_chat_v1_apps_proto_rawDescGZIP(), []int{23}
+	return file_sameoldchat_chat_v1_apps_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *InstalledApp) GetId() string {
@@ -1706,7 +1886,7 @@ type AppFunction struct {
 
 func (x *AppFunction) Reset() {
 	*x = AppFunction{}
-	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[24]
+	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1718,7 +1898,7 @@ func (x *AppFunction) String() string {
 func (*AppFunction) ProtoMessage() {}
 
 func (x *AppFunction) ProtoReflect() protoreflect.Message {
-	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[24]
+	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1731,7 +1911,7 @@ func (x *AppFunction) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AppFunction.ProtoReflect.Descriptor instead.
 func (*AppFunction) Descriptor() ([]byte, []int) {
-	return file_sameoldchat_chat_v1_apps_proto_rawDescGZIP(), []int{24}
+	return file_sameoldchat_chat_v1_apps_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *AppFunction) GetAppId() string {
@@ -1778,7 +1958,7 @@ type AppFunctionListResponse struct {
 
 func (x *AppFunctionListResponse) Reset() {
 	*x = AppFunctionListResponse{}
-	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[25]
+	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1790,7 +1970,7 @@ func (x *AppFunctionListResponse) String() string {
 func (*AppFunctionListResponse) ProtoMessage() {}
 
 func (x *AppFunctionListResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[25]
+	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1803,7 +1983,7 @@ func (x *AppFunctionListResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AppFunctionListResponse.ProtoReflect.Descriptor instead.
 func (*AppFunctionListResponse) Descriptor() ([]byte, []int) {
-	return file_sameoldchat_chat_v1_apps_proto_rawDescGZIP(), []int{25}
+	return file_sameoldchat_chat_v1_apps_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *AppFunctionListResponse) GetFunctions() []*AppFunction {
@@ -1822,7 +2002,7 @@ type InstalledAppListResponse struct {
 
 func (x *InstalledAppListResponse) Reset() {
 	*x = InstalledAppListResponse{}
-	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[26]
+	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1834,7 +2014,7 @@ func (x *InstalledAppListResponse) String() string {
 func (*InstalledAppListResponse) ProtoMessage() {}
 
 func (x *InstalledAppListResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[26]
+	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1847,7 +2027,7 @@ func (x *InstalledAppListResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InstalledAppListResponse.ProtoReflect.Descriptor instead.
 func (*InstalledAppListResponse) Descriptor() ([]byte, []int) {
-	return file_sameoldchat_chat_v1_apps_proto_rawDescGZIP(), []int{26}
+	return file_sameoldchat_chat_v1_apps_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *InstalledAppListResponse) GetApps() []*InstalledApp {
@@ -1877,7 +2057,7 @@ type AppDatastoreRequest struct {
 
 func (x *AppDatastoreRequest) Reset() {
 	*x = AppDatastoreRequest{}
-	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[27]
+	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1889,7 +2069,7 @@ func (x *AppDatastoreRequest) String() string {
 func (*AppDatastoreRequest) ProtoMessage() {}
 
 func (x *AppDatastoreRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[27]
+	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1902,7 +2082,7 @@ func (x *AppDatastoreRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AppDatastoreRequest.ProtoReflect.Descriptor instead.
 func (*AppDatastoreRequest) Descriptor() ([]byte, []int) {
-	return file_sameoldchat_chat_v1_apps_proto_rawDescGZIP(), []int{27}
+	return file_sameoldchat_chat_v1_apps_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *AppDatastoreRequest) GetWorkspaceId() string {
@@ -2001,7 +2181,7 @@ type AppDatastoreResponse struct {
 
 func (x *AppDatastoreResponse) Reset() {
 	*x = AppDatastoreResponse{}
-	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[28]
+	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2013,7 +2193,7 @@ func (x *AppDatastoreResponse) String() string {
 func (*AppDatastoreResponse) ProtoMessage() {}
 
 func (x *AppDatastoreResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[28]
+	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2026,7 +2206,7 @@ func (x *AppDatastoreResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AppDatastoreResponse.ProtoReflect.Descriptor instead.
 func (*AppDatastoreResponse) Descriptor() ([]byte, []int) {
-	return file_sameoldchat_chat_v1_apps_proto_rawDescGZIP(), []int{28}
+	return file_sameoldchat_chat_v1_apps_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *AppDatastoreResponse) GetItems() []string {
@@ -2067,7 +2247,7 @@ type AppMutationResponse struct {
 
 func (x *AppMutationResponse) Reset() {
 	*x = AppMutationResponse{}
-	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[29]
+	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2079,7 +2259,7 @@ func (x *AppMutationResponse) String() string {
 func (*AppMutationResponse) ProtoMessage() {}
 
 func (x *AppMutationResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[29]
+	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2092,7 +2272,7 @@ func (x *AppMutationResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AppMutationResponse.ProtoReflect.Descriptor instead.
 func (*AppMutationResponse) Descriptor() ([]byte, []int) {
-	return file_sameoldchat_chat_v1_apps_proto_rawDescGZIP(), []int{29}
+	return file_sameoldchat_chat_v1_apps_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *AppMutationResponse) GetOk() bool {
@@ -2128,7 +2308,7 @@ type OAuthAuthorizationRequest struct {
 
 func (x *OAuthAuthorizationRequest) Reset() {
 	*x = OAuthAuthorizationRequest{}
-	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[30]
+	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2140,7 +2320,7 @@ func (x *OAuthAuthorizationRequest) String() string {
 func (*OAuthAuthorizationRequest) ProtoMessage() {}
 
 func (x *OAuthAuthorizationRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[30]
+	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2153,7 +2333,7 @@ func (x *OAuthAuthorizationRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OAuthAuthorizationRequest.ProtoReflect.Descriptor instead.
 func (*OAuthAuthorizationRequest) Descriptor() ([]byte, []int) {
-	return file_sameoldchat_chat_v1_apps_proto_rawDescGZIP(), []int{30}
+	return file_sameoldchat_chat_v1_apps_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *OAuthAuthorizationRequest) GetClientId() string {
@@ -2257,7 +2437,7 @@ type OAuthAuthorization struct {
 
 func (x *OAuthAuthorization) Reset() {
 	*x = OAuthAuthorization{}
-	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[31]
+	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2269,7 +2449,7 @@ func (x *OAuthAuthorization) String() string {
 func (*OAuthAuthorization) ProtoMessage() {}
 
 func (x *OAuthAuthorization) ProtoReflect() protoreflect.Message {
-	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[31]
+	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2282,7 +2462,7 @@ func (x *OAuthAuthorization) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OAuthAuthorization.ProtoReflect.Descriptor instead.
 func (*OAuthAuthorization) Descriptor() ([]byte, []int) {
-	return file_sameoldchat_chat_v1_apps_proto_rawDescGZIP(), []int{31}
+	return file_sameoldchat_chat_v1_apps_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *OAuthAuthorization) GetAppId() string {
@@ -2412,7 +2592,7 @@ type ExternalAuthTokenValue struct {
 
 func (x *ExternalAuthTokenValue) Reset() {
 	*x = ExternalAuthTokenValue{}
-	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[32]
+	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2424,7 +2604,7 @@ func (x *ExternalAuthTokenValue) String() string {
 func (*ExternalAuthTokenValue) ProtoMessage() {}
 
 func (x *ExternalAuthTokenValue) ProtoReflect() protoreflect.Message {
-	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[32]
+	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2437,7 +2617,7 @@ func (x *ExternalAuthTokenValue) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ExternalAuthTokenValue.ProtoReflect.Descriptor instead.
 func (*ExternalAuthTokenValue) Descriptor() ([]byte, []int) {
-	return file_sameoldchat_chat_v1_apps_proto_rawDescGZIP(), []int{32}
+	return file_sameoldchat_chat_v1_apps_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *ExternalAuthTokenValue) GetId() string {
@@ -2501,7 +2681,7 @@ type AppIconRequest struct {
 
 func (x *AppIconRequest) Reset() {
 	*x = AppIconRequest{}
-	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[33]
+	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2513,7 +2693,7 @@ func (x *AppIconRequest) String() string {
 func (*AppIconRequest) ProtoMessage() {}
 
 func (x *AppIconRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[33]
+	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2526,7 +2706,7 @@ func (x *AppIconRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AppIconRequest.ProtoReflect.Descriptor instead.
 func (*AppIconRequest) Descriptor() ([]byte, []int) {
-	return file_sameoldchat_chat_v1_apps_proto_rawDescGZIP(), []int{33}
+	return file_sameoldchat_chat_v1_apps_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *AppIconRequest) GetWorkspaceId() string {
@@ -2569,7 +2749,7 @@ type ExternalAuthTokenRequest struct {
 
 func (x *ExternalAuthTokenRequest) Reset() {
 	*x = ExternalAuthTokenRequest{}
-	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[34]
+	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2581,7 +2761,7 @@ func (x *ExternalAuthTokenRequest) String() string {
 func (*ExternalAuthTokenRequest) ProtoMessage() {}
 
 func (x *ExternalAuthTokenRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[34]
+	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2594,7 +2774,7 @@ func (x *ExternalAuthTokenRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ExternalAuthTokenRequest.ProtoReflect.Descriptor instead.
 func (*ExternalAuthTokenRequest) Descriptor() ([]byte, []int) {
-	return file_sameoldchat_chat_v1_apps_proto_rawDescGZIP(), []int{34}
+	return file_sameoldchat_chat_v1_apps_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *ExternalAuthTokenRequest) GetWorkspaceId() string {
@@ -2625,6 +2805,134 @@ func (x *ExternalAuthTokenRequest) GetExternalTokenId() string {
 	return ""
 }
 
+type AppConnectionsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	WorkspaceId   string                 `protobuf:"bytes,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
+	UserId        string                 `protobuf:"bytes,2,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	AppId         string                 `protobuf:"bytes,3,opt,name=app_id,json=appId,proto3" json:"app_id,omitempty"`
+	Connected     []string               `protobuf:"bytes,4,rep,name=connected,proto3" json:"connected,omitempty"`
+	Disconnected  []string               `protobuf:"bytes,5,rep,name=disconnected,proto3" json:"disconnected,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AppConnectionsRequest) Reset() {
+	*x = AppConnectionsRequest{}
+	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[38]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AppConnectionsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AppConnectionsRequest) ProtoMessage() {}
+
+func (x *AppConnectionsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[38]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AppConnectionsRequest.ProtoReflect.Descriptor instead.
+func (*AppConnectionsRequest) Descriptor() ([]byte, []int) {
+	return file_sameoldchat_chat_v1_apps_proto_rawDescGZIP(), []int{38}
+}
+
+func (x *AppConnectionsRequest) GetWorkspaceId() string {
+	if x != nil {
+		return x.WorkspaceId
+	}
+	return ""
+}
+
+func (x *AppConnectionsRequest) GetUserId() string {
+	if x != nil {
+		return x.UserId
+	}
+	return ""
+}
+
+func (x *AppConnectionsRequest) GetAppId() string {
+	if x != nil {
+		return x.AppId
+	}
+	return ""
+}
+
+func (x *AppConnectionsRequest) GetConnected() []string {
+	if x != nil {
+		return x.Connected
+	}
+	return nil
+}
+
+func (x *AppConnectionsRequest) GetDisconnected() []string {
+	if x != nil {
+		return x.Disconnected
+	}
+	return nil
+}
+
+type AppConnectionsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Changed       []string               `protobuf:"bytes,1,rep,name=changed,proto3" json:"changed,omitempty"`
+	Missing       []string               `protobuf:"bytes,2,rep,name=missing,proto3" json:"missing,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AppConnectionsResponse) Reset() {
+	*x = AppConnectionsResponse{}
+	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[39]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AppConnectionsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AppConnectionsResponse) ProtoMessage() {}
+
+func (x *AppConnectionsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[39]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AppConnectionsResponse.ProtoReflect.Descriptor instead.
+func (*AppConnectionsResponse) Descriptor() ([]byte, []int) {
+	return file_sameoldchat_chat_v1_apps_proto_rawDescGZIP(), []int{39}
+}
+
+func (x *AppConnectionsResponse) GetChanged() []string {
+	if x != nil {
+		return x.Changed
+	}
+	return nil
+}
+
+func (x *AppConnectionsResponse) GetMissing() []string {
+	if x != nil {
+		return x.Missing
+	}
+	return nil
+}
+
 type UserConnectionRequest struct {
 	state       protoimpl.MessageState `protogen:"open.v1"`
 	WorkspaceId string                 `protobuf:"bytes,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
@@ -2641,7 +2949,7 @@ type UserConnectionRequest struct {
 
 func (x *UserConnectionRequest) Reset() {
 	*x = UserConnectionRequest{}
-	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[35]
+	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2653,7 +2961,7 @@ func (x *UserConnectionRequest) String() string {
 func (*UserConnectionRequest) ProtoMessage() {}
 
 func (x *UserConnectionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[35]
+	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2666,7 +2974,7 @@ func (x *UserConnectionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UserConnectionRequest.ProtoReflect.Descriptor instead.
 func (*UserConnectionRequest) Descriptor() ([]byte, []int) {
-	return file_sameoldchat_chat_v1_apps_proto_rawDescGZIP(), []int{35}
+	return file_sameoldchat_chat_v1_apps_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *UserConnectionRequest) GetWorkspaceId() string {
@@ -2719,7 +3027,7 @@ type ExternalAuthProvider struct {
 
 func (x *ExternalAuthProvider) Reset() {
 	*x = ExternalAuthProvider{}
-	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[36]
+	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2731,7 +3039,7 @@ func (x *ExternalAuthProvider) String() string {
 func (*ExternalAuthProvider) ProtoMessage() {}
 
 func (x *ExternalAuthProvider) ProtoReflect() protoreflect.Message {
-	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[36]
+	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2744,7 +3052,7 @@ func (x *ExternalAuthProvider) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ExternalAuthProvider.ProtoReflect.Descriptor instead.
 func (*ExternalAuthProvider) Descriptor() ([]byte, []int) {
-	return file_sameoldchat_chat_v1_apps_proto_rawDescGZIP(), []int{36}
+	return file_sameoldchat_chat_v1_apps_proto_rawDescGZIP(), []int{41}
 }
 
 func (x *ExternalAuthProvider) GetAppId() string {
@@ -2812,7 +3120,7 @@ type SetExternalAuthProviderRequest struct {
 
 func (x *SetExternalAuthProviderRequest) Reset() {
 	*x = SetExternalAuthProviderRequest{}
-	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[37]
+	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2824,7 +3132,7 @@ func (x *SetExternalAuthProviderRequest) String() string {
 func (*SetExternalAuthProviderRequest) ProtoMessage() {}
 
 func (x *SetExternalAuthProviderRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[37]
+	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2837,7 +3145,7 @@ func (x *SetExternalAuthProviderRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetExternalAuthProviderRequest.ProtoReflect.Descriptor instead.
 func (*SetExternalAuthProviderRequest) Descriptor() ([]byte, []int) {
-	return file_sameoldchat_chat_v1_apps_proto_rawDescGZIP(), []int{37}
+	return file_sameoldchat_chat_v1_apps_proto_rawDescGZIP(), []int{42}
 }
 
 func (x *SetExternalAuthProviderRequest) GetToken() string {
@@ -2907,7 +3215,7 @@ type AppExternalAuthProvidersRequest struct {
 
 func (x *AppExternalAuthProvidersRequest) Reset() {
 	*x = AppExternalAuthProvidersRequest{}
-	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[38]
+	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2919,7 +3227,7 @@ func (x *AppExternalAuthProvidersRequest) String() string {
 func (*AppExternalAuthProvidersRequest) ProtoMessage() {}
 
 func (x *AppExternalAuthProvidersRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[38]
+	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2932,7 +3240,7 @@ func (x *AppExternalAuthProvidersRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AppExternalAuthProvidersRequest.ProtoReflect.Descriptor instead.
 func (*AppExternalAuthProvidersRequest) Descriptor() ([]byte, []int) {
-	return file_sameoldchat_chat_v1_apps_proto_rawDescGZIP(), []int{38}
+	return file_sameoldchat_chat_v1_apps_proto_rawDescGZIP(), []int{43}
 }
 
 func (x *AppExternalAuthProvidersRequest) GetWorkspaceId() string {
@@ -2965,7 +3273,7 @@ type ExternalAuthProvidersResponse struct {
 
 func (x *ExternalAuthProvidersResponse) Reset() {
 	*x = ExternalAuthProvidersResponse{}
-	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[39]
+	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2977,7 +3285,7 @@ func (x *ExternalAuthProvidersResponse) String() string {
 func (*ExternalAuthProvidersResponse) ProtoMessage() {}
 
 func (x *ExternalAuthProvidersResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[39]
+	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2990,7 +3298,7 @@ func (x *ExternalAuthProvidersResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ExternalAuthProvidersResponse.ProtoReflect.Descriptor instead.
 func (*ExternalAuthProvidersResponse) Descriptor() ([]byte, []int) {
-	return file_sameoldchat_chat_v1_apps_proto_rawDescGZIP(), []int{39}
+	return file_sameoldchat_chat_v1_apps_proto_rawDescGZIP(), []int{44}
 }
 
 func (x *ExternalAuthProvidersResponse) GetProviders() []*ExternalAuthProvider {
@@ -3013,7 +3321,7 @@ type StartExternalAuthConnectionRequest struct {
 
 func (x *StartExternalAuthConnectionRequest) Reset() {
 	*x = StartExternalAuthConnectionRequest{}
-	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[40]
+	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[45]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3025,7 +3333,7 @@ func (x *StartExternalAuthConnectionRequest) String() string {
 func (*StartExternalAuthConnectionRequest) ProtoMessage() {}
 
 func (x *StartExternalAuthConnectionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[40]
+	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[45]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3038,7 +3346,7 @@ func (x *StartExternalAuthConnectionRequest) ProtoReflect() protoreflect.Message
 
 // Deprecated: Use StartExternalAuthConnectionRequest.ProtoReflect.Descriptor instead.
 func (*StartExternalAuthConnectionRequest) Descriptor() ([]byte, []int) {
-	return file_sameoldchat_chat_v1_apps_proto_rawDescGZIP(), []int{40}
+	return file_sameoldchat_chat_v1_apps_proto_rawDescGZIP(), []int{45}
 }
 
 func (x *StartExternalAuthConnectionRequest) GetWorkspaceId() string {
@@ -3085,7 +3393,7 @@ type ExternalAuthConnectionResponse struct {
 
 func (x *ExternalAuthConnectionResponse) Reset() {
 	*x = ExternalAuthConnectionResponse{}
-	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[41]
+	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[46]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3097,7 +3405,7 @@ func (x *ExternalAuthConnectionResponse) String() string {
 func (*ExternalAuthConnectionResponse) ProtoMessage() {}
 
 func (x *ExternalAuthConnectionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[41]
+	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[46]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3110,7 +3418,7 @@ func (x *ExternalAuthConnectionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ExternalAuthConnectionResponse.ProtoReflect.Descriptor instead.
 func (*ExternalAuthConnectionResponse) Descriptor() ([]byte, []int) {
-	return file_sameoldchat_chat_v1_apps_proto_rawDescGZIP(), []int{41}
+	return file_sameoldchat_chat_v1_apps_proto_rawDescGZIP(), []int{46}
 }
 
 func (x *ExternalAuthConnectionResponse) GetAuthorizeUrl() string {
@@ -3135,7 +3443,7 @@ type CompleteExternalAuthConnectionRequest struct {
 
 func (x *CompleteExternalAuthConnectionRequest) Reset() {
 	*x = CompleteExternalAuthConnectionRequest{}
-	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[42]
+	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[47]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3147,7 +3455,7 @@ func (x *CompleteExternalAuthConnectionRequest) String() string {
 func (*CompleteExternalAuthConnectionRequest) ProtoMessage() {}
 
 func (x *CompleteExternalAuthConnectionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[42]
+	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[47]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3160,7 +3468,7 @@ func (x *CompleteExternalAuthConnectionRequest) ProtoReflect() protoreflect.Mess
 
 // Deprecated: Use CompleteExternalAuthConnectionRequest.ProtoReflect.Descriptor instead.
 func (*CompleteExternalAuthConnectionRequest) Descriptor() ([]byte, []int) {
-	return file_sameoldchat_chat_v1_apps_proto_rawDescGZIP(), []int{42}
+	return file_sameoldchat_chat_v1_apps_proto_rawDescGZIP(), []int{47}
 }
 
 func (x *CompleteExternalAuthConnectionRequest) GetWorkspaceId() string {
@@ -3222,7 +3530,7 @@ type AssistantSearchAvailabilityValue struct {
 
 func (x *AssistantSearchAvailabilityValue) Reset() {
 	*x = AssistantSearchAvailabilityValue{}
-	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[43]
+	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[48]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3234,7 +3542,7 @@ func (x *AssistantSearchAvailabilityValue) String() string {
 func (*AssistantSearchAvailabilityValue) ProtoMessage() {}
 
 func (x *AssistantSearchAvailabilityValue) ProtoReflect() protoreflect.Message {
-	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[43]
+	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[48]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3247,7 +3555,7 @@ func (x *AssistantSearchAvailabilityValue) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AssistantSearchAvailabilityValue.ProtoReflect.Descriptor instead.
 func (*AssistantSearchAvailabilityValue) Descriptor() ([]byte, []int) {
-	return file_sameoldchat_chat_v1_apps_proto_rawDescGZIP(), []int{43}
+	return file_sameoldchat_chat_v1_apps_proto_rawDescGZIP(), []int{48}
 }
 
 func (x *AssistantSearchAvailabilityValue) GetEnabled() bool {
@@ -3277,7 +3585,7 @@ type AssistantSearchRequest struct {
 
 func (x *AssistantSearchRequest) Reset() {
 	*x = AssistantSearchRequest{}
-	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[44]
+	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[49]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3289,7 +3597,7 @@ func (x *AssistantSearchRequest) String() string {
 func (*AssistantSearchRequest) ProtoMessage() {}
 
 func (x *AssistantSearchRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[44]
+	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[49]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3302,7 +3610,7 @@ func (x *AssistantSearchRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AssistantSearchRequest.ProtoReflect.Descriptor instead.
 func (*AssistantSearchRequest) Descriptor() ([]byte, []int) {
-	return file_sameoldchat_chat_v1_apps_proto_rawDescGZIP(), []int{44}
+	return file_sameoldchat_chat_v1_apps_proto_rawDescGZIP(), []int{49}
 }
 
 func (x *AssistantSearchRequest) GetWorkspaceId() string {
@@ -3359,7 +3667,7 @@ type AppActivity struct {
 
 func (x *AppActivity) Reset() {
 	*x = AppActivity{}
-	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[45]
+	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[50]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3371,7 +3679,7 @@ func (x *AppActivity) String() string {
 func (*AppActivity) ProtoMessage() {}
 
 func (x *AppActivity) ProtoReflect() protoreflect.Message {
-	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[45]
+	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[50]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3384,7 +3692,7 @@ func (x *AppActivity) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AppActivity.ProtoReflect.Descriptor instead.
 func (*AppActivity) Descriptor() ([]byte, []int) {
-	return file_sameoldchat_chat_v1_apps_proto_rawDescGZIP(), []int{45}
+	return file_sameoldchat_chat_v1_apps_proto_rawDescGZIP(), []int{50}
 }
 
 func (x *AppActivity) GetId() int64 {
@@ -3484,7 +3792,7 @@ type AppActivitiesRequest struct {
 
 func (x *AppActivitiesRequest) Reset() {
 	*x = AppActivitiesRequest{}
-	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[46]
+	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[51]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3496,7 +3804,7 @@ func (x *AppActivitiesRequest) String() string {
 func (*AppActivitiesRequest) ProtoMessage() {}
 
 func (x *AppActivitiesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[46]
+	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[51]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3509,7 +3817,7 @@ func (x *AppActivitiesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AppActivitiesRequest.ProtoReflect.Descriptor instead.
 func (*AppActivitiesRequest) Descriptor() ([]byte, []int) {
-	return file_sameoldchat_chat_v1_apps_proto_rawDescGZIP(), []int{46}
+	return file_sameoldchat_chat_v1_apps_proto_rawDescGZIP(), []int{51}
 }
 
 func (x *AppActivitiesRequest) GetWorkspaceId() string {
@@ -3607,7 +3915,7 @@ type AppActivityPage struct {
 
 func (x *AppActivityPage) Reset() {
 	*x = AppActivityPage{}
-	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[47]
+	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[52]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3619,7 +3927,7 @@ func (x *AppActivityPage) String() string {
 func (*AppActivityPage) ProtoMessage() {}
 
 func (x *AppActivityPage) ProtoReflect() protoreflect.Message {
-	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[47]
+	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[52]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3632,7 +3940,7 @@ func (x *AppActivityPage) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AppActivityPage.ProtoReflect.Descriptor instead.
 func (*AppActivityPage) Descriptor() ([]byte, []int) {
-	return file_sameoldchat_chat_v1_apps_proto_rawDescGZIP(), []int{47}
+	return file_sameoldchat_chat_v1_apps_proto_rawDescGZIP(), []int{52}
 }
 
 func (x *AppActivityPage) GetActivities() []*AppActivity {
@@ -3670,7 +3978,7 @@ type AppConfig struct {
 
 func (x *AppConfig) Reset() {
 	*x = AppConfig{}
-	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[48]
+	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[53]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3682,7 +3990,7 @@ func (x *AppConfig) String() string {
 func (*AppConfig) ProtoMessage() {}
 
 func (x *AppConfig) ProtoReflect() protoreflect.Message {
-	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[48]
+	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[53]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3695,7 +4003,7 @@ func (x *AppConfig) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AppConfig.ProtoReflect.Descriptor instead.
 func (*AppConfig) Descriptor() ([]byte, []int) {
-	return file_sameoldchat_chat_v1_apps_proto_rawDescGZIP(), []int{48}
+	return file_sameoldchat_chat_v1_apps_proto_rawDescGZIP(), []int{53}
 }
 
 func (x *AppConfig) GetAppId() string {
@@ -3751,7 +4059,7 @@ type AppConfigsRequest struct {
 
 func (x *AppConfigsRequest) Reset() {
 	*x = AppConfigsRequest{}
-	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[49]
+	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[54]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3763,7 +4071,7 @@ func (x *AppConfigsRequest) String() string {
 func (*AppConfigsRequest) ProtoMessage() {}
 
 func (x *AppConfigsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[49]
+	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[54]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3776,7 +4084,7 @@ func (x *AppConfigsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AppConfigsRequest.ProtoReflect.Descriptor instead.
 func (*AppConfigsRequest) Descriptor() ([]byte, []int) {
-	return file_sameoldchat_chat_v1_apps_proto_rawDescGZIP(), []int{49}
+	return file_sameoldchat_chat_v1_apps_proto_rawDescGZIP(), []int{54}
 }
 
 func (x *AppConfigsRequest) GetWorkspaceId() string {
@@ -3809,7 +4117,7 @@ type AppConfigsResponse struct {
 
 func (x *AppConfigsResponse) Reset() {
 	*x = AppConfigsResponse{}
-	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[50]
+	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[55]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3821,7 +4129,7 @@ func (x *AppConfigsResponse) String() string {
 func (*AppConfigsResponse) ProtoMessage() {}
 
 func (x *AppConfigsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[50]
+	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[55]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3834,7 +4142,7 @@ func (x *AppConfigsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AppConfigsResponse.ProtoReflect.Descriptor instead.
 func (*AppConfigsResponse) Descriptor() ([]byte, []int) {
-	return file_sameoldchat_chat_v1_apps_proto_rawDescGZIP(), []int{50}
+	return file_sameoldchat_chat_v1_apps_proto_rawDescGZIP(), []int{55}
 }
 
 func (x *AppConfigsResponse) GetConfigs() []*AppConfig {
@@ -3855,7 +4163,7 @@ type AppConfigMutationRequest struct {
 
 func (x *AppConfigMutationRequest) Reset() {
 	*x = AppConfigMutationRequest{}
-	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[51]
+	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[56]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3867,7 +4175,7 @@ func (x *AppConfigMutationRequest) String() string {
 func (*AppConfigMutationRequest) ProtoMessage() {}
 
 func (x *AppConfigMutationRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[51]
+	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[56]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3880,7 +4188,7 @@ func (x *AppConfigMutationRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AppConfigMutationRequest.ProtoReflect.Descriptor instead.
 func (*AppConfigMutationRequest) Descriptor() ([]byte, []int) {
-	return file_sameoldchat_chat_v1_apps_proto_rawDescGZIP(), []int{51}
+	return file_sameoldchat_chat_v1_apps_proto_rawDescGZIP(), []int{56}
 }
 
 func (x *AppConfigMutationRequest) GetWorkspaceId() string {
@@ -3915,7 +4223,7 @@ type AppResolutionRequest struct {
 
 func (x *AppResolutionRequest) Reset() {
 	*x = AppResolutionRequest{}
-	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[52]
+	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[57]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3927,7 +4235,7 @@ func (x *AppResolutionRequest) String() string {
 func (*AppResolutionRequest) ProtoMessage() {}
 
 func (x *AppResolutionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[52]
+	mi := &file_sameoldchat_chat_v1_apps_proto_msgTypes[57]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3940,7 +4248,7 @@ func (x *AppResolutionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AppResolutionRequest.ProtoReflect.Descriptor instead.
 func (*AppResolutionRequest) Descriptor() ([]byte, []int) {
-	return file_sameoldchat_chat_v1_apps_proto_rawDescGZIP(), []int{52}
+	return file_sameoldchat_chat_v1_apps_proto_rawDescGZIP(), []int{57}
 }
 
 func (x *AppResolutionRequest) GetWorkspaceId() string {
@@ -4031,7 +4339,20 @@ const file_sameoldchat_chat_v1_apps_proto_rawDesc = "" +
 	"\rAppGetRequest\x12!\n" +
 	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12\x17\n" +
 	"\auser_id\x18\x02 \x01(\tR\x06userId\x12\x15\n" +
-	"\x06app_id\x18\x03 \x01(\tR\x05appId\"\x81\x01\n" +
+	"\x06app_id\x18\x03 \x01(\tR\x05appId\"\x87\x01\n" +
+	"\x10DeveloperWebhook\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x18\n" +
+	"\achannel\x18\x02 \x01(\tR\achannel\x12/\n" +
+	"\x14created_at_unix_nano\x18\x03 \x01(\x03R\x11createdAtUnixNano\x12\x18\n" +
+	"\aenabled\x18\x04 \x01(\bR\aenabled\"^\n" +
+	"\x19DeveloperWebhooksResponse\x12A\n" +
+	"\bwebhooks\x18\x01 \x03(\v2%.sameoldchat.chat.v1.DeveloperWebhookR\bwebhooks\"\x92\x01\n" +
+	"\x1eDisableDeveloperWebhookRequest\x12!\n" +
+	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12\x17\n" +
+	"\auser_id\x18\x02 \x01(\tR\x06userId\x12\x15\n" +
+	"\x06app_id\x18\x03 \x01(\tR\x05appId\x12\x1d\n" +
+	"\n" +
+	"webhook_id\x18\x04 \x01(\tR\twebhookId\"\x81\x01\n" +
 	"\x14AppTokenIssueRequest\x12!\n" +
 	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12\x17\n" +
 	"\auser_id\x18\x02 \x01(\tR\x06userId\x12\x15\n" +
@@ -4192,7 +4513,16 @@ const file_sameoldchat_chat_v1_apps_proto_rawDesc = "" +
 	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12\x17\n" +
 	"\auser_id\x18\x02 \x01(\tR\x06userId\x12\x15\n" +
 	"\x06app_id\x18\x03 \x01(\tR\x05appId\x12*\n" +
-	"\x11external_token_id\x18\x04 \x01(\tR\x0fexternalTokenId\"\xa8\x01\n" +
+	"\x11external_token_id\x18\x04 \x01(\tR\x0fexternalTokenId\"\xac\x01\n" +
+	"\x15AppConnectionsRequest\x12!\n" +
+	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12\x17\n" +
+	"\auser_id\x18\x02 \x01(\tR\x06userId\x12\x15\n" +
+	"\x06app_id\x18\x03 \x01(\tR\x05appId\x12\x1c\n" +
+	"\tconnected\x18\x04 \x03(\tR\tconnected\x12\"\n" +
+	"\fdisconnected\x18\x05 \x03(\tR\fdisconnected\"L\n" +
+	"\x16AppConnectionsResponse\x12\x18\n" +
+	"\achanged\x18\x01 \x03(\tR\achanged\x12\x18\n" +
+	"\amissing\x18\x02 \x03(\tR\amissing\"\xa8\x01\n" +
 	"\x15UserConnectionRequest\x12!\n" +
 	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12\x17\n" +
 	"\auser_id\x18\x02 \x01(\tR\x06userId\x12\x15\n" +
@@ -4305,8 +4635,11 @@ const file_sameoldchat_chat_v1_apps_proto_rawDesc = "" +
 	"\x14AppResolutionRequest\x12!\n" +
 	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12\x17\n" +
 	"\auser_id\x18\x02 \x01(\tR\x06userId\x12\x15\n" +
-	"\x06app_id\x18\x03 \x01(\tR\x05appId2\xb8)\n" +
-	"\vAppsService\x12[\n" +
+	"\x06app_id\x18\x03 \x01(\tR\x05appId2\xff,\n" +
+	"\vAppsService\x12k\n" +
+	"\x15ListDeveloperWebhooks\x12\".sameoldchat.chat.v1.AppGetRequest\x1a..sameoldchat.chat.v1.DeveloperWebhooksResponse\x12x\n" +
+	"\x17DisableDeveloperWebhook\x123.sameoldchat.chat.v1.DisableDeveloperWebhookRequest\x1a(.sameoldchat.chat.v1.AppMutationResponse\x12e\n" +
+	"\x15UninstallDeveloperApp\x12\".sameoldchat.chat.v1.AppGetRequest\x1a(.sameoldchat.chat.v1.AppMutationResponse\x12[\n" +
 	"\n" +
 	"SetAppIcon\x12#.sameoldchat.chat.v1.AppIconRequest\x1a(.sameoldchat.chat.v1.AppMutationResponse\x12o\n" +
 	"\x11ExternalAuthToken\x12-.sameoldchat.chat.v1.ExternalAuthTokenRequest\x1a+.sameoldchat.chat.v1.ExternalAuthTokenValue\x12r\n" +
@@ -4314,7 +4647,8 @@ const file_sameoldchat_chat_v1_apps_proto_rawDesc = "" +
 	"\x1aSetAppExternalAuthProvider\x123.sameoldchat.chat.v1.SetExternalAuthProviderRequest\x1a(.sameoldchat.chat.v1.AppMutationResponse\x12\x84\x01\n" +
 	"\x18AppExternalAuthProviders\x124.sameoldchat.chat.v1.AppExternalAuthProvidersRequest\x1a2.sameoldchat.chat.v1.ExternalAuthProvidersResponse\x12\x8b\x01\n" +
 	"\x1bStartExternalAuthConnection\x127.sameoldchat.chat.v1.StartExternalAuthConnectionRequest\x1a3.sameoldchat.chat.v1.ExternalAuthConnectionResponse\x12\x86\x01\n" +
-	"\x1eCompleteExternalAuthConnection\x12:.sameoldchat.chat.v1.CompleteExternalAuthConnectionRequest\x1a(.sameoldchat.chat.v1.AppMutationResponse\x12o\n" +
+	"\x1eCompleteExternalAuthConnection\x12:.sameoldchat.chat.v1.CompleteExternalAuthConnectionRequest\x1a(.sameoldchat.chat.v1.AppMutationResponse\x12w\n" +
+	"\x1cBulkUpdateUserAppConnections\x12*.sameoldchat.chat.v1.AppConnectionsRequest\x1a+.sameoldchat.chat.v1.AppConnectionsResponse\x12o\n" +
 	"\x17UpdateUserAppConnection\x12*.sameoldchat.chat.v1.UserConnectionRequest\x1a(.sameoldchat.chat.v1.AppMutationResponse\x12\x80\x01\n" +
 	"\x1bAssistantSearchAvailability\x12*.sameoldchat.chat.v1.UserConnectionRequest\x1a5.sameoldchat.chat.v1.AssistantSearchAvailabilityValue\x12g\n" +
 	"\x16AssistantSearchContext\x12+.sameoldchat.chat.v1.AssistantSearchRequest\x1a .sameoldchat.chat.v1.MessagePage\x12`\n" +
@@ -4368,7 +4702,7 @@ func file_sameoldchat_chat_v1_apps_proto_rawDescGZIP() []byte {
 	return file_sameoldchat_chat_v1_apps_proto_rawDescData
 }
 
-var file_sameoldchat_chat_v1_apps_proto_msgTypes = make([]protoimpl.MessageInfo, 53)
+var file_sameoldchat_chat_v1_apps_proto_msgTypes = make([]protoimpl.MessageInfo, 58)
 var file_sameoldchat_chat_v1_apps_proto_goTypes = []any{
 	(*AppConfigurationTokenRequest)(nil),          // 0: sameoldchat.chat.v1.AppConfigurationTokenRequest
 	(*AppConfigurationTokenRotateRequest)(nil),    // 1: sameoldchat.chat.v1.AppConfigurationTokenRotateRequest
@@ -4383,172 +4717,186 @@ var file_sameoldchat_chat_v1_apps_proto_goTypes = []any{
 	(*AppExportResponse)(nil),                     // 10: sameoldchat.chat.v1.AppExportResponse
 	(*AppListRequest)(nil),                        // 11: sameoldchat.chat.v1.AppListRequest
 	(*AppGetRequest)(nil),                         // 12: sameoldchat.chat.v1.AppGetRequest
-	(*AppTokenIssueRequest)(nil),                  // 13: sameoldchat.chat.v1.AppTokenIssueRequest
-	(*AppTokenRevokeRequest)(nil),                 // 14: sameoldchat.chat.v1.AppTokenRevokeRequest
-	(*AppTokenCredentials)(nil),                   // 15: sameoldchat.chat.v1.AppTokenCredentials
-	(*AppTokenSummary)(nil),                       // 16: sameoldchat.chat.v1.AppTokenSummary
-	(*AppTokenListRequest)(nil),                   // 17: sameoldchat.chat.v1.AppTokenListRequest
-	(*AppTokenListResponse)(nil),                  // 18: sameoldchat.chat.v1.AppTokenListResponse
-	(*AppTokenRevokeOneRequest)(nil),              // 19: sameoldchat.chat.v1.AppTokenRevokeOneRequest
-	(*AppDeliveryHealth)(nil),                     // 20: sameoldchat.chat.v1.AppDeliveryHealth
-	(*AppDeliveryAttempt)(nil),                    // 21: sameoldchat.chat.v1.AppDeliveryAttempt
-	(*AppListResponse)(nil),                       // 22: sameoldchat.chat.v1.AppListResponse
-	(*InstalledApp)(nil),                          // 23: sameoldchat.chat.v1.InstalledApp
-	(*AppFunction)(nil),                           // 24: sameoldchat.chat.v1.AppFunction
-	(*AppFunctionListResponse)(nil),               // 25: sameoldchat.chat.v1.AppFunctionListResponse
-	(*InstalledAppListResponse)(nil),              // 26: sameoldchat.chat.v1.InstalledAppListResponse
-	(*AppDatastoreRequest)(nil),                   // 27: sameoldchat.chat.v1.AppDatastoreRequest
-	(*AppDatastoreResponse)(nil),                  // 28: sameoldchat.chat.v1.AppDatastoreResponse
-	(*AppMutationResponse)(nil),                   // 29: sameoldchat.chat.v1.AppMutationResponse
-	(*OAuthAuthorizationRequest)(nil),             // 30: sameoldchat.chat.v1.OAuthAuthorizationRequest
-	(*OAuthAuthorization)(nil),                    // 31: sameoldchat.chat.v1.OAuthAuthorization
-	(*ExternalAuthTokenValue)(nil),                // 32: sameoldchat.chat.v1.ExternalAuthTokenValue
-	(*AppIconRequest)(nil),                        // 33: sameoldchat.chat.v1.AppIconRequest
-	(*ExternalAuthTokenRequest)(nil),              // 34: sameoldchat.chat.v1.ExternalAuthTokenRequest
-	(*UserConnectionRequest)(nil),                 // 35: sameoldchat.chat.v1.UserConnectionRequest
-	(*ExternalAuthProvider)(nil),                  // 36: sameoldchat.chat.v1.ExternalAuthProvider
-	(*SetExternalAuthProviderRequest)(nil),        // 37: sameoldchat.chat.v1.SetExternalAuthProviderRequest
-	(*AppExternalAuthProvidersRequest)(nil),       // 38: sameoldchat.chat.v1.AppExternalAuthProvidersRequest
-	(*ExternalAuthProvidersResponse)(nil),         // 39: sameoldchat.chat.v1.ExternalAuthProvidersResponse
-	(*StartExternalAuthConnectionRequest)(nil),    // 40: sameoldchat.chat.v1.StartExternalAuthConnectionRequest
-	(*ExternalAuthConnectionResponse)(nil),        // 41: sameoldchat.chat.v1.ExternalAuthConnectionResponse
-	(*CompleteExternalAuthConnectionRequest)(nil), // 42: sameoldchat.chat.v1.CompleteExternalAuthConnectionRequest
-	(*AssistantSearchAvailabilityValue)(nil),      // 43: sameoldchat.chat.v1.AssistantSearchAvailabilityValue
-	(*AssistantSearchRequest)(nil),                // 44: sameoldchat.chat.v1.AssistantSearchRequest
-	(*AppActivity)(nil),                           // 45: sameoldchat.chat.v1.AppActivity
-	(*AppActivitiesRequest)(nil),                  // 46: sameoldchat.chat.v1.AppActivitiesRequest
-	(*AppActivityPage)(nil),                       // 47: sameoldchat.chat.v1.AppActivityPage
-	(*AppConfig)(nil),                             // 48: sameoldchat.chat.v1.AppConfig
-	(*AppConfigsRequest)(nil),                     // 49: sameoldchat.chat.v1.AppConfigsRequest
-	(*AppConfigsResponse)(nil),                    // 50: sameoldchat.chat.v1.AppConfigsResponse
-	(*AppConfigMutationRequest)(nil),              // 51: sameoldchat.chat.v1.AppConfigMutationRequest
-	(*AppResolutionRequest)(nil),                  // 52: sameoldchat.chat.v1.AppResolutionRequest
-	(*AppAccessControlRequest)(nil),               // 53: sameoldchat.chat.v1.AppAccessControlRequest
-	(*AppPermissionMutationRequest)(nil),          // 54: sameoldchat.chat.v1.AppPermissionMutationRequest
-	(*AppPermissionChangeRequest)(nil),            // 55: sameoldchat.chat.v1.AppPermissionChangeRequest
-	(*MCPServersRequest)(nil),                     // 56: sameoldchat.chat.v1.MCPServersRequest
-	(*MCPServerPermissionMutationRequest)(nil),    // 57: sameoldchat.chat.v1.MCPServerPermissionMutationRequest
-	(*ManagedAppPermissionRequest)(nil),           // 58: sameoldchat.chat.v1.ManagedAppPermissionRequest
-	(*MessagePage)(nil),                           // 59: sameoldchat.chat.v1.MessagePage
-	(*AppPermission)(nil),                         // 60: sameoldchat.chat.v1.AppPermission
-	(*MCPServerPage)(nil),                         // 61: sameoldchat.chat.v1.MCPServerPage
-	(*MCPServerAccessResponse)(nil),               // 62: sameoldchat.chat.v1.MCPServerAccessResponse
-	(*MCPServerPermission)(nil),                   // 63: sameoldchat.chat.v1.MCPServerPermission
+	(*DeveloperWebhook)(nil),                      // 13: sameoldchat.chat.v1.DeveloperWebhook
+	(*DeveloperWebhooksResponse)(nil),             // 14: sameoldchat.chat.v1.DeveloperWebhooksResponse
+	(*DisableDeveloperWebhookRequest)(nil),        // 15: sameoldchat.chat.v1.DisableDeveloperWebhookRequest
+	(*AppTokenIssueRequest)(nil),                  // 16: sameoldchat.chat.v1.AppTokenIssueRequest
+	(*AppTokenRevokeRequest)(nil),                 // 17: sameoldchat.chat.v1.AppTokenRevokeRequest
+	(*AppTokenCredentials)(nil),                   // 18: sameoldchat.chat.v1.AppTokenCredentials
+	(*AppTokenSummary)(nil),                       // 19: sameoldchat.chat.v1.AppTokenSummary
+	(*AppTokenListRequest)(nil),                   // 20: sameoldchat.chat.v1.AppTokenListRequest
+	(*AppTokenListResponse)(nil),                  // 21: sameoldchat.chat.v1.AppTokenListResponse
+	(*AppTokenRevokeOneRequest)(nil),              // 22: sameoldchat.chat.v1.AppTokenRevokeOneRequest
+	(*AppDeliveryHealth)(nil),                     // 23: sameoldchat.chat.v1.AppDeliveryHealth
+	(*AppDeliveryAttempt)(nil),                    // 24: sameoldchat.chat.v1.AppDeliveryAttempt
+	(*AppListResponse)(nil),                       // 25: sameoldchat.chat.v1.AppListResponse
+	(*InstalledApp)(nil),                          // 26: sameoldchat.chat.v1.InstalledApp
+	(*AppFunction)(nil),                           // 27: sameoldchat.chat.v1.AppFunction
+	(*AppFunctionListResponse)(nil),               // 28: sameoldchat.chat.v1.AppFunctionListResponse
+	(*InstalledAppListResponse)(nil),              // 29: sameoldchat.chat.v1.InstalledAppListResponse
+	(*AppDatastoreRequest)(nil),                   // 30: sameoldchat.chat.v1.AppDatastoreRequest
+	(*AppDatastoreResponse)(nil),                  // 31: sameoldchat.chat.v1.AppDatastoreResponse
+	(*AppMutationResponse)(nil),                   // 32: sameoldchat.chat.v1.AppMutationResponse
+	(*OAuthAuthorizationRequest)(nil),             // 33: sameoldchat.chat.v1.OAuthAuthorizationRequest
+	(*OAuthAuthorization)(nil),                    // 34: sameoldchat.chat.v1.OAuthAuthorization
+	(*ExternalAuthTokenValue)(nil),                // 35: sameoldchat.chat.v1.ExternalAuthTokenValue
+	(*AppIconRequest)(nil),                        // 36: sameoldchat.chat.v1.AppIconRequest
+	(*ExternalAuthTokenRequest)(nil),              // 37: sameoldchat.chat.v1.ExternalAuthTokenRequest
+	(*AppConnectionsRequest)(nil),                 // 38: sameoldchat.chat.v1.AppConnectionsRequest
+	(*AppConnectionsResponse)(nil),                // 39: sameoldchat.chat.v1.AppConnectionsResponse
+	(*UserConnectionRequest)(nil),                 // 40: sameoldchat.chat.v1.UserConnectionRequest
+	(*ExternalAuthProvider)(nil),                  // 41: sameoldchat.chat.v1.ExternalAuthProvider
+	(*SetExternalAuthProviderRequest)(nil),        // 42: sameoldchat.chat.v1.SetExternalAuthProviderRequest
+	(*AppExternalAuthProvidersRequest)(nil),       // 43: sameoldchat.chat.v1.AppExternalAuthProvidersRequest
+	(*ExternalAuthProvidersResponse)(nil),         // 44: sameoldchat.chat.v1.ExternalAuthProvidersResponse
+	(*StartExternalAuthConnectionRequest)(nil),    // 45: sameoldchat.chat.v1.StartExternalAuthConnectionRequest
+	(*ExternalAuthConnectionResponse)(nil),        // 46: sameoldchat.chat.v1.ExternalAuthConnectionResponse
+	(*CompleteExternalAuthConnectionRequest)(nil), // 47: sameoldchat.chat.v1.CompleteExternalAuthConnectionRequest
+	(*AssistantSearchAvailabilityValue)(nil),      // 48: sameoldchat.chat.v1.AssistantSearchAvailabilityValue
+	(*AssistantSearchRequest)(nil),                // 49: sameoldchat.chat.v1.AssistantSearchRequest
+	(*AppActivity)(nil),                           // 50: sameoldchat.chat.v1.AppActivity
+	(*AppActivitiesRequest)(nil),                  // 51: sameoldchat.chat.v1.AppActivitiesRequest
+	(*AppActivityPage)(nil),                       // 52: sameoldchat.chat.v1.AppActivityPage
+	(*AppConfig)(nil),                             // 53: sameoldchat.chat.v1.AppConfig
+	(*AppConfigsRequest)(nil),                     // 54: sameoldchat.chat.v1.AppConfigsRequest
+	(*AppConfigsResponse)(nil),                    // 55: sameoldchat.chat.v1.AppConfigsResponse
+	(*AppConfigMutationRequest)(nil),              // 56: sameoldchat.chat.v1.AppConfigMutationRequest
+	(*AppResolutionRequest)(nil),                  // 57: sameoldchat.chat.v1.AppResolutionRequest
+	(*AppAccessControlRequest)(nil),               // 58: sameoldchat.chat.v1.AppAccessControlRequest
+	(*AppPermissionMutationRequest)(nil),          // 59: sameoldchat.chat.v1.AppPermissionMutationRequest
+	(*AppPermissionChangeRequest)(nil),            // 60: sameoldchat.chat.v1.AppPermissionChangeRequest
+	(*MCPServersRequest)(nil),                     // 61: sameoldchat.chat.v1.MCPServersRequest
+	(*MCPServerPermissionMutationRequest)(nil),    // 62: sameoldchat.chat.v1.MCPServerPermissionMutationRequest
+	(*ManagedAppPermissionRequest)(nil),           // 63: sameoldchat.chat.v1.ManagedAppPermissionRequest
+	(*MessagePage)(nil),                           // 64: sameoldchat.chat.v1.MessagePage
+	(*AppPermission)(nil),                         // 65: sameoldchat.chat.v1.AppPermission
+	(*MCPServerPage)(nil),                         // 66: sameoldchat.chat.v1.MCPServerPage
+	(*MCPServerAccessResponse)(nil),               // 67: sameoldchat.chat.v1.MCPServerAccessResponse
+	(*MCPServerPermission)(nil),                   // 68: sameoldchat.chat.v1.MCPServerPermission
 }
 var file_sameoldchat_chat_v1_apps_proto_depIdxs = []int32{
 	5,  // 0: sameoldchat.chat.v1.AppManifestValidation.errors:type_name -> sameoldchat.chat.v1.AppManifestError
 	7,  // 1: sameoldchat.chat.v1.AppCreateResponse.app:type_name -> sameoldchat.chat.v1.DeveloperApp
 	8,  // 2: sameoldchat.chat.v1.AppCreateResponse.credentials:type_name -> sameoldchat.chat.v1.AppCredentials
 	7,  // 3: sameoldchat.chat.v1.AppExportResponse.app:type_name -> sameoldchat.chat.v1.DeveloperApp
-	16, // 4: sameoldchat.chat.v1.AppTokenListResponse.tokens:type_name -> sameoldchat.chat.v1.AppTokenSummary
-	21, // 5: sameoldchat.chat.v1.AppDeliveryHealth.recent_attempts:type_name -> sameoldchat.chat.v1.AppDeliveryAttempt
-	7,  // 6: sameoldchat.chat.v1.AppListResponse.apps:type_name -> sameoldchat.chat.v1.DeveloperApp
-	24, // 7: sameoldchat.chat.v1.AppFunctionListResponse.functions:type_name -> sameoldchat.chat.v1.AppFunction
-	23, // 8: sameoldchat.chat.v1.InstalledAppListResponse.apps:type_name -> sameoldchat.chat.v1.InstalledApp
-	7,  // 9: sameoldchat.chat.v1.AppMutationResponse.app:type_name -> sameoldchat.chat.v1.DeveloperApp
-	36, // 10: sameoldchat.chat.v1.ExternalAuthProvidersResponse.providers:type_name -> sameoldchat.chat.v1.ExternalAuthProvider
-	45, // 11: sameoldchat.chat.v1.AppActivityPage.activities:type_name -> sameoldchat.chat.v1.AppActivity
-	48, // 12: sameoldchat.chat.v1.AppConfigsResponse.configs:type_name -> sameoldchat.chat.v1.AppConfig
-	48, // 13: sameoldchat.chat.v1.AppConfigMutationRequest.config:type_name -> sameoldchat.chat.v1.AppConfig
-	33, // 14: sameoldchat.chat.v1.AppsService.SetAppIcon:input_type -> sameoldchat.chat.v1.AppIconRequest
-	34, // 15: sameoldchat.chat.v1.AppsService.ExternalAuthToken:input_type -> sameoldchat.chat.v1.ExternalAuthTokenRequest
-	34, // 16: sameoldchat.chat.v1.AppsService.DeleteExternalAuthToken:input_type -> sameoldchat.chat.v1.ExternalAuthTokenRequest
-	37, // 17: sameoldchat.chat.v1.AppsService.SetAppExternalAuthProvider:input_type -> sameoldchat.chat.v1.SetExternalAuthProviderRequest
-	38, // 18: sameoldchat.chat.v1.AppsService.AppExternalAuthProviders:input_type -> sameoldchat.chat.v1.AppExternalAuthProvidersRequest
-	40, // 19: sameoldchat.chat.v1.AppsService.StartExternalAuthConnection:input_type -> sameoldchat.chat.v1.StartExternalAuthConnectionRequest
-	42, // 20: sameoldchat.chat.v1.AppsService.CompleteExternalAuthConnection:input_type -> sameoldchat.chat.v1.CompleteExternalAuthConnectionRequest
-	35, // 21: sameoldchat.chat.v1.AppsService.UpdateUserAppConnection:input_type -> sameoldchat.chat.v1.UserConnectionRequest
-	35, // 22: sameoldchat.chat.v1.AppsService.AssistantSearchAvailability:input_type -> sameoldchat.chat.v1.UserConnectionRequest
-	44, // 23: sameoldchat.chat.v1.AppsService.AssistantSearchContext:input_type -> sameoldchat.chat.v1.AssistantSearchRequest
-	46, // 24: sameoldchat.chat.v1.AppsService.AppActivities:input_type -> sameoldchat.chat.v1.AppActivitiesRequest
-	46, // 25: sameoldchat.chat.v1.AppsService.AdminAppActivities:input_type -> sameoldchat.chat.v1.AppActivitiesRequest
-	49, // 26: sameoldchat.chat.v1.AppsService.AdminAppConfigs:input_type -> sameoldchat.chat.v1.AppConfigsRequest
-	51, // 27: sameoldchat.chat.v1.AppsService.AdminSetAppConfig:input_type -> sameoldchat.chat.v1.AppConfigMutationRequest
-	52, // 28: sameoldchat.chat.v1.AppsService.AdminClearAppResolution:input_type -> sameoldchat.chat.v1.AppResolutionRequest
-	53, // 29: sameoldchat.chat.v1.AppsService.AdminAppPermission:input_type -> sameoldchat.chat.v1.AppAccessControlRequest
-	54, // 30: sameoldchat.chat.v1.AppsService.AdminSetAppPermission:input_type -> sameoldchat.chat.v1.AppPermissionMutationRequest
-	55, // 31: sameoldchat.chat.v1.AppsService.AdminAddAppPermissionEntities:input_type -> sameoldchat.chat.v1.AppPermissionChangeRequest
-	55, // 32: sameoldchat.chat.v1.AppsService.AdminRemoveAppPermissionEntities:input_type -> sameoldchat.chat.v1.AppPermissionChangeRequest
-	56, // 33: sameoldchat.chat.v1.AppsService.AdminMCPServers:input_type -> sameoldchat.chat.v1.MCPServersRequest
-	53, // 34: sameoldchat.chat.v1.AppsService.AdminAppMCPServerPermissions:input_type -> sameoldchat.chat.v1.AppAccessControlRequest
-	57, // 35: sameoldchat.chat.v1.AppsService.AdminSetMCPServerPermission:input_type -> sameoldchat.chat.v1.MCPServerPermissionMutationRequest
-	58, // 36: sameoldchat.chat.v1.AppsService.SetManagedAppPermissions:input_type -> sameoldchat.chat.v1.ManagedAppPermissionRequest
-	0,  // 37: sameoldchat.chat.v1.AppsService.IssueAppConfigurationToken:input_type -> sameoldchat.chat.v1.AppConfigurationTokenRequest
-	1,  // 38: sameoldchat.chat.v1.AppsService.RotateAppConfigurationToken:input_type -> sameoldchat.chat.v1.AppConfigurationTokenRotateRequest
-	3,  // 39: sameoldchat.chat.v1.AppsService.ValidateAppManifest:input_type -> sameoldchat.chat.v1.AppManifestRequest
-	3,  // 40: sameoldchat.chat.v1.AppsService.CreateAppFromManifest:input_type -> sameoldchat.chat.v1.AppManifestRequest
-	3,  // 41: sameoldchat.chat.v1.AppsService.ExportAppManifest:input_type -> sameoldchat.chat.v1.AppManifestRequest
-	3,  // 42: sameoldchat.chat.v1.AppsService.UpdateAppFromManifest:input_type -> sameoldchat.chat.v1.AppManifestRequest
-	4,  // 43: sameoldchat.chat.v1.AppsService.SetAppDistribution:input_type -> sameoldchat.chat.v1.AppDistributionRequest
-	3,  // 44: sameoldchat.chat.v1.AppsService.DeleteDeveloperApp:input_type -> sameoldchat.chat.v1.AppManifestRequest
-	11, // 45: sameoldchat.chat.v1.AppsService.ListDeveloperApps:input_type -> sameoldchat.chat.v1.AppListRequest
-	11, // 46: sameoldchat.chat.v1.AppsService.ListWorkspaceApps:input_type -> sameoldchat.chat.v1.AppListRequest
-	11, // 47: sameoldchat.chat.v1.AppsService.AdminFunctions:input_type -> sameoldchat.chat.v1.AppListRequest
-	27, // 48: sameoldchat.chat.v1.AppsService.PutAppDatastoreItems:input_type -> sameoldchat.chat.v1.AppDatastoreRequest
-	27, // 49: sameoldchat.chat.v1.AppsService.GetAppDatastoreItems:input_type -> sameoldchat.chat.v1.AppDatastoreRequest
-	27, // 50: sameoldchat.chat.v1.AppsService.QueryAppDatastoreItems:input_type -> sameoldchat.chat.v1.AppDatastoreRequest
-	27, // 51: sameoldchat.chat.v1.AppsService.CountAppDatastoreItems:input_type -> sameoldchat.chat.v1.AppDatastoreRequest
-	27, // 52: sameoldchat.chat.v1.AppsService.DeleteAppDatastoreItems:input_type -> sameoldchat.chat.v1.AppDatastoreRequest
-	12, // 53: sameoldchat.chat.v1.AppsService.GetDeveloperApp:input_type -> sameoldchat.chat.v1.AppGetRequest
-	12, // 54: sameoldchat.chat.v1.AppsService.GetDeveloperAppDeliveryHealth:input_type -> sameoldchat.chat.v1.AppGetRequest
-	13, // 55: sameoldchat.chat.v1.AppsService.IssueDeveloperAppToken:input_type -> sameoldchat.chat.v1.AppTokenIssueRequest
-	14, // 56: sameoldchat.chat.v1.AppsService.RevokeDeveloperAppTokens:input_type -> sameoldchat.chat.v1.AppTokenRevokeRequest
-	17, // 57: sameoldchat.chat.v1.AppsService.ListDeveloperAppTokens:input_type -> sameoldchat.chat.v1.AppTokenListRequest
-	19, // 58: sameoldchat.chat.v1.AppsService.RevokeDeveloperAppToken:input_type -> sameoldchat.chat.v1.AppTokenRevokeOneRequest
-	30, // 59: sameoldchat.chat.v1.AppsService.InspectOAuthAuthorization:input_type -> sameoldchat.chat.v1.OAuthAuthorizationRequest
-	30, // 60: sameoldchat.chat.v1.AppsService.AuthorizeOAuth:input_type -> sameoldchat.chat.v1.OAuthAuthorizationRequest
-	29, // 61: sameoldchat.chat.v1.AppsService.SetAppIcon:output_type -> sameoldchat.chat.v1.AppMutationResponse
-	32, // 62: sameoldchat.chat.v1.AppsService.ExternalAuthToken:output_type -> sameoldchat.chat.v1.ExternalAuthTokenValue
-	29, // 63: sameoldchat.chat.v1.AppsService.DeleteExternalAuthToken:output_type -> sameoldchat.chat.v1.AppMutationResponse
-	29, // 64: sameoldchat.chat.v1.AppsService.SetAppExternalAuthProvider:output_type -> sameoldchat.chat.v1.AppMutationResponse
-	39, // 65: sameoldchat.chat.v1.AppsService.AppExternalAuthProviders:output_type -> sameoldchat.chat.v1.ExternalAuthProvidersResponse
-	41, // 66: sameoldchat.chat.v1.AppsService.StartExternalAuthConnection:output_type -> sameoldchat.chat.v1.ExternalAuthConnectionResponse
-	29, // 67: sameoldchat.chat.v1.AppsService.CompleteExternalAuthConnection:output_type -> sameoldchat.chat.v1.AppMutationResponse
-	29, // 68: sameoldchat.chat.v1.AppsService.UpdateUserAppConnection:output_type -> sameoldchat.chat.v1.AppMutationResponse
-	43, // 69: sameoldchat.chat.v1.AppsService.AssistantSearchAvailability:output_type -> sameoldchat.chat.v1.AssistantSearchAvailabilityValue
-	59, // 70: sameoldchat.chat.v1.AppsService.AssistantSearchContext:output_type -> sameoldchat.chat.v1.MessagePage
-	47, // 71: sameoldchat.chat.v1.AppsService.AppActivities:output_type -> sameoldchat.chat.v1.AppActivityPage
-	47, // 72: sameoldchat.chat.v1.AppsService.AdminAppActivities:output_type -> sameoldchat.chat.v1.AppActivityPage
-	50, // 73: sameoldchat.chat.v1.AppsService.AdminAppConfigs:output_type -> sameoldchat.chat.v1.AppConfigsResponse
-	48, // 74: sameoldchat.chat.v1.AppsService.AdminSetAppConfig:output_type -> sameoldchat.chat.v1.AppConfig
-	29, // 75: sameoldchat.chat.v1.AppsService.AdminClearAppResolution:output_type -> sameoldchat.chat.v1.AppMutationResponse
-	60, // 76: sameoldchat.chat.v1.AppsService.AdminAppPermission:output_type -> sameoldchat.chat.v1.AppPermission
-	60, // 77: sameoldchat.chat.v1.AppsService.AdminSetAppPermission:output_type -> sameoldchat.chat.v1.AppPermission
-	60, // 78: sameoldchat.chat.v1.AppsService.AdminAddAppPermissionEntities:output_type -> sameoldchat.chat.v1.AppPermission
-	60, // 79: sameoldchat.chat.v1.AppsService.AdminRemoveAppPermissionEntities:output_type -> sameoldchat.chat.v1.AppPermission
-	61, // 80: sameoldchat.chat.v1.AppsService.AdminMCPServers:output_type -> sameoldchat.chat.v1.MCPServerPage
-	62, // 81: sameoldchat.chat.v1.AppsService.AdminAppMCPServerPermissions:output_type -> sameoldchat.chat.v1.MCPServerAccessResponse
-	63, // 82: sameoldchat.chat.v1.AppsService.AdminSetMCPServerPermission:output_type -> sameoldchat.chat.v1.MCPServerPermission
-	29, // 83: sameoldchat.chat.v1.AppsService.SetManagedAppPermissions:output_type -> sameoldchat.chat.v1.AppMutationResponse
-	2,  // 84: sameoldchat.chat.v1.AppsService.IssueAppConfigurationToken:output_type -> sameoldchat.chat.v1.AppConfigurationCredentials
-	2,  // 85: sameoldchat.chat.v1.AppsService.RotateAppConfigurationToken:output_type -> sameoldchat.chat.v1.AppConfigurationCredentials
-	6,  // 86: sameoldchat.chat.v1.AppsService.ValidateAppManifest:output_type -> sameoldchat.chat.v1.AppManifestValidation
-	9,  // 87: sameoldchat.chat.v1.AppsService.CreateAppFromManifest:output_type -> sameoldchat.chat.v1.AppCreateResponse
-	10, // 88: sameoldchat.chat.v1.AppsService.ExportAppManifest:output_type -> sameoldchat.chat.v1.AppExportResponse
-	29, // 89: sameoldchat.chat.v1.AppsService.UpdateAppFromManifest:output_type -> sameoldchat.chat.v1.AppMutationResponse
-	29, // 90: sameoldchat.chat.v1.AppsService.SetAppDistribution:output_type -> sameoldchat.chat.v1.AppMutationResponse
-	29, // 91: sameoldchat.chat.v1.AppsService.DeleteDeveloperApp:output_type -> sameoldchat.chat.v1.AppMutationResponse
-	22, // 92: sameoldchat.chat.v1.AppsService.ListDeveloperApps:output_type -> sameoldchat.chat.v1.AppListResponse
-	26, // 93: sameoldchat.chat.v1.AppsService.ListWorkspaceApps:output_type -> sameoldchat.chat.v1.InstalledAppListResponse
-	25, // 94: sameoldchat.chat.v1.AppsService.AdminFunctions:output_type -> sameoldchat.chat.v1.AppFunctionListResponse
-	28, // 95: sameoldchat.chat.v1.AppsService.PutAppDatastoreItems:output_type -> sameoldchat.chat.v1.AppDatastoreResponse
-	28, // 96: sameoldchat.chat.v1.AppsService.GetAppDatastoreItems:output_type -> sameoldchat.chat.v1.AppDatastoreResponse
-	28, // 97: sameoldchat.chat.v1.AppsService.QueryAppDatastoreItems:output_type -> sameoldchat.chat.v1.AppDatastoreResponse
-	28, // 98: sameoldchat.chat.v1.AppsService.CountAppDatastoreItems:output_type -> sameoldchat.chat.v1.AppDatastoreResponse
-	29, // 99: sameoldchat.chat.v1.AppsService.DeleteAppDatastoreItems:output_type -> sameoldchat.chat.v1.AppMutationResponse
-	10, // 100: sameoldchat.chat.v1.AppsService.GetDeveloperApp:output_type -> sameoldchat.chat.v1.AppExportResponse
-	20, // 101: sameoldchat.chat.v1.AppsService.GetDeveloperAppDeliveryHealth:output_type -> sameoldchat.chat.v1.AppDeliveryHealth
-	15, // 102: sameoldchat.chat.v1.AppsService.IssueDeveloperAppToken:output_type -> sameoldchat.chat.v1.AppTokenCredentials
-	29, // 103: sameoldchat.chat.v1.AppsService.RevokeDeveloperAppTokens:output_type -> sameoldchat.chat.v1.AppMutationResponse
-	18, // 104: sameoldchat.chat.v1.AppsService.ListDeveloperAppTokens:output_type -> sameoldchat.chat.v1.AppTokenListResponse
-	29, // 105: sameoldchat.chat.v1.AppsService.RevokeDeveloperAppToken:output_type -> sameoldchat.chat.v1.AppMutationResponse
-	31, // 106: sameoldchat.chat.v1.AppsService.InspectOAuthAuthorization:output_type -> sameoldchat.chat.v1.OAuthAuthorization
-	31, // 107: sameoldchat.chat.v1.AppsService.AuthorizeOAuth:output_type -> sameoldchat.chat.v1.OAuthAuthorization
-	61, // [61:108] is the sub-list for method output_type
-	14, // [14:61] is the sub-list for method input_type
-	14, // [14:14] is the sub-list for extension type_name
-	14, // [14:14] is the sub-list for extension extendee
-	0,  // [0:14] is the sub-list for field type_name
+	13, // 4: sameoldchat.chat.v1.DeveloperWebhooksResponse.webhooks:type_name -> sameoldchat.chat.v1.DeveloperWebhook
+	19, // 5: sameoldchat.chat.v1.AppTokenListResponse.tokens:type_name -> sameoldchat.chat.v1.AppTokenSummary
+	24, // 6: sameoldchat.chat.v1.AppDeliveryHealth.recent_attempts:type_name -> sameoldchat.chat.v1.AppDeliveryAttempt
+	7,  // 7: sameoldchat.chat.v1.AppListResponse.apps:type_name -> sameoldchat.chat.v1.DeveloperApp
+	27, // 8: sameoldchat.chat.v1.AppFunctionListResponse.functions:type_name -> sameoldchat.chat.v1.AppFunction
+	26, // 9: sameoldchat.chat.v1.InstalledAppListResponse.apps:type_name -> sameoldchat.chat.v1.InstalledApp
+	7,  // 10: sameoldchat.chat.v1.AppMutationResponse.app:type_name -> sameoldchat.chat.v1.DeveloperApp
+	41, // 11: sameoldchat.chat.v1.ExternalAuthProvidersResponse.providers:type_name -> sameoldchat.chat.v1.ExternalAuthProvider
+	50, // 12: sameoldchat.chat.v1.AppActivityPage.activities:type_name -> sameoldchat.chat.v1.AppActivity
+	53, // 13: sameoldchat.chat.v1.AppConfigsResponse.configs:type_name -> sameoldchat.chat.v1.AppConfig
+	53, // 14: sameoldchat.chat.v1.AppConfigMutationRequest.config:type_name -> sameoldchat.chat.v1.AppConfig
+	12, // 15: sameoldchat.chat.v1.AppsService.ListDeveloperWebhooks:input_type -> sameoldchat.chat.v1.AppGetRequest
+	15, // 16: sameoldchat.chat.v1.AppsService.DisableDeveloperWebhook:input_type -> sameoldchat.chat.v1.DisableDeveloperWebhookRequest
+	12, // 17: sameoldchat.chat.v1.AppsService.UninstallDeveloperApp:input_type -> sameoldchat.chat.v1.AppGetRequest
+	36, // 18: sameoldchat.chat.v1.AppsService.SetAppIcon:input_type -> sameoldchat.chat.v1.AppIconRequest
+	37, // 19: sameoldchat.chat.v1.AppsService.ExternalAuthToken:input_type -> sameoldchat.chat.v1.ExternalAuthTokenRequest
+	37, // 20: sameoldchat.chat.v1.AppsService.DeleteExternalAuthToken:input_type -> sameoldchat.chat.v1.ExternalAuthTokenRequest
+	42, // 21: sameoldchat.chat.v1.AppsService.SetAppExternalAuthProvider:input_type -> sameoldchat.chat.v1.SetExternalAuthProviderRequest
+	43, // 22: sameoldchat.chat.v1.AppsService.AppExternalAuthProviders:input_type -> sameoldchat.chat.v1.AppExternalAuthProvidersRequest
+	45, // 23: sameoldchat.chat.v1.AppsService.StartExternalAuthConnection:input_type -> sameoldchat.chat.v1.StartExternalAuthConnectionRequest
+	47, // 24: sameoldchat.chat.v1.AppsService.CompleteExternalAuthConnection:input_type -> sameoldchat.chat.v1.CompleteExternalAuthConnectionRequest
+	38, // 25: sameoldchat.chat.v1.AppsService.BulkUpdateUserAppConnections:input_type -> sameoldchat.chat.v1.AppConnectionsRequest
+	40, // 26: sameoldchat.chat.v1.AppsService.UpdateUserAppConnection:input_type -> sameoldchat.chat.v1.UserConnectionRequest
+	40, // 27: sameoldchat.chat.v1.AppsService.AssistantSearchAvailability:input_type -> sameoldchat.chat.v1.UserConnectionRequest
+	49, // 28: sameoldchat.chat.v1.AppsService.AssistantSearchContext:input_type -> sameoldchat.chat.v1.AssistantSearchRequest
+	51, // 29: sameoldchat.chat.v1.AppsService.AppActivities:input_type -> sameoldchat.chat.v1.AppActivitiesRequest
+	51, // 30: sameoldchat.chat.v1.AppsService.AdminAppActivities:input_type -> sameoldchat.chat.v1.AppActivitiesRequest
+	54, // 31: sameoldchat.chat.v1.AppsService.AdminAppConfigs:input_type -> sameoldchat.chat.v1.AppConfigsRequest
+	56, // 32: sameoldchat.chat.v1.AppsService.AdminSetAppConfig:input_type -> sameoldchat.chat.v1.AppConfigMutationRequest
+	57, // 33: sameoldchat.chat.v1.AppsService.AdminClearAppResolution:input_type -> sameoldchat.chat.v1.AppResolutionRequest
+	58, // 34: sameoldchat.chat.v1.AppsService.AdminAppPermission:input_type -> sameoldchat.chat.v1.AppAccessControlRequest
+	59, // 35: sameoldchat.chat.v1.AppsService.AdminSetAppPermission:input_type -> sameoldchat.chat.v1.AppPermissionMutationRequest
+	60, // 36: sameoldchat.chat.v1.AppsService.AdminAddAppPermissionEntities:input_type -> sameoldchat.chat.v1.AppPermissionChangeRequest
+	60, // 37: sameoldchat.chat.v1.AppsService.AdminRemoveAppPermissionEntities:input_type -> sameoldchat.chat.v1.AppPermissionChangeRequest
+	61, // 38: sameoldchat.chat.v1.AppsService.AdminMCPServers:input_type -> sameoldchat.chat.v1.MCPServersRequest
+	58, // 39: sameoldchat.chat.v1.AppsService.AdminAppMCPServerPermissions:input_type -> sameoldchat.chat.v1.AppAccessControlRequest
+	62, // 40: sameoldchat.chat.v1.AppsService.AdminSetMCPServerPermission:input_type -> sameoldchat.chat.v1.MCPServerPermissionMutationRequest
+	63, // 41: sameoldchat.chat.v1.AppsService.SetManagedAppPermissions:input_type -> sameoldchat.chat.v1.ManagedAppPermissionRequest
+	0,  // 42: sameoldchat.chat.v1.AppsService.IssueAppConfigurationToken:input_type -> sameoldchat.chat.v1.AppConfigurationTokenRequest
+	1,  // 43: sameoldchat.chat.v1.AppsService.RotateAppConfigurationToken:input_type -> sameoldchat.chat.v1.AppConfigurationTokenRotateRequest
+	3,  // 44: sameoldchat.chat.v1.AppsService.ValidateAppManifest:input_type -> sameoldchat.chat.v1.AppManifestRequest
+	3,  // 45: sameoldchat.chat.v1.AppsService.CreateAppFromManifest:input_type -> sameoldchat.chat.v1.AppManifestRequest
+	3,  // 46: sameoldchat.chat.v1.AppsService.ExportAppManifest:input_type -> sameoldchat.chat.v1.AppManifestRequest
+	3,  // 47: sameoldchat.chat.v1.AppsService.UpdateAppFromManifest:input_type -> sameoldchat.chat.v1.AppManifestRequest
+	4,  // 48: sameoldchat.chat.v1.AppsService.SetAppDistribution:input_type -> sameoldchat.chat.v1.AppDistributionRequest
+	3,  // 49: sameoldchat.chat.v1.AppsService.DeleteDeveloperApp:input_type -> sameoldchat.chat.v1.AppManifestRequest
+	11, // 50: sameoldchat.chat.v1.AppsService.ListDeveloperApps:input_type -> sameoldchat.chat.v1.AppListRequest
+	11, // 51: sameoldchat.chat.v1.AppsService.ListWorkspaceApps:input_type -> sameoldchat.chat.v1.AppListRequest
+	11, // 52: sameoldchat.chat.v1.AppsService.AdminFunctions:input_type -> sameoldchat.chat.v1.AppListRequest
+	30, // 53: sameoldchat.chat.v1.AppsService.PutAppDatastoreItems:input_type -> sameoldchat.chat.v1.AppDatastoreRequest
+	30, // 54: sameoldchat.chat.v1.AppsService.GetAppDatastoreItems:input_type -> sameoldchat.chat.v1.AppDatastoreRequest
+	30, // 55: sameoldchat.chat.v1.AppsService.QueryAppDatastoreItems:input_type -> sameoldchat.chat.v1.AppDatastoreRequest
+	30, // 56: sameoldchat.chat.v1.AppsService.CountAppDatastoreItems:input_type -> sameoldchat.chat.v1.AppDatastoreRequest
+	30, // 57: sameoldchat.chat.v1.AppsService.DeleteAppDatastoreItems:input_type -> sameoldchat.chat.v1.AppDatastoreRequest
+	12, // 58: sameoldchat.chat.v1.AppsService.GetDeveloperApp:input_type -> sameoldchat.chat.v1.AppGetRequest
+	12, // 59: sameoldchat.chat.v1.AppsService.GetDeveloperAppDeliveryHealth:input_type -> sameoldchat.chat.v1.AppGetRequest
+	16, // 60: sameoldchat.chat.v1.AppsService.IssueDeveloperAppToken:input_type -> sameoldchat.chat.v1.AppTokenIssueRequest
+	17, // 61: sameoldchat.chat.v1.AppsService.RevokeDeveloperAppTokens:input_type -> sameoldchat.chat.v1.AppTokenRevokeRequest
+	20, // 62: sameoldchat.chat.v1.AppsService.ListDeveloperAppTokens:input_type -> sameoldchat.chat.v1.AppTokenListRequest
+	22, // 63: sameoldchat.chat.v1.AppsService.RevokeDeveloperAppToken:input_type -> sameoldchat.chat.v1.AppTokenRevokeOneRequest
+	33, // 64: sameoldchat.chat.v1.AppsService.InspectOAuthAuthorization:input_type -> sameoldchat.chat.v1.OAuthAuthorizationRequest
+	33, // 65: sameoldchat.chat.v1.AppsService.AuthorizeOAuth:input_type -> sameoldchat.chat.v1.OAuthAuthorizationRequest
+	14, // 66: sameoldchat.chat.v1.AppsService.ListDeveloperWebhooks:output_type -> sameoldchat.chat.v1.DeveloperWebhooksResponse
+	32, // 67: sameoldchat.chat.v1.AppsService.DisableDeveloperWebhook:output_type -> sameoldchat.chat.v1.AppMutationResponse
+	32, // 68: sameoldchat.chat.v1.AppsService.UninstallDeveloperApp:output_type -> sameoldchat.chat.v1.AppMutationResponse
+	32, // 69: sameoldchat.chat.v1.AppsService.SetAppIcon:output_type -> sameoldchat.chat.v1.AppMutationResponse
+	35, // 70: sameoldchat.chat.v1.AppsService.ExternalAuthToken:output_type -> sameoldchat.chat.v1.ExternalAuthTokenValue
+	32, // 71: sameoldchat.chat.v1.AppsService.DeleteExternalAuthToken:output_type -> sameoldchat.chat.v1.AppMutationResponse
+	32, // 72: sameoldchat.chat.v1.AppsService.SetAppExternalAuthProvider:output_type -> sameoldchat.chat.v1.AppMutationResponse
+	44, // 73: sameoldchat.chat.v1.AppsService.AppExternalAuthProviders:output_type -> sameoldchat.chat.v1.ExternalAuthProvidersResponse
+	46, // 74: sameoldchat.chat.v1.AppsService.StartExternalAuthConnection:output_type -> sameoldchat.chat.v1.ExternalAuthConnectionResponse
+	32, // 75: sameoldchat.chat.v1.AppsService.CompleteExternalAuthConnection:output_type -> sameoldchat.chat.v1.AppMutationResponse
+	39, // 76: sameoldchat.chat.v1.AppsService.BulkUpdateUserAppConnections:output_type -> sameoldchat.chat.v1.AppConnectionsResponse
+	32, // 77: sameoldchat.chat.v1.AppsService.UpdateUserAppConnection:output_type -> sameoldchat.chat.v1.AppMutationResponse
+	48, // 78: sameoldchat.chat.v1.AppsService.AssistantSearchAvailability:output_type -> sameoldchat.chat.v1.AssistantSearchAvailabilityValue
+	64, // 79: sameoldchat.chat.v1.AppsService.AssistantSearchContext:output_type -> sameoldchat.chat.v1.MessagePage
+	52, // 80: sameoldchat.chat.v1.AppsService.AppActivities:output_type -> sameoldchat.chat.v1.AppActivityPage
+	52, // 81: sameoldchat.chat.v1.AppsService.AdminAppActivities:output_type -> sameoldchat.chat.v1.AppActivityPage
+	55, // 82: sameoldchat.chat.v1.AppsService.AdminAppConfigs:output_type -> sameoldchat.chat.v1.AppConfigsResponse
+	53, // 83: sameoldchat.chat.v1.AppsService.AdminSetAppConfig:output_type -> sameoldchat.chat.v1.AppConfig
+	32, // 84: sameoldchat.chat.v1.AppsService.AdminClearAppResolution:output_type -> sameoldchat.chat.v1.AppMutationResponse
+	65, // 85: sameoldchat.chat.v1.AppsService.AdminAppPermission:output_type -> sameoldchat.chat.v1.AppPermission
+	65, // 86: sameoldchat.chat.v1.AppsService.AdminSetAppPermission:output_type -> sameoldchat.chat.v1.AppPermission
+	65, // 87: sameoldchat.chat.v1.AppsService.AdminAddAppPermissionEntities:output_type -> sameoldchat.chat.v1.AppPermission
+	65, // 88: sameoldchat.chat.v1.AppsService.AdminRemoveAppPermissionEntities:output_type -> sameoldchat.chat.v1.AppPermission
+	66, // 89: sameoldchat.chat.v1.AppsService.AdminMCPServers:output_type -> sameoldchat.chat.v1.MCPServerPage
+	67, // 90: sameoldchat.chat.v1.AppsService.AdminAppMCPServerPermissions:output_type -> sameoldchat.chat.v1.MCPServerAccessResponse
+	68, // 91: sameoldchat.chat.v1.AppsService.AdminSetMCPServerPermission:output_type -> sameoldchat.chat.v1.MCPServerPermission
+	32, // 92: sameoldchat.chat.v1.AppsService.SetManagedAppPermissions:output_type -> sameoldchat.chat.v1.AppMutationResponse
+	2,  // 93: sameoldchat.chat.v1.AppsService.IssueAppConfigurationToken:output_type -> sameoldchat.chat.v1.AppConfigurationCredentials
+	2,  // 94: sameoldchat.chat.v1.AppsService.RotateAppConfigurationToken:output_type -> sameoldchat.chat.v1.AppConfigurationCredentials
+	6,  // 95: sameoldchat.chat.v1.AppsService.ValidateAppManifest:output_type -> sameoldchat.chat.v1.AppManifestValidation
+	9,  // 96: sameoldchat.chat.v1.AppsService.CreateAppFromManifest:output_type -> sameoldchat.chat.v1.AppCreateResponse
+	10, // 97: sameoldchat.chat.v1.AppsService.ExportAppManifest:output_type -> sameoldchat.chat.v1.AppExportResponse
+	32, // 98: sameoldchat.chat.v1.AppsService.UpdateAppFromManifest:output_type -> sameoldchat.chat.v1.AppMutationResponse
+	32, // 99: sameoldchat.chat.v1.AppsService.SetAppDistribution:output_type -> sameoldchat.chat.v1.AppMutationResponse
+	32, // 100: sameoldchat.chat.v1.AppsService.DeleteDeveloperApp:output_type -> sameoldchat.chat.v1.AppMutationResponse
+	25, // 101: sameoldchat.chat.v1.AppsService.ListDeveloperApps:output_type -> sameoldchat.chat.v1.AppListResponse
+	29, // 102: sameoldchat.chat.v1.AppsService.ListWorkspaceApps:output_type -> sameoldchat.chat.v1.InstalledAppListResponse
+	28, // 103: sameoldchat.chat.v1.AppsService.AdminFunctions:output_type -> sameoldchat.chat.v1.AppFunctionListResponse
+	31, // 104: sameoldchat.chat.v1.AppsService.PutAppDatastoreItems:output_type -> sameoldchat.chat.v1.AppDatastoreResponse
+	31, // 105: sameoldchat.chat.v1.AppsService.GetAppDatastoreItems:output_type -> sameoldchat.chat.v1.AppDatastoreResponse
+	31, // 106: sameoldchat.chat.v1.AppsService.QueryAppDatastoreItems:output_type -> sameoldchat.chat.v1.AppDatastoreResponse
+	31, // 107: sameoldchat.chat.v1.AppsService.CountAppDatastoreItems:output_type -> sameoldchat.chat.v1.AppDatastoreResponse
+	32, // 108: sameoldchat.chat.v1.AppsService.DeleteAppDatastoreItems:output_type -> sameoldchat.chat.v1.AppMutationResponse
+	10, // 109: sameoldchat.chat.v1.AppsService.GetDeveloperApp:output_type -> sameoldchat.chat.v1.AppExportResponse
+	23, // 110: sameoldchat.chat.v1.AppsService.GetDeveloperAppDeliveryHealth:output_type -> sameoldchat.chat.v1.AppDeliveryHealth
+	18, // 111: sameoldchat.chat.v1.AppsService.IssueDeveloperAppToken:output_type -> sameoldchat.chat.v1.AppTokenCredentials
+	32, // 112: sameoldchat.chat.v1.AppsService.RevokeDeveloperAppTokens:output_type -> sameoldchat.chat.v1.AppMutationResponse
+	21, // 113: sameoldchat.chat.v1.AppsService.ListDeveloperAppTokens:output_type -> sameoldchat.chat.v1.AppTokenListResponse
+	32, // 114: sameoldchat.chat.v1.AppsService.RevokeDeveloperAppToken:output_type -> sameoldchat.chat.v1.AppMutationResponse
+	34, // 115: sameoldchat.chat.v1.AppsService.InspectOAuthAuthorization:output_type -> sameoldchat.chat.v1.OAuthAuthorization
+	34, // 116: sameoldchat.chat.v1.AppsService.AuthorizeOAuth:output_type -> sameoldchat.chat.v1.OAuthAuthorization
+	66, // [66:117] is the sub-list for method output_type
+	15, // [15:66] is the sub-list for method input_type
+	15, // [15:15] is the sub-list for extension type_name
+	15, // [15:15] is the sub-list for extension extendee
+	0,  // [0:15] is the sub-list for field type_name
 }
 
 func init() { file_sameoldchat_chat_v1_apps_proto_init() }
@@ -4564,7 +4912,7 @@ func file_sameoldchat_chat_v1_apps_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_sameoldchat_chat_v1_apps_proto_rawDesc), len(file_sameoldchat_chat_v1_apps_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   53,
+			NumMessages:   58,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

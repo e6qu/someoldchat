@@ -122,6 +122,19 @@ type OpenResult struct {
 // Open issues a single-use connection ticket for appID. origin is the
 // scheme://host the client called apps.connections.open on.
 func (s Service) Open(ctx context.Context, appID domain.AppID, origin string) (OpenResult, error) {
+	return s.open(ctx, appID, origin, "")
+}
+
+// OpenForToken binds a public ticket to the credential used at
+// apps.connections.open. Only the random ticket ID is sent to the client.
+func (s Service) OpenForToken(ctx context.Context, appID domain.AppID, origin, credentialHash string) (OpenResult, error) {
+	if credentialHash == "" {
+		return OpenResult{}, store.ErrNotFound
+	}
+	return s.open(ctx, appID, origin, credentialHash)
+}
+
+func (s Service) open(ctx context.Context, appID domain.AppID, origin, credentialHash string) (OpenResult, error) {
 	if s.Store == nil {
 		return OpenResult{}, errors.New("Socket Mode requires a connection store")
 	}
@@ -143,7 +156,7 @@ func (s Service) Open(ctx context.Context, appID domain.AppID, origin string) (O
 	if err != nil {
 		return OpenResult{}, err
 	}
-	connection := domain.SocketModeConnection{ID: id, AppID: appID, ExpiresAt: time.Now().UTC().Add(connectionLifetime)}
+	connection := domain.SocketModeConnection{ID: id, AppID: appID, CredentialHash: credentialHash, ExpiresAt: time.Now().UTC().Add(connectionLifetime)}
 	if err := s.Store.CreateSocketModeConnection(ctx, connection); err != nil {
 		return OpenResult{}, err
 	}
@@ -428,7 +441,7 @@ func (h Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			if !ok {
 				break
 			}
-			envelopes, err := encodeEvent(record, connection.AppID)
+			envelopes, err := delivery.envelopes(record)
 			if err == nil {
 				envelopes = delivery.undelivered(envelopes)
 			}
@@ -781,6 +794,7 @@ type leasedDelivery struct {
 	// out into several envelopes is not redelivered to the listeners that
 	// already accepted theirs.
 	delivered []string
+	callbacks [][]byte
 	sentAt    time.Time
 }
 
@@ -811,7 +825,28 @@ func (d *leasedDelivery) next(ctx context.Context) (events.Record, bool, error) 
 	// never holds back the records after it.
 	d.sequence, d.attempt, d.reason = claim.Record.Sequence, claim.Attempt, claim.RetryReason
 	d.delivered = claim.Delivered
+	d.callbacks = claim.SocketCallbacks
 	return claim.Record, true, nil
+}
+
+// Keep the original fan-out index even when only one callback survived.
+// Retrying the same record must yield the same envelope IDs.
+func (d *leasedDelivery) envelopes(record events.Record) ([]events.SocketModeEnvelope, error) {
+	if len(d.callbacks) == 0 {
+		return encodeEvent(record, d.appID)
+	}
+	result := make([]events.SocketModeEnvelope, 0, len(d.callbacks))
+	for _, body := range d.callbacks {
+		var payload map[string]json.RawMessage
+		var id domain.EventID
+		if err := json.Unmarshal(body, &payload); err != nil || json.Unmarshal(payload["event_id"], &id) != nil ||
+			!events.EventIDBelongsToRecord(id, record.Event.ID) || id == record.Event.ID {
+			return nil, events.ErrPayloadMalformed
+		}
+		index := strings.TrimPrefix(string(id), string(record.Event.ID)+"-")
+		result = append(result, events.NewSocketModeEnvelope(string(record.Event.ID)+"#"+index, payload))
+	}
+	return result, nil
 }
 
 // undelivered drops the envelopes the app already acknowledged on an earlier
@@ -866,6 +901,7 @@ func (d *leasedDelivery) consume(ctx context.Context) error {
 }
 
 func (d *leasedDelivery) clear() {
+	d.callbacks = nil
 	d.sequence, d.attempt, d.reason, d.remaining, d.delivered, d.sentAt = 0, 0, "", nil, nil, time.Time{}
 }
 

@@ -565,9 +565,15 @@ func TestRemoteUsesSameChatContract(t *testing.T) {
 	if err != nil || cursor != appEvents[len(appEvents)-1].Sequence {
 		t.Fatalf("cursor=%d err=%v", cursor, err)
 	}
-	socketConnection := domain.SocketModeConnection{ID: "socket-grpc", AppID: appToken.AppID, ExpiresAt: time.Now().UTC().Add(time.Minute)}
+	socketConnection := domain.SocketModeConnection{CredentialHash: domain.HashToken("xapp-token"), ID: "socket-grpc", AppID: appToken.AppID, ExpiresAt: time.Now().UTC().Add(time.Minute)}
 	if err := remote.CreateSocketModeConnection(ctx, socketConnection); err != nil {
 		t.Fatal(err)
+	}
+	unbound := socketConnection
+	unbound.ID += "-unknown"
+	unbound.CredentialHash = domain.HashToken("unknown")
+	if err := remote.CreateSocketModeConnection(ctx, unbound); !errors.Is(err, storepkg.ErrNotFound) {
+		t.Fatalf("unknown socket credential: %v", err)
 	}
 	consumedSocket, err := remote.ConsumeSocketModeConnection(ctx, socketConnection.ID)
 	if err != nil || consumedSocket.AppID != socketConnection.AppID {

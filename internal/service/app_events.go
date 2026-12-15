@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"slices"
 	"strings"
 
 	"github.com/sameoldchat/sameoldchat/internal/auth"
@@ -190,7 +191,7 @@ func prepareUserEvent(ctx context.Context, state UserEventProjectionStore, origi
 		if err != nil || !member {
 			return record, member, err
 		}
-		return projectMessageSnapshot(ctx, state, origin, record, snapshot, "")
+		return projectMessageSnapshot(ctx, state, origin, record, snapshot)
 	}
 	delivered, err := events.Deliverable(record.Event)
 	if err != nil {
@@ -217,7 +218,7 @@ func prepareUserEvent(ctx context.Context, state UserEventProjectionStore, origi
 	if err != nil || !member {
 		return record, member, err
 	}
-	return projectMessageEvent(ctx, state, origin, record, message, "")
+	return projectMessageSnapshot(ctx, state, origin, record, messageEventSnapshot{Current: message})
 }
 
 // PrepareAppEvent returns a Slack-shaped copy of a content-bearing app event
@@ -308,6 +309,9 @@ func prepareAppEvent(ctx context.Context, state AppEventProjectionStore, credent
 	authorizations, err := state.ListAppAuthorizations(ctx, appID, record.Event.WorkspaceID)
 	if err != nil {
 		return events.Record{}, false, err
+	}
+	if record.Event.Topic == "message.created" {
+		return prepareNewAppMessage(ctx, state, origin, authorizations, record)
 	}
 	authorizations, err = scopedAppAuthorizations(ctx, state, record.Event, authorizations)
 	if err != nil {
@@ -500,16 +504,7 @@ func appEventRequiredScopes(ctx context.Context, state AppEventProjectionStore, 
 	}
 	switch {
 	case strings.HasPrefix(event.Topic, "message."):
-		switch {
-		case conversation.Kind == domain.ConversationTypeIM:
-			return []string{"im:history"}, nil
-		case conversation.Kind == domain.ConversationTypeMPIM:
-			return []string{"mpim:history"}, nil
-		case conversation.Kind == domain.ConversationTypePrivate:
-			return []string{"groups:history"}, nil
-		default:
-			return []string{"channels:history"}, nil
-		}
+		return []string{messageHistoryScope(conversation)}, nil
 	case strings.HasPrefix(event.Topic, "conversation."):
 		if conversation.Kind.OrPublic() != domain.ConversationTypePublic {
 			return []string{"groups:read"}, nil
@@ -517,6 +512,19 @@ func appEventRequiredScopes(ctx context.Context, state AppEventProjectionStore, 
 		return []string{"channels:read"}, nil
 	default:
 		return nil, nil
+	}
+}
+
+func messageHistoryScope(conversation domain.Conversation) string {
+	switch {
+	case conversation.Kind == domain.ConversationTypeIM:
+		return "im:history"
+	case conversation.Kind == domain.ConversationTypeMPIM:
+		return "mpim:history"
+	case conversation.Kind == domain.ConversationTypePrivate:
+		return "groups:history"
+	default:
+		return "channels:history"
 	}
 }
 
@@ -608,74 +616,115 @@ func eventChannelID(event events.Event) (domain.ConversationID, bool) {
 	return domain.ConversationID(value), ok && value != ""
 }
 
-func prepareAppMessageEvent(ctx context.Context, state AppEventProjectionStore, origin string, authorizations []domain.AppAuthorization, record events.Record) (events.Record, bool, error) {
-	snapshot, snapshotted, err := decodeMessageEventSnapshot(record.Event)
+// A mention is independent of channel history. Resolve the real message and
+// membership first. A bot with only app_mentions:read must never acquire a
+// message callback, even when a user of the same app has a history grant.
+func prepareNewAppMessage(ctx context.Context, state AppEventProjectionStore, origin string, authorizations []domain.AppAuthorization, record events.Record) (events.Record, bool, error) {
+	snapshot, found, err := decodeMessageEventSnapshot(record.Event)
 	if err != nil {
 		return events.Record{}, false, err
 	}
-	if snapshotted {
-		if snapshot.Current.WorkspaceID != record.Event.WorkspaceID {
+	message := snapshot.Current
+	if !found {
+		delivered, err := events.Deliverable(record.Event)
+		if err != nil {
+			// The transport classifies malformed journal entries as permanent.
+			// Retrying projection here would stall the cursor indefinitely.
+			return record, true, nil
+		}
+		id, err := deliveredString(delivered, "message_id")
+		if err != nil {
+			// A Slack-shaped payload alone cannot prove channel membership.
 			return record, false, nil
 		}
-		authorizations, err = visibleAppAuthorizations(ctx, state, authorizations, snapshot.Current.Conversation)
-		if err != nil || len(authorizations) == 0 {
-			return record, false, err
+		message, err = state.GetMessage(ctx, domain.MessageID(id))
+		if errors.Is(err, store.ErrNotFound) {
+			return record, false, nil
 		}
-		record, _, _ = withEventAuthorizations(record, authorizations)
-		botUserID, err := mentionableBotUserID(ctx, state, authorizations, snapshot.Current)
 		if err != nil {
 			return events.Record{}, false, err
 		}
-		return projectMessageSnapshot(ctx, state, origin, record, snapshot, botUserID)
 	}
-	delivered, err := events.Deliverable(record.Event)
-	if err != nil {
-		return record, true, nil
+	if message.WorkspaceID != record.Event.WorkspaceID {
+		return record, false, nil
 	}
-	messageID, err := deliveredString(delivered, "message_id")
-	if err != nil {
-		return record, true, nil
-	}
-	message, err := state.GetMessage(ctx, domain.MessageID(messageID))
+	conversation, err := state.GetConversation(ctx, message.Conversation)
 	if errors.Is(err, store.ErrNotFound) {
 		return record, false, nil
 	}
 	if err != nil {
 		return events.Record{}, false, err
 	}
-	if message.WorkspaceID != record.Event.WorkspaceID {
+	history := messageHistoryScope(conversation)
+	eligible := make([]domain.AppAuthorization, 0, len(authorizations))
+	mentioned, botHistory, anyHistory := false, false, false
+	for _, grant := range authorizations {
+		reads := slices.Contains(grant.Scopes, history)
+		mention := grant.TokenType.IsBot() && conversation.Kind != domain.ConversationTypeIM &&
+			slices.Contains(grant.Scopes, string(auth.ScopeAppMentionsRead)) &&
+			strings.Contains(message.Text, "<@"+string(grant.UserID)+">")
+		if (!reads && !mention) || grant.UserID == "" {
+			continue
+		}
+		member, err := state.IsConversationMember(ctx, message.Conversation, grant.UserID)
+		if err != nil && !errors.Is(err, store.ErrNotFound) {
+			return events.Record{}, false, err
+		}
+		if !member {
+			continue
+		}
+		if mention {
+			err = requireAppUse(ctx, state, message.WorkspaceID, message.AuthorID, grant.AppID, message.Conversation)
+			if errors.Is(err, domain.ErrAppUseRestricted) {
+				mention = false
+			} else if err != nil {
+				return events.Record{}, false, err
+			}
+		}
+		if reads || mention {
+			eligible = append(eligible, grant)
+			mentioned = mentioned || mention
+			anyHistory = anyHistory || reads
+			botHistory = botHistory || reads && grant.TokenType.IsBot()
+		}
+	}
+	if len(eligible) == 0 {
 		return record, false, nil
 	}
-	authorizations, err = visibleAppAuthorizations(ctx, state, authorizations, message.Conversation)
-	if err != nil || len(authorizations) == 0 {
-		return record, false, err
-	}
-	record, _, _ = withEventAuthorizations(record, authorizations)
-	botUserID, err := mentionableBotUserID(ctx, state, authorizations, message)
+	record, _, _ = withEventAuthorizations(record, eligible)
+	body, err := appEventMessage(ctx, state, origin, message)
 	if err != nil {
 		return events.Record{}, false, err
 	}
-	return projectMessageEvent(ctx, state, origin, record, message, botUserID)
+	if !anyHistory {
+		body["type"] = "app_mention"
+	} else {
+		body["channel_type"] = conversation.SlackChannelType()
+		if mentioned {
+			body["app_mentioned"] = true
+			body["exclude_bot_history"] = !botHistory
+		}
+	}
+	return encodeProjectedEvent(record, body)
 }
 
-// mentionableBotUserID is the bot a message must mention for the app to be
-// told of it by app_mention, or empty when the app's access control does not
-// let the message's author use it in that conversation: a mention is a use of
-// the app, as a slash command is. The message event itself is not a use and
-// is delivered as before.
-func mentionableBotUserID(ctx context.Context, state AppEventProjectionStore, authorizations []domain.AppAuthorization, message domain.Message) (domain.UserID, error) {
-	botUserID := appBotUserID(authorizations)
-	if botUserID == "" || message.AuthorID == "" {
-		return botUserID, nil
+func prepareAppMessageEvent(ctx context.Context, state AppEventProjectionStore, origin string, authorizations []domain.AppAuthorization, record events.Record) (events.Record, bool, error) {
+	snapshot, found, err := decodeMessageEventSnapshot(record.Event)
+	if err != nil {
+		return events.Record{}, false, err
 	}
-	appID := authorizations[0].AppID
-	switch err := requireAppUse(ctx, state, message.WorkspaceID, message.AuthorID, appID, message.Conversation); {
-	case errors.Is(err, domain.ErrAppUseRestricted):
-		return "", nil
-	case err != nil:
-		return "", err
+	if !found {
+		return record, false, nil
 	}
-	return botUserID, nil
+	if snapshot.Current.WorkspaceID != record.Event.WorkspaceID {
+		return record, false, nil
+	}
+	visible, err := visibleAppAuthorizations(ctx, state, authorizations, snapshot.Current.Conversation)
+	if err != nil || len(visible) == 0 {
+		return record, false, err
+	}
+	record, _, _ = withEventAuthorizations(record, visible)
+	return projectMessageSnapshot(ctx, state, origin, record, snapshot)
 }
 
 // messageEventTopic names the records that carry a message snapshot and are
@@ -688,24 +737,7 @@ func messageEventTopic(topic string) bool {
 	return false
 }
 
-func projectMessageEvent(ctx context.Context, state any, origin string, record events.Record, message domain.Message, botUserID domain.UserID) (events.Record, bool, error) {
-	return projectMessageSnapshot(ctx, state, origin, record, messageEventSnapshot{Current: message}, botUserID)
-}
-
-// appBotUserID names the receiving app's bot member, when the app has one:
-// it is the user the message text must mention for the app_mention companion
-// to be derived. Per-user delivery passes none — app_mention is an
-// application event.
-func appBotUserID(authorizations []domain.AppAuthorization) domain.UserID {
-	for _, authorization := range authorizations {
-		if authorization.TokenType == "bot" {
-			return authorization.UserID
-		}
-	}
-	return ""
-}
-
-func projectMessageSnapshot(ctx context.Context, state any, origin string, record events.Record, snapshot messageEventSnapshot, botUserID domain.UserID) (events.Record, bool, error) {
+func projectMessageSnapshot(ctx context.Context, state any, origin string, record events.Record, snapshot messageEventSnapshot) (events.Record, bool, error) {
 	switch record.Event.Topic {
 	case "message.changed", "message.unfurled":
 		if snapshot.Previous == nil {
@@ -767,11 +799,6 @@ func projectMessageSnapshot(ctx context.Context, state any, origin string, recor
 		body, err := appEventMessage(ctx, state, origin, snapshot.Current)
 		if err != nil {
 			return events.Record{}, false, err
-		}
-		// The marker is routing metadata for the events builder, which strips
-		// it and emits the app_mention companion; it never reaches a consumer.
-		if botUserID != "" && strings.Contains(snapshot.Current.Text, "<@"+string(botUserID)+">") {
-			body["app_mentioned"] = true
 		}
 		if err := setChannelType(ctx, state, body, snapshot.Current.Conversation); err != nil {
 			return events.Record{}, false, err

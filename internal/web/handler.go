@@ -155,6 +155,7 @@ const (
 // and no component publishes "message.updated".
 var liveEventTopics = []string{
 	"message.created",
+	events.EphemeralMessageTopic,
 	"message.changed",
 	"message.deleted",
 	"message.unfurled",
@@ -1504,10 +1505,13 @@ type errorData struct {
 }
 
 type oauthConsentData struct {
-	Action     string
-	AppName    string
-	BotScopes  []scopeConsentView
-	UserScopes []scopeConsentView
+	AppID             domain.AppID
+	ManifestVersion   int64
+	NoWebhookChannels bool
+	Action            string
+	AppName           string
+	BotScopes         []scopeConsentView
+	UserScopes        []scopeConsentView
 	// WebhookChannels is non-empty only when the app requested the
 	// incoming-webhook scope: the installer must pick which channel the hook
 	// posts to, chosen from the channels they can reach.
@@ -2537,20 +2541,23 @@ var directExpansionReviewTemplate = mustPage(directExpansionReviewMarkup)
 const oauthConsentMarkup = `{{define "title"}}Authorize {{.AppName}} · SameOldChat{{end}}
 {{define "styles"}}<style>
 .oauth-shell{min-height:calc(100vh / var(--zoom, 1));display:grid;place-items:center;padding:24px;background:var(--panel)}
-.oauth-card{width:min(560px,100%);background:var(--panel-strong);border:1px solid var(--line);border-radius:14px;padding:28px;box-shadow:var(--shadow)}
+.oauth-card{width:min(560px,100%);min-width:0;overflow-wrap:anywhere;background:var(--panel-strong);border:1px solid var(--line);border-radius:14px;padding:28px;box-shadow:var(--shadow)}
 .oauth-card h1{margin:0 0 8px;font-size:26px}.oauth-card h2{font-size:15px;margin:22px 0 8px}.oauth-card p{color:var(--muted)}
 .scope-list{margin:0;padding:0;list-style:none;display:grid;gap:7px}.scope-list li{border:1px solid var(--line);border-radius:7px;padding:9px 11px;background:var(--panel);display:flex;flex-wrap:wrap;align-items:baseline;gap:8px}.scope-token{font-size:12px;color:var(--muted)}
 .oauth-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:24px}.oauth-actions button{border-radius:6px;padding:9px 15px;font-weight:800}
 .deny{border:1px solid var(--field-line);background:var(--panel-strong);color:var(--text)}.approve{border:0;background:var(--ok);color:var(--on-strong)}
-.webhook-channel{display:grid;gap:5px;margin-top:6px;font-weight:600}.webhook-channel select{padding:7px 9px;border:1px solid var(--field-line);border-radius:6px;background:var(--panel);color:var(--text)}
+.webhook-channel{display:grid;gap:5px;margin-top:6px;font-weight:600}.approve:disabled{opacity:.55;cursor:not-allowed}.webhook-channel select{min-width:0;width:100%;padding:7px 9px;border:1px solid var(--field-line);border-radius:6px;background:var(--panel);color:var(--text)}
+@media(max-width:520px){.oauth-shell{padding:10px}.oauth-card{padding:18px}.oauth-card h1{font-size:22px}}
 </style>{{end}}
 {{define "content"}}<main class="oauth-shell"><section class="oauth-card" aria-labelledby="oauth-title">
 <h1 id="oauth-title">Authorize {{.AppName}}</h1><p>This app is asking to access your SameOldChat workspace. Review every permission before continuing.</p>
+{{if .ManifestVersion}}<p>You’ll get the tokens here after you allow access. Reinstalling keeps previously granted scopes. Uninstall the app first to remove permissions.</p>{{end}}
 {{if .BotScopes}}<h2>What the app’s bot can do</h2><ul class="scope-list">{{range .BotScopes}}<li>{{if .Description}}<strong>{{.Description}}</strong> {{end}}<code class="scope-token">{{.Name}}</code></li>{{end}}</ul>{{end}}
 {{if .UserScopes}}<h2>What the app can do as you</h2><ul class="scope-list">{{range .UserScopes}}<li>{{if .Description}}<strong>{{.Description}}</strong> {{end}}<code class="scope-token">{{.Name}}</code></li>{{end}}</ul>{{end}}
 <form method="post" action="{{.Action}}">
 <input type="hidden" name="_csrf" value="{{.CSRFToken}}">
-<input type="hidden" name="client_id" value="{{.ClientID}}">
+{{if .ManifestVersion}}<input type="hidden" name="app_id" value="{{.AppID}}"><input type="hidden" name="manifest_version" value="{{.ManifestVersion}}">
+{{else}}<input type="hidden" name="client_id" value="{{.ClientID}}">
 <input type="hidden" name="redirect_uri" value="{{.RedirectURI}}">
 <input type="hidden" name="scope" value="{{range $i,$v := .BotScopes}}{{if $i}},{{end}}{{$v.Name}}{{end}}">
 <input type="hidden" name="user_scope" value="{{range $i,$v := .UserScopes}}{{if $i}},{{end}}{{$v.Name}}{{end}}">
@@ -2559,9 +2566,11 @@ const oauthConsentMarkup = `{{define "title"}}Authorize {{.AppName}} · SameOldC
 <input type="hidden" name="code_challenge_method" value="{{.CodeChallengeMethod}}">
 {{if .Nonce}}<input type="hidden" name="nonce" value="{{.Nonce}}">{{end}}
 {{if .ResponseMode}}<input type="hidden" name="response_mode" value="{{.ResponseMode}}">{{end}}
+{{end}}
+{{if .NoWebhookChannels}}<p role="alert">Join a channel before authorizing this webhook.</p>{{end}}
 {{if .WebhookChannels}}<h2>Where its webhook posts</h2><p>This app will post to the channel you choose here.</p>
-<label class="webhook-channel">Channel<select name="incoming_webhook_channel" required>{{range .WebhookChannels}}<option value="{{.ID}}">{{.Name}}</option>{{end}}</select></label>{{end}}
-<div class="oauth-actions"><button class="deny" type="submit" name="decision" value="deny" formnovalidate>Cancel</button><button class="approve" type="submit" name="decision" value="approve">Allow</button></div>
+<label class="webhook-channel">Channel<select name="incoming_webhook_channel" required><option value="">Select a channel</option>{{range .WebhookChannels}}<option value="{{.ID}}">{{.Name}}</option>{{end}}</select></label>{{end}}
+<div class="oauth-actions"><button class="deny" type="submit" name="decision" value="deny" formnovalidate>Cancel</button><button class="approve" type="submit" name="decision" value="approve"{{if .NoWebhookChannels}} disabled{{end}}>Allow</button></div>
 </form></section></main>{{end}}`
 
 var oauthConsentTemplate = mustPage(oauthConsentMarkup)
@@ -4392,6 +4401,10 @@ func (h Handler) Register(serveMux *http.ServeMux) {
 	mux.HandleFunc("POST /app/dialog/submit", h.dialogSubmit)
 	mux.HandleFunc("POST /app/dialog/close", h.dialogClose)
 	mux.HandleFunc("GET /app/developer/apps", h.developerApps)
+	mux.HandleFunc("GET /app/developer/apps/install", h.developerInstall)
+	mux.HandleFunc("POST /app/developer/apps/install", h.developerInstall)
+	mux.HandleFunc("POST /app/developer/apps/uninstall", h.uninstallDeveloperApp)
+	mux.HandleFunc("POST /app/developer/apps/webhook/disable", h.disableDeveloperWebhook)
 	mux.HandleFunc("POST /app/developer/apps", h.reloadDeveloperApps)
 	mux.HandleFunc("POST /app/developer/apps/create", h.createDeveloperApp)
 	mux.HandleFunc("POST /app/developer/apps/update", h.updateDeveloperApp)
@@ -4931,25 +4944,7 @@ func (h Handler) authorize(w http.ResponseWriter, r *http.Request, openID bool) 
 		h.writeAuthError(w, r, auth.ErrNoToken)
 		return
 	}
-	var webhookChannels []oauthWebhookChannel
-	if value.WantsIncomingWebhook() {
-		webhookChannels = h.installerWebhookChannels(r.Context(), principal)
-	}
-	h.writeHTML(w, oauthConsentTemplate, oauthConsentData{
-		Action:              r.URL.Path,
-		AppName:             value.AppName,
-		BotScopes:           scopeConsentViews(value.BotScopes),
-		UserScopes:          scopeConsentViews(value.UserScopes),
-		WebhookChannels:     webhookChannels,
-		CSRFToken:           auth.CSRFToken(sessionCookie.Value),
-		ClientID:            value.ClientID,
-		RedirectURI:         value.RedirectURI,
-		State:               value.State,
-		CodeChallenge:       value.CodeChallenge,
-		CodeChallengeMethod: value.CodeChallengeMethod,
-		Nonce:               value.Nonce,
-		ResponseMode:        openIDResponseMode(fields, openID),
-	}, http.StatusOK, "authorization consent is temporarily unavailable")
+	h.renderOAuthConsent(w, r, principal, auth.CSRFToken(sessionCookie.Value), value, 0, openIDResponseMode(fields, openID))
 }
 
 func (h Handler) completeOAuthAuthorization(w http.ResponseWriter, r *http.Request, principal auth.Principal, openID bool) {
@@ -5014,19 +5009,22 @@ func oauthAuthorizationRequest(principal auth.Principal, fields map[string]strin
 // can only grant an app posting rights where they can post themselves. An error
 // yields an empty list, which the consent screen renders as "no channel to
 // choose", refusing the grant rather than guessing one.
-func (h Handler) installerWebhookChannels(ctx context.Context, principal auth.Principal) []oauthWebhookChannel {
-	page, err := h.Messages.Conversations(ctx, principal.WorkspaceID, principal.UserID, domain.ConversationListRequest{Limit: conversationWindow})
-	if err != nil {
-		return nil
-	}
-	channels := make([]oauthWebhookChannel, 0, len(page.Conversations))
-	for _, conversation := range page.Conversations {
-		if conversation.IsDirectOrGroup() || conversation.Archived {
-			continue
+func (h Handler) installerWebhookChannels(ctx context.Context, principal auth.Principal) ([]oauthWebhookChannel, error) {
+	request := domain.ConversationListRequest{Limit: conversationWindow, MemberUserID: principal.UserID, ExcludeArchived: true, Types: []domain.ConversationType{domain.ConversationTypePublic, domain.ConversationTypePrivate}}
+	var channels []oauthWebhookChannel
+	for {
+		page, err := h.Messages.Conversations(ctx, principal.WorkspaceID, principal.UserID, request)
+		if err != nil {
+			return nil, err
 		}
-		channels = append(channels, oauthWebhookChannel{ID: string(conversation.ID), Name: conversationName(conversation)})
+		for _, conversation := range page.Conversations {
+			channels = append(channels, oauthWebhookChannel{ID: string(conversation.ID), Name: conversationName(conversation)})
+		}
+		if page.NextCursor == "" {
+			return channels, nil
+		}
+		request.Cursor = page.NextCursor
 	}
-	return channels
 }
 
 func splitOAuthScopes(raw string) []string {
@@ -5048,6 +5046,10 @@ func singleValues(values url.Values) (map[string]string, bool) {
 
 func (h Handler) writeOAuthAuthorizationError(w http.ResponseWriter, err error) {
 	switch {
+	case errors.Is(err, domain.ErrAppUseRestricted):
+		h.writePageError(w, http.StatusForbidden, "This app is restricted", "A workspace administrator must approve this app before it can be installed.")
+	case errors.Is(err, domain.ErrNotWorkspaceAdmin):
+		h.writePageError(w, http.StatusForbidden, "Administrator approval required", "Only a workspace owner or administrator can grant these permissions.")
 	case errors.Is(err, domain.ErrInvalidOAuthClient):
 		h.writePageError(w, http.StatusBadRequest, "That app could not be found", "The client ID does not identify an active app.")
 	case errors.Is(err, domain.ErrInvalidOAuth), errors.Is(err, domain.ErrInvalidAppManifest):

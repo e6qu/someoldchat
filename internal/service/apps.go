@@ -140,6 +140,29 @@ func (m Messages) RotateAppConfigurationToken(ctx context.Context, refreshToken 
 	return value, nil
 }
 
+// parseGrantableManifest limits new grants to scopes backed by this server.
+// The general parser remains usable for importing previously saved manifests.
+func parseGrantableManifest(raw string) (appmanifest.Parsed, []appmanifest.Error) {
+	parsed, problems := appmanifest.Parse(raw)
+	if len(problems) != 0 {
+		return parsed, problems
+	}
+	for _, group := range []struct {
+		kind   string
+		scopes []string
+	}{{"bot", parsed.BotScopes}, {"user", parsed.UserScopes}} {
+		for _, scope := range group.scopes {
+			if scope == "openid" || scope == "email" || scope == "profile" {
+				continue
+			}
+			if !auth.GrantableScope(scope) {
+				problems = append(problems, appmanifest.Error{Pointer: "/oauth_config/scopes/" + group.kind, Message: "Unsupported OAuth scope " + scope})
+			}
+		}
+	}
+	return parsed, problems
+}
+
 func (m Messages) ValidateAppManifest(ctx context.Context, configurationToken, appID, manifest string) ([]appmanifest.Error, error) {
 	principal, err := m.appConfigurationPrincipal(ctx, configurationToken)
 	if err != nil {
@@ -154,7 +177,7 @@ func (m Messages) ValidateAppManifest(ctx context.Context, configurationToken, a
 			return nil, err
 		}
 	}
-	_, problems := appmanifest.Parse(manifest)
+	_, problems := parseGrantableManifest(manifest)
 	return problems, nil
 }
 
@@ -166,7 +189,7 @@ func (m Messages) CreateAppFromManifest(ctx context.Context, configurationToken,
 	if teamID != "" && teamID != principal.WorkspaceID {
 		return domain.App{}, domain.AppCredentials{}, store.ErrNotFound
 	}
-	parsed, problems := appmanifest.Parse(manifest)
+	parsed, problems := parseGrantableManifest(manifest)
 	if len(problems) != 0 {
 		return domain.App{}, domain.AppCredentials{}, domain.ErrInvalidAppManifest
 	}
@@ -258,7 +281,7 @@ func (m Messages) UpdateAppFromManifest(ctx context.Context, configurationToken 
 	if err != nil {
 		return domain.App{}, err
 	}
-	parsed, problems := appmanifest.Parse(manifest)
+	parsed, problems := parseGrantableManifest(manifest)
 	if len(problems) != 0 {
 		return domain.App{}, domain.ErrInvalidAppManifest
 	}
@@ -702,26 +725,19 @@ func (m Messages) GetDeveloperAppDeliveryHealth(ctx context.Context, workspaceID
 }
 
 func (m Messages) IssueDeveloperAppToken(ctx context.Context, workspaceID domain.WorkspaceID, userID domain.UserID, appID domain.AppID, scopes []string) (domain.AppTokenCredentials, error) {
-	if err := m.authorizeWorkspace(ctx, workspaceID, userID); err != nil {
-		return domain.AppTokenCredentials{}, err
-	}
-	app, _, err := m.Store.GetApp(ctx, appID)
+	app, _, err := m.GetDeveloperApp(ctx, workspaceID, userID, appID)
 	if err != nil {
 		return domain.AppTokenCredentials{}, err
-	}
-	if app.DevelopmentWorkspaceID != workspaceID || app.OwnerID != userID {
-		return domain.AppTokenCredentials{}, store.ErrNotFound
-	}
-	if !app.SocketModeEnabled {
-		return domain.AppTokenCredentials{}, store.InvalidArgument("Socket Mode is not enabled for this app")
 	}
 	scopes = domain.NormalizeScopes(scopes)
 	if len(scopes) == 0 {
 		scopes = []string{string(auth.ScopeConnectionsWrite)}
 	}
-	allowed := map[string]bool{string(auth.ScopeConnectionsWrite): true, "authorizations:read": true}
 	for _, scope := range scopes {
-		if !allowed[scope] {
+		if scope == string(auth.ScopeConnectionsWrite) && !app.SocketModeEnabled {
+			return domain.AppTokenCredentials{}, store.InvalidArgument("Socket Mode is not enabled for this app")
+		}
+		if !appmanifest.AppLevelScope(scope) {
 			return domain.AppTokenCredentials{}, store.InvalidArgument("unsupported app token scope")
 		}
 	}
@@ -740,15 +756,8 @@ func (m Messages) IssueDeveloperAppToken(ctx context.Context, workspaceID domain
 // issue time and whether it is already revoked. The authority is the same as
 // issuing and bulk-revoking one — the app's owner in its development workspace.
 func (m Messages) ListDeveloperAppTokens(ctx context.Context, workspaceID domain.WorkspaceID, userID domain.UserID, appID domain.AppID) ([]domain.AppTokenSummary, error) {
-	if err := m.authorizeWorkspace(ctx, workspaceID, userID); err != nil {
+	if _, _, err := m.GetDeveloperApp(ctx, workspaceID, userID, appID); err != nil {
 		return nil, err
-	}
-	app, _, err := m.Store.GetApp(ctx, appID)
-	if err != nil {
-		return nil, err
-	}
-	if app.DevelopmentWorkspaceID != workspaceID || app.OwnerID != userID {
-		return nil, store.ErrNotFound
 	}
 	return m.Store.ListAppTokens(ctx, appID)
 }
@@ -758,15 +767,8 @@ func (m Messages) ListDeveloperAppTokens(ctx context.Context, workspaceID domain
 // under the same owner authority; an id that names no token of this app answers
 // as a missing one does, so it cannot be used to probe another app's tokens.
 func (m Messages) RevokeDeveloperAppToken(ctx context.Context, workspaceID domain.WorkspaceID, userID domain.UserID, appID domain.AppID, id string) error {
-	if err := m.authorizeWorkspace(ctx, workspaceID, userID); err != nil {
+	if _, _, err := m.GetDeveloperApp(ctx, workspaceID, userID, appID); err != nil {
 		return err
-	}
-	app, _, err := m.Store.GetApp(ctx, appID)
-	if err != nil {
-		return err
-	}
-	if app.DevelopmentWorkspaceID != workspaceID || app.OwnerID != userID {
-		return store.ErrNotFound
 	}
 	return m.Store.RevokeAppTokenByID(ctx, appID, id)
 }
@@ -777,17 +779,68 @@ func (m Messages) RevokeDeveloperAppToken(ctx context.Context, workspaceID domai
 // withdraw it belong together. Lookup already refuses a revoked token, so this
 // is the write that makes the app's tokens revocable at all.
 func (m Messages) RevokeDeveloperAppTokens(ctx context.Context, workspaceID domain.WorkspaceID, userID domain.UserID, appID domain.AppID) error {
-	if err := m.authorizeWorkspace(ctx, workspaceID, userID); err != nil {
+	if _, _, err := m.GetDeveloperApp(ctx, workspaceID, userID, appID); err != nil {
 		return err
 	}
-	app, _, err := m.Store.GetApp(ctx, appID)
+	return m.Store.RevokeAppTokens(ctx, appID)
+}
+
+// UninstallDeveloperApp leaves the app definition and other workspaces alone.
+func (m Messages) UninstallDeveloperApp(ctx context.Context, workspaceID domain.WorkspaceID, userID domain.UserID, appID domain.AppID) error {
+	if _, _, err := m.GetDeveloperApp(ctx, workspaceID, userID, appID); err != nil {
+		return err
+	}
+	return m.uninstallApp(ctx, workspaceID, appID)
+}
+
+func (m Messages) ListDeveloperWebhooks(ctx context.Context, workspaceID domain.WorkspaceID, userID domain.UserID, appID domain.AppID) ([]domain.DeveloperWebhook, error) {
+	if _, _, err := m.GetDeveloperApp(ctx, workspaceID, userID, appID); err != nil {
+		return nil, err
+	}
+	return m.Store.ListDeveloperWebhooks(ctx, workspaceID, userID, appID)
+}
+
+func (m Messages) DisableDeveloperWebhook(ctx context.Context, workspaceID domain.WorkspaceID, userID domain.UserID, appID domain.AppID, id domain.IncomingWebhookID) error {
+	hooks, err := m.ListDeveloperWebhooks(ctx, workspaceID, userID, appID)
 	if err != nil {
 		return err
 	}
-	if app.DevelopmentWorkspaceID != workspaceID || app.OwnerID != userID {
-		return store.ErrNotFound
+	for _, hook := range hooks {
+		if hook.ID == id && hook.Enabled {
+			return m.setWebhookEnabled(ctx, workspaceID, userID, id, false)
+		}
 	}
-	return m.Store.RevokeAppTokens(ctx, appID)
+	return store.ErrNotFound
+}
+
+// InstallDeveloperApp authorizes only the owner in the development workspace.
+// Resolve the reviewed manifest here so a changed app requires fresh consent.
+// Neither a redirect nor an externally supplied code enters this path.
+func (m Messages) InstallDeveloperApp(ctx context.Context, workspaceID domain.WorkspaceID, userID domain.UserID, appID domain.AppID, version int64, channel domain.ConversationID) (domain.OAuthToken, error) {
+	app, manifest, err := m.GetDeveloperApp(ctx, workspaceID, userID, appID)
+	if err != nil {
+		return domain.OAuthToken{}, err
+	}
+	parsed, problems := parseGrantableManifest(manifest)
+	if version != app.ManifestVersion || version < 1 || len(problems) != 0 || len(parsed.BotScopes)+len(parsed.UserScopes) == 0 {
+		return domain.OAuthToken{}, domain.ErrInvalidOAuth
+	}
+	client, err := m.Store.GetOAuthClient(ctx, app.ClientID)
+	if err != nil {
+		return domain.OAuthToken{}, err
+	}
+	if client.AppID != app.ID {
+		return domain.OAuthToken{}, domain.ErrInvalidOAuthClient
+	}
+	authorization, err := m.grantOAuth(ctx, domain.OAuthAuthorization{
+		AppID: app.ID, AppName: app.Name, ClientID: app.ClientID,
+		WorkspaceID: workspaceID, UserID: userID, BotScopes: parsed.BotScopes,
+		UserScopes: parsed.UserScopes, IncomingWebhookChannel: channel,
+	}, "")
+	if err != nil {
+		return domain.OAuthToken{}, err
+	}
+	return m.redeemOAuthGrant(ctx, client, authorization.Code, "", "", domain.TokenBot, true)
 }
 
 func (m Messages) InspectOAuthAuthorization(ctx context.Context, request domain.OAuthAuthorizationRequest) (domain.OAuthAuthorization, error) {
@@ -813,7 +866,7 @@ func (m Messages) InspectOAuthAuthorization(ctx context.Context, request domain.
 	if app.Distribution == "private" && app.DevelopmentWorkspaceID != request.WorkspaceID {
 		return domain.OAuthAuthorization{}, domain.ErrInvalidOAuth
 	}
-	manifest, problems := appmanifest.Parse(revision.Manifest)
+	manifest, problems := parseGrantableManifest(revision.Manifest)
 	if len(problems) != 0 {
 		return domain.OAuthAuthorization{}, domain.ErrInvalidAppManifest
 	}
@@ -859,12 +912,29 @@ func (m Messages) AuthorizeOAuth(ctx context.Context, request domain.OAuthAuthor
 	if err != nil {
 		return domain.OAuthAuthorization{}, err
 	}
+	return m.grantOAuth(ctx, authorization, strings.TrimSpace(request.RedirectURI))
+}
+
+func (m Messages) grantOAuth(ctx context.Context, authorization domain.OAuthAuthorization, redirect string) (domain.OAuthAuthorization, error) {
+	approval, err := m.Store.GetAppApproval(ctx, authorization.WorkspaceID, authorization.AppID)
+	if err != nil && !errors.Is(err, store.ErrNotFound) {
+		return domain.OAuthAuthorization{}, err
+	}
+	if approval.Status == domain.AppApprovalRestricted {
+		return domain.OAuthAuthorization{}, domain.ErrAppUseRestricted
+	}
+	for _, scope := range authorization.UserScopes {
+		if scope == "admin" || strings.HasPrefix(scope, "admin.") || scope == "auditlogs:read" {
+			if err := m.requireWorkspaceAdmin(ctx, authorization.WorkspaceID, authorization.UserID); err != nil {
+				return domain.OAuthAuthorization{}, err
+			}
+			break
+		}
+	}
 	// An install that asks to post through an incoming webhook must name the
 	// channel it will post to, and it must be one the installer can reach — a
-	// member cannot grant an app posting rights in a channel they cannot see. The
-	// channel is validated now, at consent, so the redemption later has only to
-	// mint the hook. A channel named without the scope is ignored rather than
-	// stored, so it cannot smuggle a webhook the app never requested.
+	// member cannot grant an app posting rights in a channel they cannot see. Membership is
+	// checked again at redemption. Ignore a channel named without this scope.
 	if authorization.WantsIncomingWebhook() {
 		channel := authorization.IncomingWebhookChannel
 		if channel == "" {
@@ -914,7 +984,7 @@ func (m Messages) AuthorizeOAuth(ctx context.Context, request domain.OAuthAuthor
 		// The grant keeps the redirect_uri as the request named it, empty
 		// when the request relied on the app's single configured URL: the
 		// exchange must repeat a named one and may omit an implied one.
-		RedirectURI:            strings.TrimSpace(request.RedirectURI),
+		RedirectURI:            redirect,
 		IncomingWebhookChannel: authorization.IncomingWebhookChannel,
 		CodeChallenge:          authorization.CodeChallenge,
 		CodeChallengeMethod:    authorization.CodeChallengeMethod,

@@ -106,8 +106,9 @@ func oauthInstallsReuseTheirBotAndRedeemEveryGrantShape(t *testing.T, open opene
 		return granted
 	}
 
+	verified := domain.OAuthClient{ID: clientID, SecretHash: domain.HashToken("secret")}
 	first := authorize("first", "", []string{"chat:write"}, nil)
-	second := authorize("second", "https://app.example/callback", []string{"chat:write"}, []string{"search:read"})
+	second := authorize("second", "https://app.example/callback", []string{"channels:read", "commands"}, []string{"search:read"})
 	if second.BotID != first.BotID || second.BotUserID != first.BotUserID {
 		t.Fatalf("reinstall bot=%s/%s, want the first install's %s/%s", second.BotID, second.BotUserID, first.BotID, first.BotUserID)
 	}
@@ -116,29 +117,37 @@ func oauthInstallsReuseTheirBotAndRedeemEveryGrantShape(t *testing.T, open opene
 	}
 
 	// An authorization that named no redirect_uri redeems without one.
-	token, err := f.repository.ExchangeOAuthCode(ctx, clientID, "secret", first.Code, "", "xoxb-first-"+f.suffix, domain.OAuthToken{TokenType: domain.TokenBot})
+	token, err := f.repository.ExchangeOAuthCode(ctx, verified, first.Code, "", "xoxb-first-"+f.suffix, domain.OAuthToken{TokenType: domain.TokenBot})
 	if err != nil {
 		t.Fatalf("undirected redemption: %v", err)
 	}
 	if token.BotID != first.BotID || token.UserID != first.BotUserID || token.InstallerID != f.userID || token.WorkspaceName != "Divergence" {
 		t.Fatalf("undirected token=%+v", token)
 	}
+	if granted, err := f.repository.CommandsGranted(ctx, f.workspaceID, appID); err != nil || granted {
+		t.Fatalf("commands before consent=%v err=%v", granted, err)
+	}
 	// One that named it must name it again, and a mismatch spends nothing.
 	directed := domain.OAuthToken{TokenType: domain.TokenBot, AuthedUserAccessToken: "xoxp-second-" + f.suffix}
-	if _, err := f.repository.ExchangeOAuthCode(ctx, clientID, "secret", second.Code, "https://elsewhere.example/", "xoxb-second-"+f.suffix, directed); !errors.Is(err, store.ErrOAuthRedirectMismatch) {
+	if _, err := f.repository.ExchangeOAuthCode(ctx, verified, second.Code, "https://elsewhere.example/", "xoxb-second-"+f.suffix, directed); !errors.Is(err, store.ErrOAuthRedirectMismatch) {
 		t.Fatalf("wrong redirect err=%v, want ErrOAuthRedirectMismatch", err)
 	}
-	if _, err := f.repository.ExchangeOAuthCode(ctx, clientID, "secret", second.Code, "https://app.example/callback", "xoxb-second-"+f.suffix, directed); err != nil {
+	if next, err := f.repository.ExchangeOAuthCode(ctx, verified, second.Code, "https://app.example/callback", "xoxb-second-"+f.suffix, directed); err != nil {
 		t.Fatalf("directed redemption: %v", err)
+	} else if !reflect.DeepEqual(next.Scopes, []string{"channels:read", "chat:write", "commands"}) || !reflect.DeepEqual(next.AuthedUserScopes, []string{"search:read"}) {
+		t.Fatalf("reinstall grants bot=%v user=%v", next.Scopes, next.AuthedUserScopes)
 	}
 
+	if granted, err := f.repository.CommandsGranted(ctx, f.workspaceID, appID); err != nil || !granted {
+		t.Fatalf("commands after consent=%v err=%v", granted, err)
+	}
 	// A user-scope-only grant redeems for the installer's user token.
-	userOnly := authorize("user", "", nil, []string{"search:read"})
-	issued, err := f.repository.ExchangeOAuthCode(ctx, clientID, "secret", userOnly.Code, "", "xoxb-user-"+f.suffix, domain.OAuthToken{TokenType: domain.TokenBot, AuthedUserAccessToken: "xoxp-user-" + f.suffix})
+	userOnly := authorize("user", "", nil, []string{"users:read"})
+	issued, err := f.repository.ExchangeOAuthCode(ctx, verified, userOnly.Code, "", "xoxb-user-"+f.suffix, domain.OAuthToken{TokenType: domain.TokenBot, AuthedUserAccessToken: "xoxp-user-" + f.suffix})
 	if err != nil {
 		t.Fatalf("user-only redemption: %v", err)
 	}
-	if issued.TokenType != domain.TokenUser || issued.AccessToken != "xoxp-user-"+f.suffix || issued.UserID != f.userID || issued.BotID != "" || issued.AuthedUserAccessToken != "" {
+	if !reflect.DeepEqual(issued.Scopes, []string{"search:read", "users:read"}) || issued.TokenType != domain.TokenUser || issued.AccessToken != "xoxp-user-"+f.suffix || issued.UserID != f.userID || issued.BotID != "" || issued.AuthedUserAccessToken != "" {
 		t.Fatalf("user-only token=%+v", issued)
 	}
 	record, err := f.repository.LookupToken(ctx, "xoxp-user-"+f.suffix)
@@ -156,6 +165,29 @@ func oauthInstallsReuseTheirBotAndRedeemEveryGrantShape(t *testing.T, open opene
 	}
 	if exchanged.InstallerID != f.userID || exchanged.UserID != first.BotUserID || exchanged.WorkspaceName != "Divergence" {
 		t.Fatalf("exchanged token=%+v", exchanged)
+	}
+
+	hook := domain.IncomingWebhook{ID: domain.IncomingWebhookID("Wh-" + f.suffix), WorkspaceID: f.workspaceID, AppID: appID, ConversationID: f.channelID, UserID: first.BotUserID, CreatedAt: now, Enabled: true, SecretHash: domain.HashToken("hook-" + f.suffix)}
+	if err := f.repository.CreateIncomingWebhook(ctx, hook); err != nil {
+		t.Fatal(err)
+	}
+	hooks, err := f.repository.ListDeveloperWebhooks(ctx, f.workspaceID, f.userID, appID)
+	if err != nil || len(hooks) != 1 || hooks[0].ID != hook.ID || hooks[0].Channel == "" || !hooks[0].Enabled {
+		t.Fatalf("webhooks=%+v err=%v", hooks, err)
+	}
+	pending := authorize("pending", "", []string{"chat:write"}, nil)
+	if err := f.repository.UninstallApp(ctx, f.workspaceID, appID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.repository.ExchangeOAuthCode(ctx, verified, pending.Code, "", "xoxb-orphan-"+f.suffix, domain.OAuthToken{TokenType: domain.TokenBot}); !errors.Is(err, store.ErrNotFound) {
+		t.Fatalf("pending code after uninstall: %v", err)
+	}
+	if _, err := f.repository.ExchangeOAuthRefreshToken(ctx, clientID, "secret", exchanged.RefreshToken, "xoxe.orphan-"+f.suffix, "refresh-orphan-"+f.suffix, time.Now().UTC().Add(time.Hour)); !errors.Is(err, store.ErrNotFound) {
+		t.Fatalf("refresh after uninstall: %v", err)
+	}
+	hooks, err = f.repository.ListDeveloperWebhooks(ctx, f.workspaceID, f.userID, appID)
+	if err != nil || len(hooks) != 1 || hooks[0].Enabled {
+		t.Fatalf("uninstalled webhooks=%+v err=%v", hooks, err)
 	}
 }
 

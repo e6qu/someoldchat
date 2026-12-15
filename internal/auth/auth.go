@@ -30,6 +30,8 @@ type Scope string
 const ScopeChatWritePublic Scope = "chat:write.public"
 
 const (
+	ScopeCommands           Scope = "commands"
+	ScopeAppMentionsRead    Scope = "app_mentions:read"
 	ScopeChatWrite          Scope = "chat:write"
 	ScopeChatWriteCustomize Scope = "chat:write.customize"
 	ScopeIncomingWebhook    Scope = "incoming-webhook"
@@ -81,6 +83,7 @@ const (
 	ScopeTeamRead            Scope = "team:read"
 	ScopeTeamPreferencesRead Scope = "team.preferences:read"
 	ScopeEmojiRead           Scope = "emoji:read"
+	ScopeHostingRead         Scope = "hosting:read"
 	ScopeAuthorizationsRead  Scope = "authorizations:read"
 	// links:read receives link_shared, the event an app's unfurl domains
 	// raise (pinned AsyncAPI x-scopes-required); links:write answers it with
@@ -110,7 +113,7 @@ const (
 	ScopeTriggersWrite        Scope = "triggers:write"
 	ScopeTokensBasic          Scope = "tokens.basic"
 	// app_configurations:write lets an app's collaborator change how the app
-	// presents itself, which apps.icon.set needs. Slack grants it to user tokens.
+	// presents itself, which apps.icon.set needs. The service checks ownership separately.
 	ScopeAppConfigurationsWrite  Scope = "app_configurations:write"
 	ScopeAdmin                   Scope = "admin"
 	ScopeAdminUsersRead          Scope = "admin.users:read"
@@ -532,10 +535,11 @@ func multipartToken(r *http.Request, boundary string) string {
 // a scope Slack does not define — survived here with no caller for as long as it
 // did: nothing about a 55-element line makes a wrong member visible.
 //
-// Membership is grounded in the pinned contract: each entry is a scope named by
-// some operation's `token` parameter in
+// This includes interaction and event grants alongside Web API scopes in
 // specs/upstream/slack-api-specs/web-api/slack_web_openapi_v2.json.
 var allScopes = []Scope{
+	ScopeCommands,
+	ScopeAppMentionsRead,
 	ScopeConversationsConnectRead,
 	ScopeConversationsConnectWrite,
 	ScopeConversationsConnectManage,
@@ -584,6 +588,7 @@ var allScopes = []Scope{
 	ScopeTeamRead,
 	ScopeTeamPreferencesRead,
 	ScopeEmojiRead,
+	ScopeHostingRead,
 	ScopeAuthorizationsRead,
 	ScopeLinksRead,
 	ScopeLinksWrite,
@@ -631,6 +636,16 @@ var allScopes = []Scope{
 	ScopeAdminBarriersWrite,
 	ScopeAdminAnalyticsRead,
 	ScopeAuditLogsRead,
+}
+
+// GrantableScope reports membership in the Web API and event scope catalog.
+func GrantableScope(name string) bool {
+	for _, scope := range allScopes {
+		if string(scope) == name {
+			return true
+		}
+	}
+	return false
 }
 
 // AllScopes returns a fresh copy on every call, so a caller that appends to or
@@ -722,7 +737,7 @@ func (s AppStored) Authenticate(r *http.Request) (Principal, error) {
 	for _, scope := range record.Scopes {
 		scopes[Scope(scope)] = struct{}{}
 	}
-	return Principal{AppID: record.AppID, Scopes: scopes}, nil
+	return Principal{AppID: record.AppID, CredentialHash: domain.HashToken(token), Scopes: scopes}, nil
 }
 
 // Authenticate resolves a bearer token to its principal.

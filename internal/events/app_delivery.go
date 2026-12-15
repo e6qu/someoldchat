@@ -14,7 +14,10 @@ import (
 // per-app position used to hold the retry state, so one failing callback parked
 // every later event for that app until its retries ran out.
 type AppEventClaim struct {
-	Record Record
+	// SocketCallbacks preserves per-callback subscriptions and authorizations
+	// when one record produces multiple event types. Never persisted.
+	SocketCallbacks [][]byte
+	Record          Record
 	// Attempt counts the deliveries of this record the app was already sent
 	// and did not accept. It is the X-Slack-Retry-Num of the next delivery;
 	// zero means this is the first. Failures on this side of the delivery never
