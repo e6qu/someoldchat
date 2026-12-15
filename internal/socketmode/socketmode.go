@@ -122,6 +122,19 @@ type OpenResult struct {
 // Open issues a single-use connection ticket for appID. origin is the
 // scheme://host the client called apps.connections.open on.
 func (s Service) Open(ctx context.Context, appID domain.AppID, origin string) (OpenResult, error) {
+	return s.open(ctx, appID, origin, "")
+}
+
+// OpenForToken binds a public ticket to the credential used at
+// apps.connections.open. Only the random ticket ID is sent to the client.
+func (s Service) OpenForToken(ctx context.Context, appID domain.AppID, origin, credentialHash string) (OpenResult, error) {
+	if credentialHash == "" {
+		return OpenResult{}, store.ErrNotFound
+	}
+	return s.open(ctx, appID, origin, credentialHash)
+}
+
+func (s Service) open(ctx context.Context, appID domain.AppID, origin, credentialHash string) (OpenResult, error) {
 	if s.Store == nil {
 		return OpenResult{}, errors.New("Socket Mode requires a connection store")
 	}
@@ -143,7 +156,7 @@ func (s Service) Open(ctx context.Context, appID domain.AppID, origin string) (O
 	if err != nil {
 		return OpenResult{}, err
 	}
-	connection := domain.SocketModeConnection{ID: id, AppID: appID, ExpiresAt: time.Now().UTC().Add(connectionLifetime)}
+	connection := domain.SocketModeConnection{ID: id, AppID: appID, CredentialHash: credentialHash, ExpiresAt: time.Now().UTC().Add(connectionLifetime)}
 	if err := s.Store.CreateSocketModeConnection(ctx, connection); err != nil {
 		return OpenResult{}, err
 	}

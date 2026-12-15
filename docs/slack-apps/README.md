@@ -103,7 +103,8 @@ be tested with `conversations.history` using Relay's bot token. Expect
 `missing_scope` because Relay has no history permission.
 
 Stop Relay with Ctrl+C. Disable the webhook to test a rejected POST, revoke the
-app-level token to prevent new connections, then use **Remove from workspace**
+app-level token to prevent new connections and stop existing sockets at their
+next ten-second lease renewal, then use **Remove from workspace**
 to uninstall. Uninstall revokes installation credentials and removes hosted
 datastore items. The developer definition and app-level tokens are separate.
 Delete the definition when finished and unset the three secret variables.

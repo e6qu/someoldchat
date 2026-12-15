@@ -163,6 +163,17 @@ func TestAppsConnectionsOpenUsesAppTokenAndCreatesSingleUseConnection(t *testing
 	if !body.OK || !strings.Contains(body.URL, "connection_id=") {
 		t.Fatalf("body=%+v", body)
 	}
+	ticket, err := url.Parse(body.URL)
+	if err != nil || strings.Contains(body.URL, domain.HashToken("xapp-test")) {
+		t.Fatalf("invalid public ticket: %v", err)
+	}
+	if err := store.RevokeAppToken(context.Background(), "xapp-test"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.ConsumeSocketModeConnection(context.Background(), ticket.Query().Get("connection_id")); err == nil {
+		t.Fatal("connected with a ticket from a revoked app token")
+	}
+
 }
 
 func TestOpenIDConnectMethodsExchangeAndReturnUserInfo(t *testing.T) {

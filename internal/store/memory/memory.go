@@ -6631,11 +6631,28 @@ func (s *Store) ConsumeRTMConnection(_ context.Context, id string) (domain.RTMCo
 	return value, nil
 }
 
+// socketCredentialActive is called while holding s.mu. Seeded credentials
+// may represent an operator-provisioned app without a developer manifest.
+func (s *Store) socketCredentialActive(value domain.SocketModeConnection) bool {
+	if value.CredentialHash == "" {
+		return true
+	}
+	credential, ok := s.appTokens[value.CredentialHash]
+	if !ok || credential.Revoked || credential.AppID != value.AppID || !slices.Contains(credential.Scopes, "connections:write") {
+		return false
+	}
+	app := s.apps[value.AppID]
+	return credential.IssuedAt.IsZero() || app.SocketModeEnabled && !app.Deleted
+}
+
 func (s *Store) CreateSocketModeConnection(_ context.Context, value domain.SocketModeConnection) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if value.ID == "" || value.AppID == "" || !value.ExpiresAt.After(time.Now().UTC()) {
 		return store.InvalidArgument("invalid Socket Mode connection")
+	}
+	if !s.socketCredentialActive(value) {
+		return store.ErrNotFound
 	}
 	if _, exists := s.socketConnections[value.ID]; exists {
 		return store.ErrAlreadyExists
@@ -6659,7 +6676,7 @@ func (s *Store) ConsumeSocketModeConnection(_ context.Context, id string) (domai
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	value, exists := s.socketConnections[id]
-	if !exists || s.socketConnectionActive[id] || !value.ExpiresAt.After(time.Now().UTC()) {
+	if !exists || s.socketConnectionActive[id] || !value.ExpiresAt.After(time.Now().UTC()) || !s.socketCredentialActive(value) {
 		if exists && !value.ExpiresAt.After(time.Now().UTC()) {
 			delete(s.socketConnections, id)
 			delete(s.socketConnectionActive, id)
@@ -6681,6 +6698,7 @@ func (s *Store) ConsumeSocketModeConnection(_ context.Context, id string) (domai
 		return domain.SocketModeConnection{}, store.ErrSocketModeConnectionLimit
 	}
 	s.socketConnectionActive[id] = true
+	value.CredentialHash = ""
 	return value, nil
 }
 
@@ -6693,7 +6711,7 @@ func (s *Store) RenewSocketModeConnection(_ context.Context, id string, expiresA
 	value, exists := s.socketConnections[id]
 	// An expired connection has already given up its slot, so a replacement may
 	// have been admitted; reviving it would exceed the concurrency limit.
-	if !exists || !s.socketConnectionActive[id] || !value.ExpiresAt.After(time.Now().UTC()) {
+	if !exists || !s.socketConnectionActive[id] || !value.ExpiresAt.After(time.Now().UTC()) || !s.socketCredentialActive(value) {
 		return store.ErrNotFound
 	}
 	value.ExpiresAt = expiresAt.UTC()

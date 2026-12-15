@@ -737,7 +737,7 @@ func (s AppStored) Authenticate(r *http.Request) (Principal, error) {
 	for _, scope := range record.Scopes {
 		scopes[Scope(scope)] = struct{}{}
 	}
-	return Principal{AppID: record.AppID, Scopes: scopes}, nil
+	return Principal{AppID: record.AppID, CredentialHash: domain.HashToken(token), Scopes: scopes}, nil
 }
 
 // Authenticate resolves a bearer token to its principal.

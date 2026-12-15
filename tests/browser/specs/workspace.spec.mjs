@@ -6157,7 +6157,6 @@ async function installInteractiveApp(page, request) {
 }
 
 async function runGlobalShortcut(page, app, name) {
-  await page.goto(`/app?channel=${CHANNEL}`);
   // Shortcuts are one level down, in the composer's ＋ menu, as in Slack.
   await page.locator('#composer').getByRole('button', { name: 'Attach' }).click();
   await page.getByRole('menuitem', { name: 'Shortcuts', exact: true }).click();
@@ -6214,6 +6213,7 @@ test('[APP-04 APP-07 A11Y-01] a global shortcut opens an app modal that validate
     return {};
   });
   try {
+    await page.goto(`/app?channel=${CHANNEL}`);
     await runGlobalShortcut(page, app, 'File a report');
     const modal = page.getByRole('dialog', { name: 'File a report' });
     await expect(modal).toBeVisible();
@@ -6239,7 +6239,10 @@ test('[APP-04 APP-07 A11Y-01] a global shortcut opens an app modal that validate
     expect(submissions.at(-1).summary.value.value).toBe('The nightly build is broken');
 
     // Closing is the member's action: the modal goes away at once and the app,
-    // which asked for notify_on_close, is told with view_closed.
+    // which asked for notify_on_close, is told with view_closed. Reopen
+    // from the channel the app returned us to. A second goto here raced
+    // the live view submission and masked a broken return journey.
+    await expect(page).toHaveURL(`/app?channel=${CHANNEL}`);
     await runGlobalShortcut(page, app, 'File a report');
     await expect(page.getByRole('dialog', { name: 'File a report' })).toBeVisible();
     await page.getByRole('dialog', { name: 'File a report' }).getByRole('button', { name: 'Cancel' }).click();
@@ -6286,6 +6289,7 @@ test('[APP-04 APP-07] a legacy dialog loads external options, shows the app\'s e
     return {};
   });
   try {
+    await page.goto(`/app?channel=${CHANNEL}`);
     await runGlobalShortcut(page, app, 'Open a ticket');
     const dialog = page.getByRole('dialog', { name: 'Open a ticket' });
     await expect(dialog).toBeVisible();

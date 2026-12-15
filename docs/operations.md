@@ -201,7 +201,19 @@ replacement process resumes after the last confirmed event instead of depending
 on process memory. Up to ten connections per app may be active; an eleventh
 `apps.connections.open` is answered with HTTP 429, `Retry-After`, and
 `ratelimited`, which official clients retry. Each active connection renews its
-durable lease and releases it when the WebSocket closes.
+durable lease every ten seconds and releases it when the WebSocket closes.
+
+The lease stores a digest of the app token used to obtain that URL. Revoking
+a token invalidates its unused tickets and prevents the next renewal of its
+open connections. Connections opened with other tokens continue to run.
+Disabling Socket Mode also stops renewals for tokens issued in Developer apps.
+Operator-seeded credentials can serve integrations without a developer manifest.
+
+Schema 223 expires pre-upgrade tickets because they have no token binding.
+Expect clients to reconnect during the migration. Upgrade the chat service
+and web processes together so every issuer forwards the credential digest
+over gRPC. [Relay](slack-apps/README.md) exercises the reconnect path by
+restarting the example and obtaining a new ticket.
 
 The connection URL follows the origin the client called
 `apps.connections.open` on, so no configuration is needed behind a

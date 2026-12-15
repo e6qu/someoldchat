@@ -5328,9 +5328,12 @@ type RTMConnection struct {
 }
 
 type SocketModeConnection struct {
-	ID        string
-	AppID     AppID
-	ExpiresAt time.Time
+	// CredentialHash binds the ticket and subsequent lease renewals to the
+	// app-level credential. Only internal, preauthenticated tickets omit it.
+	CredentialHash string `json:"-"`
+	ID             string
+	AppID          AppID
+	ExpiresAt      time.Time
 }
 
 const SocketModeConnectionLimit = 10

@@ -611,7 +611,7 @@ func (s lastActiveScan) Scan(value any) error {
 	return nil
 }
 
-const schemaVersion = 222
+const schemaVersion = 223
 
 // storedTimestampColumns lists every TEXT column that holds an encoded instant.
 // Each of them takes part in an ORDER BY, a keyset-pagination predicate, a
@@ -3605,6 +3605,24 @@ func (s *Store) migrateOn(ctx context.Context, db queryExecutor) error {
 			return fmt.Errorf("migrate assistant threads: %w", err)
 		}
 	}
+	// --- schema 223: bind Socket Mode leases to their app credential ---
+	if version < 223 {
+		columns, err := s.tableColumns(ctx, db, "socket_mode_connections")
+		if err != nil {
+			return err
+		}
+		if !columns["credential_hash"] {
+			// A ticket from an older deployment cannot prove which token
+			// opened it. Force those transient connections to reconnect.
+			if _, err := db.ExecContext(ctx, `DELETE FROM socket_mode_connections`); err != nil {
+				return fmt.Errorf("expire unbound sockets: %w", err)
+			}
+			if _, err := db.ExecContext(ctx, `ALTER TABLE socket_mode_connections ADD COLUMN credential_hash TEXT NOT NULL DEFAULT ''`); err != nil {
+				return fmt.Errorf("bind socket credentials: %w", err)
+			}
+		}
+	}
+	// --- end schema 223 ---
 	// --- schema 222: app-reported connection state ---
 	if version < 222 {
 		if _, err := db.ExecContext(ctx, `CREATE TABLE IF NOT EXISTS app_user_connections (
@@ -12649,6 +12667,16 @@ func (s *Store) CreateSocketModeConnection(ctx context.Context, value domain.Soc
 	return underContention(ctx, func() error { return s.createSocketModeConnectionOnce(ctx, value) })
 }
 
+// Public tickets name an app-level token. A later revocation must also
+// prevent consuming an unused ticket and renewing an already active lease.
+// issued_at = 0 denotes an operator-provisioned credential.
+const liveSocketTokens = `SELECT t.token_hash, t.app_id FROM app_tokens t
+	WHERE t.revoked = 0 AND (' ' || t.scopes || ' ') LIKE '% connections:write %'
+	AND (t.issued_at = 0 OR EXISTS (SELECT 1 FROM slack_apps a
+		WHERE a.id = t.app_id AND a.deleted = 0 AND a.socket_mode_enabled = 1))`
+const liveSocketTicket = `(credential_hash = '' OR EXISTS (SELECT 1 FROM (` + liveSocketTokens + `) AS live
+	WHERE live.token_hash = socket_mode_connections.credential_hash AND live.app_id = socket_mode_connections.app_id))`
+
 func (s *Store) createSocketModeConnectionOnce(ctx context.Context, value domain.SocketModeConnection) error {
 	// s.now(), not the wall clock: the admission decision two lines down is made
 	// against the injected clock, and a validation that disagrees with it makes
@@ -12678,7 +12706,16 @@ func (s *Store) createSocketModeConnectionOnce(ctx context.Context, value domain
 	if active >= domain.SocketModeConnectionLimit {
 		return store.ErrSocketModeConnectionLimit
 	}
-	_, err = tx.ExecContext(ctx, `INSERT INTO socket_mode_connections(id, app_id, expires_at) VALUES (?, ?, ?)`, value.ID, value.AppID, value.ExpiresAt.UTC().UnixNano())
+	if value.CredentialHash != "" {
+		var valid int
+		if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM (`+liveSocketTokens+`) AS live WHERE token_hash = ? AND app_id = ?`, value.CredentialHash, value.AppID).Scan(&valid); err != nil {
+			return err
+		}
+		if valid == 0 {
+			return store.ErrNotFound
+		}
+	}
+	_, err = tx.ExecContext(ctx, `INSERT INTO socket_mode_connections(id, app_id, expires_at, credential_hash) VALUES (?, ?, ?, ?)`, value.ID, value.AppID, value.ExpiresAt.UTC().UnixNano(), value.CredentialHash)
 	if err != nil {
 		return classify(err)
 	}
@@ -12743,7 +12780,7 @@ func (s *Store) consumeSocketModeConnectionOnce(ctx context.Context, id string) 
 	}
 	var value domain.SocketModeConnection
 	var expiresAt, consumedAt int64
-	if err := tx.QueryRowContext(ctx, `SELECT id, app_id, expires_at, consumed_at FROM socket_mode_connections WHERE id = ?`, id).Scan(&value.ID, &value.AppID, &expiresAt, &consumedAt); err != nil {
+	if err := tx.QueryRowContext(ctx, `SELECT id, app_id, expires_at, consumed_at FROM socket_mode_connections WHERE id = ? AND `+liveSocketTicket, id).Scan(&value.ID, &value.AppID, &expiresAt, &consumedAt); err != nil {
 		return domain.SocketModeConnection{}, translateNotFound(err)
 	}
 	value.ExpiresAt = time.Unix(0, expiresAt).UTC()
@@ -12785,7 +12822,7 @@ func (s *Store) RenewSocketModeConnection(ctx context.Context, id string, expire
 	// An already-expired connection must not be resurrected: its slot has been
 	// released, so a replacement may already have been admitted and reviving this
 	// one would put the app over the concurrent-connection limit.
-	result, err := s.db.ExecContext(ctx, `UPDATE socket_mode_connections SET expires_at = ? WHERE id = ? AND consumed_at > 0 AND expires_at > ?`, expiresAt.UTC().UnixNano(), id, s.now().UnixNano())
+	result, err := s.db.ExecContext(ctx, `UPDATE socket_mode_connections SET expires_at = ? WHERE id = ? AND consumed_at > 0 AND expires_at > ? AND `+liveSocketTicket, expiresAt.UTC().UnixNano(), id, s.now().UnixNano())
 	if err != nil {
 		return err
 	}

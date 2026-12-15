@@ -958,7 +958,11 @@ func (h Handler) appsConnectionsOpen(w http.ResponseWriter, r *http.Request) {
 	// (X-Forwarded-Proto included), so an SDK pointed at a TLS-terminating
 	// proxy is handed a wss:// URL on the same host. An operator-configured
 	// Socket Mode host still wins.
-	result, err := h.socketMode.Open(r.Context(), principal.AppID, requestOrigin(r))
+	result, err := h.socketMode.OpenForToken(r.Context(), principal.AppID, requestOrigin(r), principal.CredentialHash)
+	if errors.Is(err, store.ErrNotFound) {
+		writeError(w, "invalid_auth")
+		return
+	}
 	if errors.Is(err, store.ErrSocketModeConnectionLimit) {
 		// Holding the maximum number of connections is a temporary condition
 		// that clears when one closes. It used to fall through to fatal_error,

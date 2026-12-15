@@ -595,7 +595,7 @@ func (r Remote) ConsumeRTMConnection(ctx context.Context, id string) (domain.RTM
 }
 
 func (r Remote) CreateSocketModeConnection(ctx context.Context, value domain.SocketModeConnection) error {
-	_, err := r.rtm.CreateSocketModeConnection(ctx, &chatv1.SocketModeConnectionRequest{AppId: string(value.AppID), Id: value.ID, ExpiresAtUnixNano: value.ExpiresAt.UnixNano()})
+	_, err := r.rtm.CreateSocketModeConnection(ctx, &chatv1.SocketModeConnectionRequest{CredentialHash: value.CredentialHash, AppId: string(value.AppID), Id: value.ID, ExpiresAtUnixNano: value.ExpiresAt.UnixNano()})
 	return err
 }
 
@@ -9099,7 +9099,7 @@ func (s *Server) ConsumeConnection(ctx context.Context, input *chatv1.RTMConnect
 }
 
 func (s *Server) CreateSocketModeConnection(ctx context.Context, input *chatv1.SocketModeConnectionRequest) (*chatv1.SocketModeConnection, error) {
-	value := domain.SocketModeConnection{ID: input.GetId(), AppID: domain.AppID(input.GetAppId()), ExpiresAt: time.Unix(0, input.GetExpiresAtUnixNano()).UTC()}
+	value := domain.SocketModeConnection{CredentialHash: input.GetCredentialHash(), ID: input.GetId(), AppID: domain.AppID(input.GetAppId()), ExpiresAt: time.Unix(0, input.GetExpiresAtUnixNano()).UTC()}
 	if err := s.implementation.CreateSocketModeConnection(ctx, value); err != nil {
 		return nil, mapError(err)
 	}
