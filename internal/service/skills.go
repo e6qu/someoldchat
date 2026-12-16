@@ -86,7 +86,7 @@ func (m Messages) SkillCatalog(ctx context.Context, q domain.SkillRequest) ([]do
 					return nil, store.InvalidArgument("unknown skill filter")
 				}
 			}
-			out = append(out, skillView(v, byID))
+			out = append(out, skillView(v, byID, q.Actor))
 		}
 		slices.SortFunc(out, func(a, b domain.Skill) int { return cmp.Compare(a.ID, b.ID) })
 		return out, nil
@@ -215,10 +215,11 @@ func (m Messages) SkillCatalog(ctx context.Context, q domain.SkillRequest) ([]do
 	if err != nil {
 		return nil, err
 	}
-	return []domain.Skill{skillView(v, byID)}, nil
+	return []domain.Skill{skillView(v, byID, q.Actor)}, nil
 }
 
-func skillView(v domain.Skill, all map[string]domain.Skill) domain.Skill {
+func skillView(v domain.Skill, all map[string]domain.Skill, actor domain.UserID) domain.Skill {
+	v.InheritedOnly = v.Enabled && !slices.Contains(v.Library, actor)
 	v.Library = nil
 	v.Version = 0
 	v.Items = slices.DeleteFunc(v.Items, func(id string) bool { _, exists := all[id]; return !exists })
@@ -292,5 +293,5 @@ func (m Messages) createSkill(ctx context.Context, q domain.SkillRequest, existi
 		return nil, err
 	}
 	v.Enabled = true
-	return []domain.Skill{skillView(v, existing)}, nil
+	return []domain.Skill{skillView(v, existing, q.Actor)}, nil
 }

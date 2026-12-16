@@ -4335,6 +4335,12 @@ func (h Handler) assistantSearchContext(w http.ResponseWriter, r *http.Request) 
 		writeError(w, err.Error())
 		return
 	}
+	if h.Limiter != nil {
+		if wait, limited := h.Limiter.takeAssistantSearch(r.Context(), principal); limited {
+			writeRateLimited(w, wait)
+			return
+		}
+	}
 	page, err := h.Messages.AssistantSearchContext(r.Context(), principal.WorkspaceID, principal.UserID, query, request)
 	if err != nil {
 		writeError(w, mapServiceError(err, "team_not_found"))

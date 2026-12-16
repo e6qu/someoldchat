@@ -14,7 +14,7 @@ type Skill struct {
 	Groups                              []string
 	Created, Updated, Version           int64
 	Library                             []UserID
-	Enabled                             bool `json:"-"`
+	Enabled, InheritedOnly              bool `json:"-"`
 }
 
 type SkillRequest struct {

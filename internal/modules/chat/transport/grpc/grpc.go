@@ -15491,7 +15491,7 @@ func (r Remote) SkillCatalog(ctx context.Context, q domain.SkillRequest) ([]doma
 	}
 	result := make([]domain.Skill, 0, len(out.GetSkills()))
 	for _, v := range out.GetSkills() {
-		result = append(result, domain.Skill{ID: v.Id, Owner: domain.UserID(v.Owner), Set: v.IsSet, Name: v.Name, Description: v.Description, Category: v.Category, Prompt: v.Prompt, Instructions: v.Instructions, Items: v.Items, Official: v.Official, AutoEnable: v.AutoEnable, Groups: v.Groups, Created: v.Created, Updated: v.Updated, Enabled: v.Enabled})
+		result = append(result, domain.Skill{ID: v.Id, Owner: domain.UserID(v.Owner), Set: v.IsSet, Name: v.Name, Description: v.Description, Category: v.Category, Prompt: v.Prompt, Instructions: v.Instructions, Items: v.Items, Official: v.Official, AutoEnable: v.AutoEnable, Groups: v.Groups, Created: v.Created, Updated: v.Updated, Enabled: v.Enabled, InheritedOnly: v.InheritedOnly})
 	}
 	return result, nil
 }
@@ -15503,7 +15503,7 @@ func (s *Server) SkillCatalog(ctx context.Context, in *chatv1.SkillRequest) (*ch
 	}
 	out := &chatv1.SkillPage{}
 	for _, v := range skills {
-		out.Skills = append(out.Skills, &chatv1.Skill{Id: v.ID, Owner: string(v.Owner), IsSet: v.Set, Name: v.Name, Description: v.Description, Category: v.Category, Prompt: v.Prompt, Instructions: v.Instructions, Items: v.Items, Official: v.Official, AutoEnable: v.AutoEnable, Groups: v.Groups, Created: v.Created, Updated: v.Updated, Enabled: v.Enabled})
+		out.Skills = append(out.Skills, &chatv1.Skill{Id: v.ID, Owner: string(v.Owner), IsSet: v.Set, Name: v.Name, Description: v.Description, Category: v.Category, Prompt: v.Prompt, Instructions: v.Instructions, Items: v.Items, Official: v.Official, AutoEnable: v.AutoEnable, Groups: v.Groups, Created: v.Created, Updated: v.Updated, Enabled: v.Enabled, InheritedOnly: v.InheritedOnly})
 	}
 	return out, nil
 }

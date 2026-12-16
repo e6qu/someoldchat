@@ -8,57 +8,58 @@ import "sameoldchat/chat/v1/app_permissions.proto";
 import "sameoldchat/chat/v1/messages.proto";
 
 message Skill {
- string id = 1;
- string owner = 2;
- bool is_set = 3;
- string name = 4;
- string description = 5;
- string instructions = 6;
- string category = 7;
- string prompt = 8;
- repeated string items = 9;
- bool official = 10;
- string auto_enable = 11;
- repeated string groups = 12;
- int64 created = 13;
- int64 updated = 14;
- bool enabled = 15;
+  string id = 1;
+  string owner = 2;
+  bool is_set = 3;
+  string name = 4;
+  string description = 5;
+  string instructions = 6;
+  string category = 7;
+  string prompt = 8;
+  repeated string items = 9;
+  bool official = 10;
+  string auto_enable = 11;
+  repeated string groups = 12;
+  int64 created = 13;
+  int64 updated = 14;
+  bool enabled = 15;
+  bool inherited_only = 16;
 }
 
 message SkillRequest {
- string workspace = 1;
- string actor = 2;
- string action = 3;
- bool is_set = 4;
- string id = 5;
- string name = 6;
- string description = 7;
- string instructions = 8;
- string category = 9;
- string prompt = 10;
- repeated string items = 11;
- string auto_enable = 12;
- repeated string groups = 13;
- string filter = 14;
- repeated string fields = 15;
+  string workspace = 1;
+  string actor = 2;
+  string action = 3;
+  bool is_set = 4;
+  string id = 5;
+  string name = 6;
+  string description = 7;
+  string instructions = 8;
+  string category = 9;
+  string prompt = 10;
+  repeated string items = 11;
+  string auto_enable = 12;
+  repeated string groups = 13;
+  string filter = 14;
+  repeated string fields = 15;
 }
 
 message SkillPage { repeated Skill skills = 1; }
 
 message AppAccessRequest {
- string app_id = 1;
- string workspace_id = 2;
- string actor = 3;
- string configuration_token = 4;
- string manager = 5;
- string action = 6;
- string target = 7;
+  string app_id = 1;
+  string workspace_id = 2;
+  string actor = 3;
+  string configuration_token = 4;
+  string manager = 5;
+  string action = 6;
+  string target = 7;
 }
 
 message AppAccess {
- repeated string collaborators = 1;
- string manager = 2;
- int64 version = 3;
+  repeated string collaborators = 1;
+  string manager = 2;
+  int64 version = 3;
 }
 
 message AppConfigurationTokenRequest {

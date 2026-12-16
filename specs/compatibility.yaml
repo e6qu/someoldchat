@@ -3944,8 +3944,10 @@ decisions:
       predates use the cited tier from their reference page, including Tier 2
       for apps.user.connection.bulkUpdate and apps.user.connection.requestAuth.
       assistant.search.context uses the standard ten requests per minute
-      per credential with a burst of ten. Separate workspace and user
-      budgets and higher enterprise limits are not modeled.
+      per app for both the user and the workspace, including paged
+      searches. Burst sizes of ten per user and twenty per workspace
+      are local choices. The pre-authentication throttle remains in
+      effect. Higher enterprise and unpublished daily limits are absent.
       admin.analytics.messages.metadata and oauth.v2.user.access name
       special limits without publishing numbers. They retain the local
       default of 100 per minute pending evidence.

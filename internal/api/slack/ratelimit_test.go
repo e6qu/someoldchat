@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/sameoldchat/sameoldchat/internal/auth"
 	"github.com/sameoldchat/sameoldchat/internal/domain"
 	"github.com/sameoldchat/sameoldchat/internal/store/memory"
 )
@@ -462,4 +463,47 @@ func TestSharedRateLimiterServesACallItCannotDecide(t *testing.T) {
 	if response := limitedRequest(t, wrapped, http.MethodPost, "/api/users.list", "xoxb-one", "", ""); response.Code != http.StatusOK || passed != 1 {
 		t.Fatalf("status=%d passed=%d, want the call served", response.Code, passed)
 	}
+}
+
+func TestAssistantSearchSharesBudgetsAcrossTokensAndReplicas(t *testing.T) {
+	h, s := testHandlerValueAs(true, domain.TokenUser, auth.ScopeSearchRead)
+	s.SeedUser(domain.User{ID: "U3", WorkspaceID: "T1", Name: "carol"})
+	for token, user := range map[string]domain.UserID{"replacement": "U1", "bob": "U2", "carol": "U3"} {
+		if err := s.SeedToken(t.Context(), token, domain.TokenRecord{WorkspaceID: "T1", UserID: user, AppID: "A1", TokenType: domain.TokenUser, Scopes: []string{string(auth.ScopeSearchRead)}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	shared := &storeRateTokens{store: s, now: time.Unix(1_700_000_000, 0).UTC()}
+	replica := func() http.Handler {
+		h.Limiter = NewSharedRateLimiter(shared, nil)
+		mux := http.NewServeMux()
+		h.Register(mux)
+		return mux
+	}
+	first, second := replica(), replica()
+	search := func(server http.Handler, token string, want int) {
+		t.Helper()
+		response := limitedRequest(t, server, http.MethodPost, "/api/assistant.search.context", token, "query=hello", "application/x-www-form-urlencoded")
+		if response.Code != want || (want == http.StatusOK && !strings.Contains(response.Body.String(), `"ok":true`)) {
+			t.Fatalf("%s: status=%d body=%s", token, response.Code, response.Body)
+		}
+		if want == http.StatusTooManyRequests && response.Header().Get("Retry-After") != "6" {
+			t.Fatalf("wrong retry interval: %s", response.Header().Get("Retry-After"))
+		}
+	}
+	for range 10 {
+		search(first, "token", http.StatusOK)
+	}
+	search(second, "replacement", http.StatusTooManyRequests)
+	for range 10 {
+		search(second, "bob", http.StatusOK)
+	}
+	search(first, "carol", http.StatusTooManyRequests)
+	for _, p := range []auth.Principal{{WorkspaceID: "T2", AppID: "A1", UserID: "U1"}, {WorkspaceID: "T1", AppID: "A2", UserID: "U1"}} {
+		if _, limited := h.Limiter.takeAssistantSearch(t.Context(), p); limited {
+			t.Fatal("search throttle crossed an app or workspace boundary")
+		}
+	}
+	shared.now = shared.now.Add(6 * time.Second)
+	search(second, "carol", http.StatusOK)
 }

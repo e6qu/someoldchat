@@ -38,6 +38,7 @@ type Skill struct {
 	Created       int64                  `protobuf:"varint,13,opt,name=created,proto3" json:"created,omitempty"`
 	Updated       int64                  `protobuf:"varint,14,opt,name=updated,proto3" json:"updated,omitempty"`
 	Enabled       bool                   `protobuf:"varint,15,opt,name=enabled,proto3" json:"enabled,omitempty"`
+	InheritedOnly bool                   `protobuf:"varint,16,opt,name=inherited_only,json=inheritedOnly,proto3" json:"inherited_only,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -173,6 +174,13 @@ func (x *Skill) GetUpdated() int64 {
 func (x *Skill) GetEnabled() bool {
 	if x != nil {
 		return x.Enabled
+	}
+	return false
+}
+
+func (x *Skill) GetInheritedOnly() bool {
+	if x != nil {
+		return x.InheritedOnly
 	}
 	return false
 }
@@ -4784,7 +4792,7 @@ var File_sameoldchat_chat_v1_apps_proto protoreflect.FileDescriptor
 
 const file_sameoldchat_chat_v1_apps_proto_rawDesc = "" +
 	"\n" +
-	"\x1esameoldchat/chat/v1/apps.proto\x12\x13sameoldchat.chat.v1\x1a)sameoldchat/chat/v1/app_permissions.proto\x1a\"sameoldchat/chat/v1/messages.proto\"\x8b\x03\n" +
+	"\x1esameoldchat/chat/v1/apps.proto\x12\x13sameoldchat.chat.v1\x1a)sameoldchat/chat/v1/app_permissions.proto\x1a\"sameoldchat/chat/v1/messages.proto\"\xb2\x03\n" +
 	"\x05Skill\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05owner\x18\x02 \x01(\tR\x05owner\x12\x15\n" +
@@ -4802,7 +4810,8 @@ const file_sameoldchat_chat_v1_apps_proto_rawDesc = "" +
 	"\x06groups\x18\f \x03(\tR\x06groups\x12\x18\n" +
 	"\acreated\x18\r \x01(\x03R\acreated\x12\x18\n" +
 	"\aupdated\x18\x0e \x01(\x03R\aupdated\x12\x18\n" +
-	"\aenabled\x18\x0f \x01(\bR\aenabled\"\x8e\x03\n" +
+	"\aenabled\x18\x0f \x01(\bR\aenabled\x12%\n" +
+	"\x0einherited_only\x18\x10 \x01(\bR\rinheritedOnly\"\x8e\x03\n" +
 	"\fSkillRequest\x12\x1c\n" +
 	"\tworkspace\x18\x01 \x01(\tR\tworkspace\x12\x14\n" +
 	"\x05actor\x18\x02 \x01(\tR\x05actor\x12\x16\n" +
