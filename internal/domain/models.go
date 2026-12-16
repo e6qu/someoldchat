@@ -3431,6 +3431,8 @@ type TodoPage struct {
 // item to To-dos ask for. SourceChannel and SourceTimestamp name a message
 // the member can read; both or neither.
 type TodoRequest struct {
+	// RequireUnsaved applies the Web API's one-save-per-message rule.
+	RequireUnsaved  bool
 	Title           string
 	Details         string
 	SourceChannel   ConversationID

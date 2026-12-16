@@ -53,7 +53,7 @@ func (r Remote) CreateTodo(ctx context.Context, workspaceID domain.WorkspaceID, 
 	out, err := r.todos.CreateTodo(ctx, &chatv1.CreateTodoRequest{
 		WorkspaceId: string(workspaceID), UserId: string(userID), Title: request.Title, Details: request.Details,
 		SourceChannelId: string(request.SourceChannel), SourceTimestamp: string(request.SourceTimestamp),
-		Reminder: encodeProtoReminderTiming(request.Reminder), DateDue: request.DateDue,
+		Reminder: encodeProtoReminderTiming(request.Reminder), DateDue: request.DateDue, RequireUnsaved: request.RequireUnsaved,
 	})
 	if err != nil {
 		return domain.Todo{}, err
@@ -209,7 +209,7 @@ func (s *Server) CreateTodo(ctx context.Context, input *chatv1.CreateTodoRequest
 	todo, err := s.implementation.CreateTodo(ctx, domain.WorkspaceID(input.GetWorkspaceId()), domain.UserID(input.GetUserId()), domain.TodoRequest{
 		Title: input.GetTitle(), Details: input.GetDetails(),
 		SourceChannel: domain.ConversationID(input.GetSourceChannelId()), SourceTimestamp: domain.MessageTimestamp(input.GetSourceTimestamp()),
-		Reminder: decodeProtoReminderTiming(input.GetReminder()), DateDue: input.GetDateDue(),
+		Reminder: decodeProtoReminderTiming(input.GetReminder()), DateDue: input.GetDateDue(), RequireUnsaved: input.GetRequireUnsaved(),
 	})
 	if err != nil {
 		return nil, mapError(err)

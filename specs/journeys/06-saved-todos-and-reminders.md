@@ -124,8 +124,10 @@ The channel command and the API share that interpretation.
 
 Slack began retiring `reminders.add`, `reminders.complete`,
 `reminders.delete`, `reminders.info`, and `reminders.list` in March 2023 and
-describes them as degraded or useless. They are a legacy app compatibility
-surface, not the backing store for To-dos or Saved.
+describes them as degraded or non-functional. They retain their legacy store.
+The [to-do API](https://docs.slack.dev/reference/methods/todos.list/) shares
+member-owned to-dos with the client. A snoozed item defers due reminders until
+its wake time. The member can wake it from the More actions menu.
 
 Where retained, each method follows its current official request, response, and
 error contract and is qualified through current official Node, Python, and Java

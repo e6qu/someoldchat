@@ -239,12 +239,30 @@ func (s *Store) insertTodoLocked(todo domain.Todo) error {
 	return nil
 }
 
-func (s *Store) CreateTodo(_ context.Context, todo domain.Todo, event events.Event) error {
+func (s *Store) CreateTodo(ctx context.Context, todo domain.Todo, event events.Event) error {
+	return s.createTodo(ctx, todo, event, false)
+}
+func (s *Store) CreateUnsavedMessageTodo(ctx context.Context, todo domain.Todo, event events.Event) error {
+	return s.createTodo(ctx, todo, event, true)
+}
+func (s *Store) createTodo(ctx context.Context, todo domain.Todo, event events.Event, requireUnsaved bool) error {
 	if !todo.Valid() {
 		return store.InvalidArgument("to-do is invalid")
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if requireUnsaved && todo.Source.Set() {
+		for _, item := range s.savedItems {
+			if item.WorkspaceID == todo.WorkspaceID && item.UserID == todo.UserID && item.MessageID == todo.Source.MessageID {
+				return store.ErrAlreadyExists
+			}
+		}
+		for _, item := range s.todos {
+			if item.WorkspaceID == todo.WorkspaceID && item.UserID == todo.UserID && item.Source.MessageID == todo.Source.MessageID {
+				return store.ErrAlreadyExists
+			}
+		}
+	}
 	if err := s.insertTodoLocked(todo); err != nil {
 		return err
 	}

@@ -43,5 +43,6 @@ func TestTodosWebAPI(t *testing.T) {
 	call("/api/todos.list", "sort_direction=desc&cursor="+cursor, "invalid_cursor")
 	ts := call("/api/chat.postMessage", "channel=C1&text=Review", `"ok":true`)["ts"].(string)
 	msg := call("/api/todos.create", "title=ignored&channel_id=C1&message_ts="+ts, `"title":"Review"`)["todo"].(map[string]any)
+	call("/api/todos.create", "channel_id=C1&message_ts="+ts, "already_saved")
 	call("/api/todos.update", "todo_id="+msg["id"].(string)+"&title=override", "title_not_editable")
 }

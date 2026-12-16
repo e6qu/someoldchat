@@ -141,6 +141,13 @@ reminder_help_url='https://slack.com/help/articles/208423427-Set-a-reminder'
 later_help_url='https://slack.com/help/articles/360042650274-Save-messages-and-files-for-later'
 activity_help_url='https://slack.com/help/articles/19693583638803-Get-your-work-done-from-the-Activity-view'
 activity_work_url='https://slack.com/help/articles/19693583638803-Get-your-work-done-from-the-Activity-view'
+app_home_url='https://docs.slack.dev/surfaces/app-home/'
+shortcuts_url='https://docs.slack.dev/interactivity/implementing-shortcuts/'
+interactions_url='https://docs.slack.dev/interactivity/handling-user-interaction/'
+request_auth_url='https://docs.slack.dev/reference/methods/apps.user.connection.requestAuth/'
+manager_url='https://docs.slack.dev/reference/methods/apps.disconnectManager/'
+todos_url='https://docs.slack.dev/reference/methods/todos.list/'
+channel_report_url='https://docs.slack.dev/reference/methods/admin.analytics.channels.metadata/'
 reminder_api_url='https://docs.slack.dev/reference/methods/reminders.add/'
 reminder_list_api_url='https://docs.slack.dev/reference/methods/reminders.list/'
 later_api_url='https://docs.slack.dev/changelog/2023-07-its-later-already-for-stars-and-reminders/'
@@ -204,6 +211,13 @@ fetch "$reminder_help_url" "$work/reminders.html"
 fetch "$later_help_url" "$work/later.html"
 fetch "$activity_help_url" "$work/activity.html"
 fetch "$activity_work_url" "$work/activity-work.html"
+fetch "$app_home_url" "$work/app_home.html"
+fetch "$shortcuts_url" "$work/shortcuts.html"
+fetch "$interactions_url" "$work/interactions.html"
+fetch "$request_auth_url" "$work/request_auth.html"
+fetch "$manager_url" "$work/manager.html"
+fetch "$todos_url" "$work/todos.html"
+fetch "$channel_report_url" "$work/channel_report.html"
 fetch "$reminder_api_url" "$work/reminders-add.html"
 fetch "$reminder_list_api_url" "$work/reminders-list.html"
 fetch "$later_api_url" "$work/later-api.html"
@@ -574,13 +588,29 @@ assert_contains "$work/reminders-add.html" 'No longer supported - reminders cann
 	'[REMIND-API-01] reminders.add user-token targeting retirement' "$reminder_api_url"
 assert_contains "$work/reminders-add.html" 'Available options: daily , weekly , monthly , or yearly .' \
 	'[REMIND-API-01] reminders.add recurrence object' "$reminder_api_url"
-assert_contains "$work/reminders-add.html" 'have become degraded or useless' \
+assert_contains "$work/reminders-add.html" 'Reminder methods are degraded or non-functional.' \
 	'[REMIND-API-01] reminders API retirement state' "$reminder_api_url"
 assert_contains "$work/reminders-list.html" 'non-recurring reminders' \
 	'[REMIND-API-01] only non-recurring reminders carry time and complete_ts' "$reminder_list_api_url"
 assert_contains "$work/later-api.html" 'There are no direct APIs for Save it for Later to integrate with.' \
-	'[LATER-01 REMIND-API-01] saved items and to-dos have no direct app API' "$later_api_url"
+	'[LATER-01 REMIND-API-01] Save it for Later did not expose a direct API' "$later_api_url"
 
+assert_contains "$work/app_home.html" 'a private, one-to-one space in Slack' \
+	'[APP-03] App Home is private to the member' "$app_home_url"
+assert_contains "$work/shortcuts.html" 'retain the context of the source message' \
+	'[APP-04] message shortcuts preserve the source' "$shortcuts_url"
+assert_contains "$work/interactions.html" 'up to 5 times within 30 minutes' \
+	'[APP-06] response URL lifetime and use limit' "$interactions_url"
+assert_contains "$work/request_auth.html" 'Opens or updates a standardized authentication modal' \
+	'[APP-07] authenticate in a modal' "$request_auth_url"
+assert_contains "$work/manager.html" 'it keeps working, but your manager app no longer controls it' \
+	'[APP-09] disconnect preserves the installation' "$manager_url"
+assert_contains "$work/todos.html" 'returns the to-dos of the user who authorized the token' \
+	'[LATER-02] the to-do list belongs to the user who authorized the token' "$todos_url"
+assert_contains "$work/channel_report.html" 'need permission to view private channel analytics' \
+	'[ADMIN-03] private analytics require permission' "$channel_report_url"
+assert_contains "$work/apps-guide.html" 'apps installed to your workspaces by other members' \
+	'[APP-01] members can browse apps installed by others' "$apps_guide_url"
 # Slack's current reference is the API this project implements, so a method
 # or event Slack adds or retires is a change to adopt. The pinned catalogs in
 # specs/upstream/slack-reference are compared with the reference sitemap, and

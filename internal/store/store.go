@@ -1314,6 +1314,7 @@ type Store interface {
 	// that is asleep knows when to wake.
 	EarliestReminder(context.Context, domain.WorkspaceID) (time.Time, error)
 	CreateTodo(context.Context, domain.Todo, events.Event) error
+	CreateUnsavedMessageTodo(context.Context, domain.Todo, events.Event) error
 	GetTodo(context.Context, domain.WorkspaceID, domain.UserID, domain.TodoID) (domain.Todo, error)
 	ListTodos(context.Context, domain.WorkspaceID, domain.UserID, domain.TodoQuery) (domain.TodoPage, error)
 	// UpdateTodo writes a to-do's title, details and reminder. A changed

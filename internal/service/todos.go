@@ -294,7 +294,11 @@ func (m Messages) CreateTodo(ctx context.Context, workspaceID domain.WorkspaceID
 	if err != nil {
 		return domain.Todo{}, err
 	}
-	if err := m.Store.CreateTodo(ctx, todo, event); err != nil {
+	create := m.Store.CreateTodo
+	if request.RequireUnsaved && source.Set() {
+		create = m.Store.CreateUnsavedMessageTodo
+	}
+	if err := create(ctx, todo, event); err != nil {
 		return domain.Todo{}, err
 	}
 	return todo, nil

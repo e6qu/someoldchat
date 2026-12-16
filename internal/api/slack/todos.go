@@ -105,21 +105,13 @@ func (h Handler) todosCreate(w http.ResponseWriter, r *http.Request) {
 			writeError(w, "invalid_arguments")
 			return
 		}
-	} else {
-		msg, err := h.Messages.MessageAt(r.Context(), p.WorkspaceID, p.UserID, req.SourceChannel, req.SourceTimestamp)
-		if err != nil || msg.Deleted {
-			writeError(w, "message_not_found")
-			return
-		}
-		if _, err = h.Messages.SavedItemForMessage(r.Context(), p.WorkspaceID, p.UserID, msg.ID); err == nil {
-			writeError(w, "already_saved")
-			return
-		} else if !errors.Is(err, store.ErrNotFound) {
-			writeError(w, mapServiceError(err, "message_not_found"))
-			return
-		}
 	}
+	req.RequireUnsaved = true
 	t, err := h.Messages.CreateTodo(r.Context(), p.WorkspaceID, p.UserID, req)
+	if errors.Is(err, store.ErrAlreadyExists) {
+		writeError(w, "already_saved")
+		return
+	}
 	if err != nil {
 		writeError(w, mapServiceError(err, "message_not_found"))
 		return

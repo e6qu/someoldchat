@@ -86,6 +86,9 @@ func savedItemsAgreeAcrossProfiles(t *testing.T, open opener) {
 		Source:    domain.TodoSource{MessageID: messages[1].ID, Conversation: f.channelID, Timestamp: domain.NewMessageTimestamp(messages[1].CreatedAt)},
 		CreatedAt: base, UpdatedAt: base,
 	}
+	if err := f.repository.CreateUnsavedMessageTodo(ctx, todo, f.event("already-saved", "todo.created", "already-saved")); !errors.Is(err, store.ErrAlreadyExists) {
+		t.Fatalf("saved message duplicated: %v", err)
+	}
 	wrongSource := todo
 	wrongSource.Source.MessageID = messages[2].ID
 	if err := f.repository.MoveSavedItemToTodo(ctx, f.workspaceID, f.userID, saved[1], wrongSource, f.event("move-wrong", "todo.created", "wrong")); !errors.Is(err, store.ErrInvalidArgument) {

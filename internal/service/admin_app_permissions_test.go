@@ -364,3 +364,33 @@ func TestAppAccessControlGatesEveryUseOfAnApp(t *testing.T) {
 		t.Fatalf("channel-restricted uses = %v, want only the block action refused", restricted)
 	}
 }
+func TestManagedAppPolicyCannotExpandAdminAccess(t *testing.T) {
+	ctx, s, m := seedAppAccessWorld(t)
+	config, err := m.IssueAppConfigurationToken(ctx, "T1", "UA")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := m.ManageAppAccess(ctx, domain.AppAccessRequest{WorkspaceID: "T1", Actor: "UA", Manager: "AA", AppID: "AB", Action: "connect"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := m.SetManagedAppPermissions(ctx, config.Token, "AB", domain.ManagedAppPermissionAppOwner); err != nil {
+		t.Fatal(err)
+	}
+	if err := m.requireAppUse(ctx, "T1", "U1", "AB", ""); !errors.Is(err, domain.ErrAppUseRestricted) {
+		t.Fatalf("member with owner-only access: %v", err)
+	}
+	if err := m.requireAppUse(ctx, "T1", "UA", "AB", ""); err != nil {
+		t.Fatal(err)
+	}
+	policy := domain.DefaultAppPermission("T1", "AB")
+	policy.PermissionType = domain.AppPermissionNoOne
+	if err := s.SetAppPermission(ctx, policy, events.Event{ID: "E-policy", WorkspaceID: "T1", Topic: "app.permissions_set", CreatedAt: time.Now().UTC()}); err != nil {
+		t.Fatal(err)
+	}
+	if err := m.SetManagedAppPermissions(ctx, config.Token, "AB", domain.ManagedAppPermissionEveryone); err != nil {
+		t.Fatal(err)
+	}
+	if err := m.requireAppUse(ctx, "T1", "UA", "AB", ""); !errors.Is(err, domain.ErrAppUseRestricted) {
+		t.Fatalf("manager bypassed admin policy: %v", err)
+	}
+}

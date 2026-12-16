@@ -485,6 +485,12 @@ func insertTodo(ctx context.Context, tx txRunner, todo domain.Todo) error {
 }
 
 func (s *Store) CreateTodo(ctx context.Context, todo domain.Todo, event events.Event) error {
+	return s.createTodo(ctx, todo, event, false)
+}
+func (s *Store) CreateUnsavedMessageTodo(ctx context.Context, todo domain.Todo, event events.Event) error {
+	return s.createTodo(ctx, todo, event, true)
+}
+func (s *Store) createTodo(ctx context.Context, todo domain.Todo, event events.Event, requireUnsaved bool) error {
 	if !todo.Valid() {
 		return store.InvalidArgument("to-do is invalid")
 	}
@@ -493,6 +499,19 @@ func (s *Store) CreateTodo(ctx context.Context, todo domain.Todo, event events.E
 		return err
 	}
 	defer tx.Rollback()
+	if requireUnsaved && todo.Source.Set() {
+		// Serialize competing saves for the same member across connections.
+		if _, err := tx.ExecContext(ctx, `UPDATE users SET name=name WHERE id=? AND workspace_id=?`, todo.UserID, todo.WorkspaceID); err != nil {
+			return err
+		}
+		var count int
+		if err := tx.QueryRowContext(ctx, `SELECT (SELECT COUNT(*) FROM todos WHERE workspace_id=? AND user_id=? AND source_message_id=?) + (SELECT COUNT(*) FROM saved_items WHERE workspace_id=? AND user_id=? AND message_id=?)`, todo.WorkspaceID, todo.UserID, todo.Source.MessageID, todo.WorkspaceID, todo.UserID, todo.Source.MessageID).Scan(&count); err != nil {
+			return err
+		}
+		if count != 0 {
+			return store.ErrAlreadyExists
+		}
+	}
 	if err := insertTodo(ctx, tx, todo); err != nil {
 		return err
 	}

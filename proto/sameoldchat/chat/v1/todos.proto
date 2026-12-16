@@ -50,6 +50,7 @@ message CreateTodoRequest {
   string source_timestamp = 6;
   ReminderTiming reminder = 7;
   int64 date_due = 8;
+  bool require_unsaved = 9;
 }
 
 message TodoRequest {

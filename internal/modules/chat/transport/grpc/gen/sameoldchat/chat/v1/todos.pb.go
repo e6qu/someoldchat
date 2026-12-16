@@ -319,6 +319,7 @@ type CreateTodoRequest struct {
 	SourceTimestamp string                 `protobuf:"bytes,6,opt,name=source_timestamp,json=sourceTimestamp,proto3" json:"source_timestamp,omitempty"`
 	Reminder        *ReminderTiming        `protobuf:"bytes,7,opt,name=reminder,proto3" json:"reminder,omitempty"`
 	DateDue         int64                  `protobuf:"varint,8,opt,name=date_due,json=dateDue,proto3" json:"date_due,omitempty"`
+	RequireUnsaved  bool                   `protobuf:"varint,9,opt,name=require_unsaved,json=requireUnsaved,proto3" json:"require_unsaved,omitempty"`
 	unknownFields   protoimpl.UnknownFields
 	sizeCache       protoimpl.SizeCache
 }
@@ -407,6 +408,13 @@ func (x *CreateTodoRequest) GetDateDue() int64 {
 		return x.DateDue
 	}
 	return 0
+}
+
+func (x *CreateTodoRequest) GetRequireUnsaved() bool {
+	if x != nil {
+		return x.RequireUnsaved
+	}
+	return false
 }
 
 type TodoRequest struct {
@@ -960,7 +968,7 @@ const file_sameoldchat_chat_v1_todos_proto_rawDesc = "" +
 	"\x14created_at_unix_nano\x18\v \x01(\x03R\x11createdAtUnixNano\x12/\n" +
 	"\x14updated_at_unix_nano\x18\f \x01(\x03R\x11updatedAtUnixNano\x123\n" +
 	"\x16completed_at_unix_nano\x18\r \x01(\x03R\x13completedAtUnixNano\x12#\n" +
-	"\rsnoozed_until\x18\x0e \x01(\x03R\fsnoozedUntil\"\xb2\x02\n" +
+	"\rsnoozed_until\x18\x0e \x01(\x03R\fsnoozedUntil\"\xdb\x02\n" +
 	"\x11CreateTodoRequest\x12!\n" +
 	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12\x17\n" +
 	"\auser_id\x18\x02 \x01(\tR\x06userId\x12\x14\n" +
@@ -969,7 +977,8 @@ const file_sameoldchat_chat_v1_todos_proto_rawDesc = "" +
 	"\x11source_channel_id\x18\x05 \x01(\tR\x0fsourceChannelId\x12)\n" +
 	"\x10source_timestamp\x18\x06 \x01(\tR\x0fsourceTimestamp\x12?\n" +
 	"\breminder\x18\a \x01(\v2#.sameoldchat.chat.v1.ReminderTimingR\breminder\x12\x19\n" +
-	"\bdate_due\x18\b \x01(\x03R\adateDue\"b\n" +
+	"\bdate_due\x18\b \x01(\x03R\adateDue\x12'\n" +
+	"\x0frequire_unsaved\x18\t \x01(\bR\x0erequireUnsaved\"b\n" +
 	"\vTodoRequest\x12!\n" +
 	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12\x17\n" +
 	"\auser_id\x18\x02 \x01(\tR\x06userId\x12\x17\n" +

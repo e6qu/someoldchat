@@ -70,7 +70,7 @@ The figures below come from `make compatibility-report` and
 | Retained legacy methods implemented | 10 of 10 |
 | User journeys in the normative catalog | 110 |
 | …cited by a browser scenario | 104 of 110 |
-| …cited by a current official Slack source assertion | 61 of 110 |
+| …cited by a current official Slack source assertion | 68 of 110 |
 
 Delivered and gated in CI: the pinned contract catalog and compatibility
 ledger (Phase 0); portable persistence on memory, SQLite, PostgreSQL, and
@@ -126,7 +126,7 @@ The remaining work includes unsupported methods, evidence and recorded deviation
   level its evidence supports; the contract ratchet permits an audited
   downgrade when a claim is found to be overstated.
 - Close the journey gaps `make journey-check` prints: six journeys without a
-  browser scenario and 49 without a current official-source assertion.
+  browser scenario and 42 without a current official-source assertion.
 - Add visual baselines and manual assistive-technology evidence to the
   browser qualification.
 - Qualify special rate limits for `admin.analytics.messages.metadata` and

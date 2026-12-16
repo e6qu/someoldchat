@@ -3775,7 +3775,7 @@ operations:
     evidence:
       - go-test:internal/api/slack:TestTodosWebAPI
     deviations:
-      - Member-owned manual and message to-dos share the editor store. File and Salesforce sources, complete saved-item deduplication and exact preview formatting remain open.
+      - Member-owned manual and message to-dos share the editor store. File and Salesforce sources and exact preview formatting remain open.
   - method: todos.list
     status: schema-compatible
     provenance: slack-reference
@@ -3783,7 +3783,7 @@ operations:
     evidence:
       - go-test:internal/api/slack:TestTodosWebAPI
     deviations:
-      - Member-owned manual and message to-dos share the editor store. File and Salesforce sources, complete saved-item deduplication and exact preview formatting remain open.
+      - Member-owned manual and message to-dos share the editor store. File and Salesforce sources and exact preview formatting remain open.
   - method: todos.update
     status: schema-compatible
     provenance: slack-reference
@@ -3791,7 +3791,7 @@ operations:
     evidence:
       - go-test:internal/api/slack:TestTodosWebAPI
     deviations:
-      - Member-owned manual and message to-dos share the editor store. File and Salesforce sources, complete saved-item deduplication and exact preview formatting remain open.
+      - Member-owned manual and message to-dos share the editor store. File and Salesforce sources and exact preview formatting remain open.
 
 decisions:
   # The two Events-API sources above are pinned and hashed, and until this entry
