@@ -1712,6 +1712,17 @@ func TestConversationMemberPanelShowsPresenceAndStatus(t *testing.T) {
 // details panel's Add people picker and the composer's offer to mention someone
 // outside the channel leave it out. With everyone else in the channel, the
 // panel says so instead of offering Slackbot.
+func TestInviteDirectoryExtendsPastTheSelectionLimit(t *testing.T) {
+	s, mux := browserWorkspace(t, auth.AllScopes())
+	for i := 0; i <= domain.MaxChannelInvitees; i++ {
+		if err := s.SeedUser(domain.User{ID: domain.UserID(fmt.Sprintf("U%05d", i)), WorkspaceID: "T1", Name: fmt.Sprintf("member%05d", i)}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	body := get(t, mux, "/app?channel=Cdev&details=1").Body.String()
+	requireContains(t, "last member", body, "member01000")
+}
+
 func TestSlackbotIsNeverOfferedAsAChannelInvitee(t *testing.T) {
 	_, mux := browserWorkspace(t, auth.AllScopes())
 	body := get(t, mux, "/app?channel=Cdev&details=1").Body.String()
@@ -3074,6 +3085,8 @@ func TestChannelReminderParserRejectsAmbiguityAndPreservesCalendarMeaning(t *tes
 		{expression: "stand-up in a year", text: "stand-up", hour: 8, wantDate: "2027-07-29"},
 		{expression: "stand-up in 2 years", text: "stand-up", hour: 8, wantDate: "2028-07-29"},
 		{expression: "stand-up on Friday at 9am", text: "stand-up", hour: 9},
+		{expression: "stand-up next Wednesday", text: "stand-up", hour: 9, wantDate: "2026-08-05"},
+		{expression: "stand-up next Friday at 2pm", text: "stand-up", hour: 14, wantDate: "2026-07-31"},
 		{expression: "stand-up on Friday", text: "stand-up", hour: 9},
 		{expression: "stand-up on August 1 at 9am", text: "stand-up", hour: 9},
 		{expression: "stand-up on July 30", text: "stand-up", hour: 9},
@@ -3519,9 +3532,7 @@ func TestWorkspacePagesCarryTheSameProtectionAsTheAdminPage(t *testing.T) {
 	requireProtected("/app/timeline with no history scope", response.Header())
 }
 
-// TestTheSignedOutEntryPagesAreNotFramable covers /login, which is only
-// registered when a provider is configured and therefore is not reachable from
-// browserWorkspace.
+// Cover the provider-backed login page as well as the no-provider fallback.
 func TestTheSignedOutEntryPagesAreNotFramable(t *testing.T) {
 	login, err := NewLoginHandler(service.Messages{Store: memory.New()}, "T1", "U1", "https://chat.example.test", "", []byte(strings.Repeat("k", 32)), []ProviderConfig{{
 		Name: "oidc", Issuer: "https://auth.example.test", ClientID: "sameoldchat", ClientSecret: "secret",
@@ -4437,7 +4448,7 @@ func TestApplicationRedirectsUnauthenticatedBrowserToLogin(t *testing.T) {
 // never leak into the web tree.
 func TestDeepApplicationPagesRedirectAnonymousVisitorsToSignIn(t *testing.T) {
 	_, mux := browserWorkspace(t, auth.AllScopes())
-	for _, target := range []string{"/app/members", "/app/todos", "/app/saved", "/app/workflows", "/app/canvases", "/app/remote-files", "/archives/Cdev/p1700000000000000"} {
+	for _, target := range []string{"/app/apps", "/app/skills", "/app/members", "/app/todos", "/app/saved", "/app/workflows", "/app/canvases", "/app/remote-files", "/archives/Cdev/p1700000000000000"} {
 		response := httptest.NewRecorder()
 		mux.ServeHTTP(response, httptest.NewRequest(http.MethodGet, target, nil))
 		if response.Code != http.StatusSeeOther {
@@ -4446,6 +4457,11 @@ func TestDeepApplicationPagesRedirectAnonymousVisitorsToSignIn(t *testing.T) {
 		location := response.Header().Get("Location")
 		if !strings.HasPrefix(location, "/login?return_to=") || !strings.Contains(location, url.QueryEscape(target)) {
 			t.Fatalf("anonymous %s location=%q, want /login carrying return_to=%s", target, location, target)
+		}
+		landing := httptest.NewRecorder()
+		mux.ServeHTTP(landing, httptest.NewRequest(http.MethodGet, location, nil))
+		if landing.Code != http.StatusServiceUnavailable || !strings.Contains(landing.Body.String(), "Contact a workspace administrator") || landing.Header().Get("X-Frame-Options") != "DENY" {
+			t.Fatalf("no-provider sign-in for %s: %d %s", target, landing.Code, landing.Body.String())
 		}
 	}
 	fragment := httptest.NewRequest(http.MethodGet, "/app/members", nil)

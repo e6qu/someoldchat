@@ -45,8 +45,13 @@ const starterAppManifest = `{
 const developerAppsScript = `<script>(function(){var secret=document.querySelector('[data-one-time-secret][data-return]');if(!secret||!window.history||typeof window.history.replaceState!=='function'||typeof window.history.pushState!=='function')return;var target=secret.getAttribute('data-return');if(typeof target!=='string'||target.charAt(0)!=='/'||target.charAt(1)==='/')return;window.history.replaceState({oneTimeSecret:false},'',target);window.history.pushState({oneTimeSecret:true},'',target);window.addEventListener('popstate',function(){window.location.replace(target)},{once:true})})();</script>`
 
 type developerAppsData struct {
-	Webhooks     []domain.DeveloperWebhook
-	WebhookError bool
+	IsOwner       bool
+	AccessError   bool
+	Collaborators []domain.User
+	Candidates    []domain.User
+	Manager       domain.AppID
+	Webhooks      []domain.DeveloperWebhook
+	WebhookError  bool
 	// Shell is the workspace frame the page renders inside.
 	Shell                          shellView
 	Apps                           []domain.App
@@ -107,6 +112,8 @@ func (h Handler) loadDeveloperSettings(r *http.Request, principal auth.Principal
 		return
 	}
 	appID := data.Selected.ID
+	data.IsOwner = data.Selected.OwnerID == principal.UserID
+	data.AccessError = h.loadCollaborators(r, principal, data) != nil
 	summaries, err := h.Messages.ListDeveloperAppTokens(r.Context(), principal.WorkspaceID, principal.UserID, appID)
 	data.TokenError = err != nil
 	data.AppTokens = developerAppTokenViews(summaries)
@@ -146,7 +153,7 @@ const developerAppsMarkup = `{{define "title"}}Developer apps · SameOldChat{{en
 .secret{margin:0 0 18px;padding:16px;border:2px solid var(--ok);border-radius:8px;background:var(--bg)}.secret h2{margin:0 0 4px}.secret dl{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:7px 14px}.secret dt{font-weight:700}.secret dd{margin:0;min-width:0}.secret code{overflow-wrap:anywhere;user-select:all}
 .problems{margin:0 0 14px;padding:12px 16px 12px 34px;border:1px solid var(--danger);border-radius:7px;background:var(--danger-bg);color:var(--danger)}
 .meta{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}.pill{border:1px solid var(--line);border-radius:99px;padding:3px 8px;font-size:12px;color:var(--muted)}
-.inline{display:inline}.empty{color:var(--muted)}
+.collaborator-list{list-style:none;padding:0}.collaborator-list li{gap:12px;padding:8px 0;flex-wrap:wrap;overflow-wrap:anywhere}.collaborator-list form{margin:0}.inline{display:inline}.empty{color:var(--muted)}
 .app-tokens{margin-top:16px}.app-tokens h3{margin:0 0 8px}.app-token-table{width:100%;border-collapse:collapse;font-size:13px}.app-token-table th,.app-token-table td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line);vertical-align:middle}.app-token-table th{color:var(--muted);font-weight:700}.app-token-table code{overflow-wrap:anywhere}.app-token-table tr.token-revoked td{color:var(--muted)}.app-token-table .button{padding:5px 10px}
 @media(max-width:760px){.grid{grid-template-columns:minmax(0,1fr)}.layout{padding:20px 14px}.field textarea{min-height:320px}.secret dl{grid-template-columns:1fr}.app-token-table{display:block;overflow-x:auto}}
 ` + appEditorStyle + `</style>{{end}}
@@ -165,7 +172,7 @@ const developerAppsMarkup = `{{define "title"}}Developer apps · SameOldChat{{en
         <a href="#permissions">OAuth &amp; Permissions</a><a href="#webhooks">Incoming Webhooks</a>
         <a href="#socket">Socket Mode</a><a href="#events">Event Subscriptions</a><a href="#interactive">Interactivity &amp; Shortcuts</a>
         <a href="#commands">Slash Commands</a><a href="#home">App Home</a><a href="#manifest">App Manifest</a>
-        {{if .Selected}}<a href="#distribution-heading">Distribution</a><a href="{{.DeliveryURL}}">Delivery health</a>{{end}}
+        {{if .Selected}}<a href="#collaborators">Collaborators</a>{{if .IsOwner}}<a href="#distribution-heading">Distribution</a>{{end}}<a href="{{.DeliveryURL}}">Delivery health</a>{{end}}
       </nav></details>
       <form method="post" action="/app/developer/apps/configuration-token"><input type="hidden" name="_csrf" value="{{.CSRFToken}}">{{if .Selected}}<input type="hidden" name="app_id" value="{{.Selected.ID}}">{{end}}<button class="button secondary" type="submit">Issue configuration token</button></form>
     </aside>
@@ -226,8 +233,31 @@ const developerAppsMarkup = `{{define "title"}}Developer apps · SameOldChat{{en
         {{if .AppTokens}}<form method="post" action="/app/developer/apps/app-token/revoke"><input type="hidden" name="_csrf" value="{{.CSRFToken}}"><input type="hidden" name="app_id" value="{{.Selected.ID}}"><button class="button secondary" type="submit">Revoke app-level tokens</button></form>
         <div class="app-tokens"><h3 id="app-tokens-heading">Issued app-level tokens</h3><table class="app-token-table" aria-labelledby="app-tokens-heading"><thead><tr><th scope="col">Token</th><th scope="col">Issued</th><th scope="col">Scopes</th><th scope="col">Status</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead><tbody>{{range .AppTokens}}<tr{{if .Revoked}} class="token-revoked"{{end}}><td><code>{{.ShortID}}…</code></td><td>{{.IssuedAt}}</td><td>{{if .Scopes}}{{.Scopes}}{{else}}—{{end}}</td><td>{{if .Revoked}}Revoked{{else}}Active{{end}}</td><td>{{if not .Revoked}}<form class="inline" method="post" action="/app/developer/apps/app-token/revoke-one"><input type="hidden" name="_csrf" value="{{$.CSRFToken}}"><input type="hidden" name="app_id" value="{{$.Selected.ID}}"><input type="hidden" name="token_id" value="{{.ID}}"><button class="button secondary" type="submit">Revoke</button></form>{{end}}</td></tr>{{end}}</tbody></table></div>{{end}}
       </section>
-      <div class="distribution settings-group"><h3 id="distribution-heading">Distribution</h3><p class="muted">{{if eq .Selected.Distribution "public"}}This app is distributed: it can be installed in any workspace through its install flow.{{else}}This app is private: only its development workspace can install it. Activating public distribution needs a redirect URL in the manifest.{{end}}</p><form method="post" action="/app/developer/apps/distribution"><input type="hidden" name="_csrf" value="{{.CSRFToken}}"><input type="hidden" name="app_id" value="{{.Selected.ID}}">{{if eq .Selected.Distribution "public"}}<input type="hidden" name="public" value="false"><button class="button secondary" type="submit">Deactivate public distribution</button>{{else}}<input type="hidden" name="public" value="true"><button class="button" type="submit">Activate public distribution</button>{{end}}</form></div>
-      <div class="external-auth settings-group"><h3 id="external-auth-heading">External authentication providers</h3><p class="muted">Declare an OAuth provider so members can connect an account at an outside service. The client secret is stored encrypted and never shown again.</p><form method="post" action="/app/developer/apps/external-auth"><input type="hidden" name="_csrf" value="{{.CSRFToken}}"><input type="hidden" name="app_id" value="{{.Selected.ID}}"><label class="field">Provider name<input name="name" maxlength="80" required></label><label class="field">Provider client ID<input name="client_id" required></label><label class="field">Provider client secret<input name="client_secret" type="password" required></label><label class="field">Authorization URL<input name="authorization_url" type="url" placeholder="https://provider.example/oauth/authorize" required></label><label class="field">Token URL<input name="token_url" type="url" placeholder="https://provider.example/oauth/token" required></label><label class="field">Scopes (space separated)<input name="scopes" placeholder="read write"></label><button class="button secondary" type="submit">Save provider</button></form></div><form method="post" action="/app/developer/apps/delete"><input type="hidden" name="_csrf" value="{{.CSRFToken}}"><input type="hidden" name="app_id" value="{{.Selected.ID}}"><button class="button danger" type="submit">Delete app</button></form>{{end}}
+      <section id="collaborators" class="settings-group" aria-labelledby="collaborators-heading">
+        <h3 id="collaborators-heading">Collaborators</h3>
+        {{if .AccessError}}<p role="alert">Couldn’t load collaborators. Reload to try again.</p>{{else}}
+        {{if .Manager}}<p>Managed by app <code>{{.Manager}}</code></p>{{end}}
+        <p class="muted">Collaborators can edit this app’s configuration and manage app-level tokens.</p>
+        <ul class="collaborator-list">{{range .Collaborators}}
+          <li class="section-row"><span>{{if .Profile.DisplayName}}{{.Profile.DisplayName}} · {{end}}@{{.Name}}</span>
+            {{if eq .ID $.Selected.OwnerID}}<span class="pill">Owner</span>{{else if $.IsOwner}}
+              <form method="post" action="/app/developer/apps/collaborators">
+                <input type="hidden" name="_csrf" value="{{$.CSRFToken}}"><input type="hidden" name="app_id" value="{{$.Selected.ID}}">
+                <input type="hidden" name="user_id" value="{{.ID}}"><button class="button secondary" name="action" value="remove" aria-label="Remove @{{.Name}} as collaborator">Remove</button>
+              </form>
+            {{end}}
+          </li>{{end}}
+        </ul>
+        {{if .IsOwner}}{{if .Candidates}}
+        <form method="post" action="/app/developer/apps/collaborators">
+          <input type="hidden" name="_csrf" value="{{.CSRFToken}}"><input type="hidden" name="app_id" value="{{.Selected.ID}}">
+          <label class="field">Workspace member<select required name="user_id"><option value="">Choose a member</option>{{range .Candidates}}<option value="{{.ID}}">{{if .Profile.DisplayName}}{{.Profile.DisplayName}} · {{end}}@{{.Name}}</option>{{end}}</select></label>
+          <button type="submit" class="button" name="action" value="add">Add collaborator</button>
+        </form>{{else}}<p class="muted">No other eligible workspace members.</p>{{end}}{{end}}
+        {{end}}
+      </section>
+      {{if .IsOwner}}<div class="distribution settings-group"><h3 id="distribution-heading">Distribution</h3><p class="muted">{{if eq .Selected.Distribution "public"}}This app is distributed: it can be installed in any workspace through its install flow.{{else}}This app is private: only its development workspace can install it. Activating public distribution needs a redirect URL in the manifest.{{end}}</p><form method="post" action="/app/developer/apps/distribution"><input type="hidden" name="_csrf" value="{{.CSRFToken}}"><input type="hidden" name="app_id" value="{{.Selected.ID}}">{{if eq .Selected.Distribution "public"}}<input type="hidden" name="public" value="false"><button class="button secondary" type="submit">Deactivate public distribution</button>{{else}}<input type="hidden" name="public" value="true"><button class="button" type="submit">Activate public distribution</button>{{end}}</form></div>
+      <div class="external-auth settings-group"><h3 id="external-auth-heading">External authentication providers</h3><p class="muted">Declare an OAuth provider so members can connect an account at an outside service. The client secret is stored encrypted and never shown again.</p><form method="post" action="/app/developer/apps/external-auth"><input type="hidden" name="_csrf" value="{{.CSRFToken}}"><input type="hidden" name="app_id" value="{{.Selected.ID}}"><label class="field">Provider name<input name="name" maxlength="80" required></label><label class="field">Provider client ID<input name="client_id" required></label><label class="field">Provider client secret<input name="client_secret" type="password" required></label><label class="field">Authorization URL<input name="authorization_url" type="url" placeholder="https://provider.example/oauth/authorize" required></label><label class="field">Token URL<input name="token_url" type="url" placeholder="https://provider.example/oauth/token" required></label><label class="field">Scopes (space separated)<input name="scopes" placeholder="read write"></label><button class="button secondary" type="submit">Save provider</button></form></div><form method="post" action="/app/developer/apps/delete"><input type="hidden" name="_csrf" value="{{.CSRFToken}}"><input type="hidden" name="app_id" value="{{.Selected.ID}}"><button class="button danger" type="submit">Delete app</button></form>{{end}}{{end}}
     </section>
   </div>
 </main>{{template "shell-close" .Shell}}
@@ -241,7 +271,8 @@ func (h Handler) developerApps(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	h.renderDeveloperApps(w, r, principal, csrf, r.URL.Query().Get("app"), "", "", nil, nil, http.StatusOK)
+	message := map[string]string{"added": "Collaborator added.", "removed": "Collaborator removed. Rotate any app secrets and tokens they could access."}[r.URL.Query().Get("access")]
+	h.renderDeveloperApps(w, r, principal, csrf, r.URL.Query().Get("app"), "", message, nil, nil, http.StatusOK)
 }
 
 // WebKit retains the method of the original POST response when History API
@@ -491,7 +522,9 @@ func (h Handler) renderDeveloperApps(w http.ResponseWriter, r *http.Request, pri
 		data.Manifest = submittedManifest
 	}
 	if status >= http.StatusBadRequest {
-		data.Error = message
+		if message != "" {
+			data.Error = message
+		}
 	} else {
 		data.Notice = message
 	}
@@ -571,4 +604,60 @@ func developerAppError(err error) string {
 	default:
 		return "The app store is temporarily unavailable. Try again."
 	}
+}
+func (h Handler) loadCollaborators(r *http.Request, p auth.Principal, data *developerAppsData) error {
+	access, err := h.Messages.ManageAppAccess(r.Context(), domain.AppAccessRequest{WorkspaceID: p.WorkspaceID, Actor: p.UserID, AppID: data.Selected.ID, Action: "list"})
+	if err != nil {
+		return err
+	}
+	data.Manager = access.Manager
+	req := domain.PageRequest{Limit: 200}
+	seen := make(map[domain.Cursor]bool)
+	for {
+		if seen[req.Cursor] {
+			return domain.ErrInvalidCursor
+		}
+		seen[req.Cursor] = true
+		page, err := h.Messages.Users(r.Context(), p.WorkspaceID, p.UserID, req)
+		if err != nil {
+			return err
+		}
+		for _, u := range page.Users {
+			if access.Includes(u.ID) {
+				data.Collaborators = append(data.Collaborators, u)
+			} else if data.IsOwner && !u.Deleted && !u.IsSlackbot() && !u.IsBot() && !u.Restricted && !u.UltraRestricted {
+				data.Candidates = append(data.Candidates, u)
+			}
+		}
+		if !page.HasMore {
+			return nil
+		}
+		req.Cursor = page.NextCursor
+	}
+}
+
+func (h Handler) changeCollaborator(w http.ResponseWriter, r *http.Request) {
+	p, csrf, ok := h.developerPrincipal(w, r)
+	if !ok {
+		return
+	}
+	f, ok := h.decodeMutation(w, r, "The collaborator list was not changed.")
+	if !ok {
+		return
+	}
+	action := f["action"]
+	if action != "add" && action != "remove" {
+		h.writeMutationError(w, r, http.StatusBadRequest, "Unknown action", "Choose Add or Remove.")
+		return
+	}
+	_, err := h.Messages.ManageAppAccess(r.Context(), domain.AppAccessRequest{WorkspaceID: p.WorkspaceID, Actor: p.UserID, AppID: domain.AppID(f["app_id"]), Action: action, Target: domain.UserID(f["user_id"])})
+	if err != nil {
+		h.renderDeveloperApps(w, r, p, csrf, f["app_id"], "", "Couldn’t change collaborators. Check the member and your access, then try again.", nil, nil, http.StatusBadRequest)
+		return
+	}
+	result := "added"
+	if action == "remove" {
+		result = "removed"
+	}
+	http.Redirect(w, r, "/app/developer/apps?app="+url.QueryEscape(f["app_id"])+"&access="+result+"#collaborators", http.StatusSeeOther)
 }

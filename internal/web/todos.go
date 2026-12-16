@@ -29,9 +29,10 @@ import (
 
 // todoView is one row of To-dos.
 type todoView struct {
-	ID      string
-	Title   string
-	Details string
+	SnoozeURL, SnoozeMachine, SnoozeDisplay string
+	ID                                      string
+	Title                                   string
+	Details                                 string
 	// SourceURL opens the message the to-do was made from in its
 	// conversation; SourceGone says the member can no longer read it.
 	SourceURL   string
@@ -217,10 +218,11 @@ const todosMarkup = `{{define "title"}}To-dos · SameOldChat{{end}}
 {{range .Todos}}<li class="v-row todo-item{{if .Done}} todo-done{{end}}"{{if .SourceURL}} data-row-href="{{.SourceURL}}"{{end}}><form method="post" action="{{.DoneURL}}"><input type="hidden" name="_csrf" value="{{$.CSRFToken}}"><input type="hidden" name="done" value="{{if .Done}}false{{else}}true{{end}}"><button class="todo-check" type="submit" aria-pressed="{{if .Done}}true{{else}}false{{end}}" aria-label="{{if .Done}}Mark not done{{else}}Mark done{{end}}: {{.Title}}" title="{{if .Done}}Mark not done{{else}}Mark done{{end}}">{{if .Done}}<span aria-hidden="true">✓</span>{{end}}</button></form>
 <div class="v-row-main">{{if or .SourceURL .SourceGone}}<div class="v-row-meta">{{if .SourceURL}}<a class="todo-source" href="{{.SourceURL}}">{{.SourceLabel}}</a>{{else}}<span>The message this came from is no longer available.</span>{{end}}{{if .Recurrence}}<span aria-hidden="true">·</span><span>Repeats {{.Recurrence}}</span>{{end}}</div>{{else if .Recurrence}}<div class="v-row-meta"><span>Repeats {{.Recurrence}}</span></div>{{end}}
 <p class="v-row-title">{{.Title}}{{if .Badged}}<span class="todo-badge">Reminder due</span>{{end}}</p>{{if .Details}}<p class="todo-details">{{.Details}}</p>{{end}}
-{{if .Done}}<span class="due-chip done"><span aria-hidden="true">✓</span>Done · <time datetime="{{.DoneMachine}}">{{.DoneDisplay}}</time></span>{{else if .Scheduled}}<span class="due-chip{{if eq .Status "overdue"}} overdue{{end}}"><span aria-hidden="true">⏰</span>{{if eq .Status "overdue"}}Overdue · {{else}}Due {{end}}<time datetime="{{.DueMachine}}">{{.DueDisplay}}</time></span>{{end}}{{if .Failed}} <span class="reminder-status failed">Reminder failed: {{.FailureCode}}</span>{{end}}</div>
+{{if .SnoozeMachine}}<span class="due-chip">Snoozed until <time datetime="{{.SnoozeMachine}}">{{.SnoozeDisplay}}</time></span>{{else if .Done}}<span class="due-chip done"><span aria-hidden="true">✓</span>Done · <time datetime="{{.DoneMachine}}">{{.DoneDisplay}}</time></span>{{else if .Scheduled}}<span class="due-chip{{if eq .Status "overdue"}} overdue{{end}}"><span aria-hidden="true">⏰</span>{{if eq .Status "overdue"}}Overdue · {{else}}Due {{end}}<time datetime="{{.DueMachine}}">{{.DueDisplay}}</time></span>{{end}}{{if .Failed}} <span class="reminder-status failed">Reminder failed: {{.FailureCode}}</span>{{end}}</div>
 <div class="v-row-side"><div class="v-hover-actions">
 {{if not .Done}}<details class="v-menu"><summary class="v-icon" role="button" aria-label="Edit reminder for {{.Title}}" title="Edit reminder"><span aria-hidden="true">⏰</span></summary><div class="v-menu-list"><span class="v-menu-label">Edit reminder</span>{{template "reminder-presets" (reminderMenu .ReminderURL $.CSRFToken .Title)}}{{if .Scheduled}}<hr><form method="post" action="{{.ReminderURL}}"><input type="hidden" name="_csrf" value="{{$.CSRFToken}}"><button type="submit" name="preset" value="none">Clear due date</button></form>{{end}}</div></details>{{end}}
-<details class="v-menu"><summary class="v-icon" role="button" aria-label="More actions for this to-do"><span aria-hidden="true">⋮</span></summary><div class="v-menu-list">{{if .SourceURL}}<a href="{{.SourceURL}}">Open in Home</a><hr>{{end}}<form class="todo-form" method="post" action="{{.EditURL}}"><input type="hidden" name="_csrf" value="{{$.CSRFToken}}"><span class="v-menu-label">Edit to-do</span><label>To-do<input name="title" maxlength="3000" value="{{.Title}}" required></label><label>Details<textarea name="details" maxlength="4000">{{.Details}}</textarea></label><button class="v-btn primary" type="submit">Save changes</button></form><hr><form method="post" action="{{.DeleteURL}}"><input type="hidden" name="_csrf" value="{{$.CSRFToken}}"><button class="danger" type="submit">Delete to-do</button></form></div></details>
+<details class="v-menu"><summary class="v-icon" role="button" aria-label="More actions for this to-do"><span aria-hidden="true">⋮</span></summary><div class="v-menu-list">
+{{if not .Done}}<form method="post" action="{{.SnoozeURL}}"><input type="hidden" name="_csrf" value="{{$.CSRFToken}}">{{if .SnoozeMachine}}<button type="submit" name="snooze" value="wake">Wake now</button>{{else}}<button type="submit" name="snooze" value="hour">Snooze for 1 hour</button>{{end}}</form><hr>{{end}}{{if .SourceURL}}<a href="{{.SourceURL}}">Open in Home</a><hr>{{end}}<form class="todo-form" method="post" action="{{.EditURL}}"><input type="hidden" name="_csrf" value="{{$.CSRFToken}}"><span class="v-menu-label">Edit to-do</span><label>To-do<input name="title" maxlength="3000" value="{{.Title}}" required></label><label>Details<textarea name="details" maxlength="4000">{{.Details}}</textarea></label><button class="v-btn primary" type="submit">Save changes</button></form><hr><form method="post" action="{{.DeleteURL}}"><input type="hidden" name="_csrf" value="{{$.CSRFToken}}"><button class="danger" type="submit">Delete to-do</button></form></div></details>
 </div></div></li>
 {{else}}<li class="v-empty">{{icon "todos"}}{{if eq $.View "done"}}No done to-dos{{if $.FilterActive}} match this filter{{end}}.{{else if $.FilterActive}}No to-dos match this filter.{{else}}<strong>Nothing to do</strong>Add a to-do, or choose Remind me about this on a message.{{end}}</li>{{end}}
 </ul>{{end}}
@@ -468,6 +470,8 @@ func todoNotice(changed string) string {
 		"reminder-cleared": "Due date cleared.",
 		"edited":           "To-do saved.",
 		"done":             "To-do marked done.",
+		"hour":             "To-do snoozed for one hour.",
+		"wake":             "To-do moved back to To-do.",
 		"undone":           "To-do moved back to To-do.",
 		"deleted":          "To-do deleted.",
 		"channel-reminder": "Channel reminder set.",
@@ -487,10 +491,17 @@ func (h Handler) todoRow(r *http.Request, principal auth.Principal, filter todos
 		Status: todo.ReminderGroup(now), Scheduled: todo.Reminder.Scheduled(),
 		Recurrence: string(todo.Reminder.Recurrence), Done: todo.Done(), Badged: todo.Badged(),
 		Failed: !todo.Delivery.FailedAt.IsZero(), FailureCode: todo.Delivery.FailureCode,
+		SnoozeURL:   todoActionURL("/app/todos/snooze", todo.ID, filter),
 		DoneURL:     todoActionURL("/app/todos/done", todo.ID, filter),
 		ReminderURL: todoActionURL("/app/todos/reminder", todo.ID, filter),
 		EditURL:     todoActionURL("/app/todos/edit", todo.ID, filter),
 		DeleteURL:   todoActionURL("/app/todos/delete", todo.ID, filter),
+	}
+	if todo.SnoozedUntil > now.Unix() && !todo.Done() {
+		until := time.Unix(todo.SnoozedUntil, 0).UTC()
+		view.SnoozeMachine = until.Format(time.RFC3339)
+		view.SnoozeDisplay = formatTime(until)
+		view.Badged = false
 	}
 	if view.Done {
 		view.DoneMachine = todo.CompletedAt.UTC().Format(time.RFC3339)
@@ -757,6 +768,33 @@ func (h Handler) setTodoReminder(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.redirectTodos(w, r, "reminder")
+}
+
+func (h Handler) snoozeTodo(w http.ResponseWriter, r *http.Request) {
+	p, err := h.authenticate(r, auth.ScopeChannelsHistory)
+	if err != nil {
+		h.writeAuthError(w, r, err)
+		return
+	}
+	f, ok := h.decodeMutation(w, r, "The to-do could not be read.")
+	if !ok {
+		return
+	}
+	edit := domain.TodoEdit{Partial: true, Status: "pending"}
+	switch f["snooze"] {
+	case "wake":
+	case "hour":
+		edit.Status = "snoozed"
+		edit.SnoozedUntil = time.Now().Add(time.Hour).Unix()
+	default:
+		h.writeMutationError(w, r, http.StatusBadRequest, "Invalid snooze", "Open To-dos and try again.")
+		return
+	}
+	if _, err := h.Messages.EditTodo(r.Context(), p.WorkspaceID, p.UserID, todoIDFrom(r), edit); err != nil {
+		h.writeTodoError(w, r, err, "The to-do was not changed")
+		return
+	}
+	h.redirectTodos(w, r, f["snooze"])
 }
 
 func (h Handler) setTodoDone(w http.ResponseWriter, r *http.Request) {

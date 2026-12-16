@@ -590,3 +590,21 @@ func TestExternalUploadBatchPreflightsEveryMessageBeforeMutation(t *testing.T) {
 		t.Fatalf("rolled-back message left a thread follow: followed=%v err=%v", followed, err)
 	}
 }
+func TestReinstallCanRecoverOnlyRefreshableScopes(t *testing.T) {
+	s := New()
+	now := time.Now().UTC()
+	hash := domain.HashToken("expired")
+	s.tokens[hash] = domain.TokenRecord{AppID: "A1", WorkspaceID: "T1", UserID: "U1", TokenType: domain.TokenUser, Scopes: []string{"users:read"}, ExpiresAt: now.Add(-time.Hour)}
+	grant := domain.OAuthRefreshGrant{WorkspaceID: "T1", AppID: "A1", ClientID: "client", AccessTokenHash: hash}
+	s.oauthRefreshGrants["refresh"] = grant
+	for client, want := range map[string]int{"": 0, "other": 0, "client": 1} {
+		if values := s.appAuthorizationsLocked("A1", "T1", now, client); len(values) != want {
+			t.Fatalf("client %q: %+v", client, values)
+		}
+	}
+	grant.Revoked = true
+	s.oauthRefreshGrants["refresh"] = grant
+	if values := s.appAuthorizationsLocked("A1", "T1", now, "client"); len(values) != 0 {
+		t.Fatal("revoked grant restored")
+	}
+}

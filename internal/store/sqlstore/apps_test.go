@@ -151,6 +151,24 @@ func TestSQLiteAppManifestRevisionAndDeletionContract(t *testing.T) {
 	if err := s.SeedConversationMember(ctx, "C1", "Ubot"); err != nil {
 		t.Fatal(err)
 	}
+	if err := s.SeedUser(ctx, domain.User{ID: "U3", WorkspaceID: "T1", Name: "carol"}); err != nil {
+		t.Fatal(err)
+	}
+	access := domain.AppAccess{Collaborators: []domain.UserID{"U3"}}
+	if err := s.SaveAppAccess(ctx, app.ID, access); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SaveAppAccess(ctx, app.ID, access); !errors.Is(err, store.ErrConflict) {
+		t.Fatalf("stale access write: %v", err)
+	}
+	loaded, err := s.AppAccess(ctx, app.ID)
+	if err != nil || !loaded.Includes("U3") {
+		t.Fatalf("collaborators=%+v err=%v", loaded, err)
+	}
+	if apps, err := s.ListDeveloperApps(ctx, "T1", "U3"); err != nil || len(apps) != 1 {
+		t.Fatalf("apps=%+v err=%v", apps, err)
+	}
+	revision.CreatedBy = "U3"
 	app.Name = "Example 2"
 	app.ManifestVersion = 2
 	app.UpdatedAt = now.Add(time.Second)

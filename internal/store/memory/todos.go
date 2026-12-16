@@ -239,12 +239,30 @@ func (s *Store) insertTodoLocked(todo domain.Todo) error {
 	return nil
 }
 
-func (s *Store) CreateTodo(_ context.Context, todo domain.Todo, event events.Event) error {
+func (s *Store) CreateTodo(ctx context.Context, todo domain.Todo, event events.Event) error {
+	return s.createTodo(ctx, todo, event, false)
+}
+func (s *Store) CreateUnsavedMessageTodo(ctx context.Context, todo domain.Todo, event events.Event) error {
+	return s.createTodo(ctx, todo, event, true)
+}
+func (s *Store) createTodo(ctx context.Context, todo domain.Todo, event events.Event, requireUnsaved bool) error {
 	if !todo.Valid() {
 		return store.InvalidArgument("to-do is invalid")
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if requireUnsaved && todo.Source.Set() {
+		for _, item := range s.savedItems {
+			if item.WorkspaceID == todo.WorkspaceID && item.UserID == todo.UserID && item.MessageID == todo.Source.MessageID {
+				return store.ErrAlreadyExists
+			}
+		}
+		for _, item := range s.todos {
+			if item.WorkspaceID == todo.WorkspaceID && item.UserID == todo.UserID && item.Source.MessageID == todo.Source.MessageID {
+				return store.ErrAlreadyExists
+			}
+		}
+	}
 	if err := s.insertTodoLocked(todo); err != nil {
 		return err
 	}
@@ -292,7 +310,7 @@ func (s *Store) ListTodos(_ context.Context, workspace domain.WorkspaceID, user 
 	return store.TodoPageOf(values, query)
 }
 
-func (s *Store) UpdateTodo(_ context.Context, todo domain.Todo, event events.Event) (domain.Todo, error) {
+func (s *Store) UpdateTodo(_ context.Context, todo domain.Todo, setStatus bool, event events.Event) (domain.Todo, error) {
 	if !todo.Valid() {
 		return domain.Todo{}, store.InvalidArgument("to-do is invalid")
 	}
@@ -304,6 +322,10 @@ func (s *Store) UpdateTodo(_ context.Context, todo domain.Todo, event events.Eve
 	}
 	if current.Source != todo.Source {
 		return domain.Todo{}, store.InvalidArgument("a to-do's source cannot change")
+	}
+	if setStatus {
+		current.CompletedAt = wholeSeconds(todo.CompletedAt)
+		current.SnoozedUntil = todo.SnoozedUntil
 	}
 	current.Title = todo.Title
 	current.Details = todo.Details
@@ -329,6 +351,7 @@ func (s *Store) SetTodoCompletion(_ context.Context, workspace domain.WorkspaceI
 	if todo.Done() == !completed.IsZero() {
 		return nil
 	}
+	todo.SnoozedUntil = 0
 	todo.CompletedAt = wholeSeconds(completed)
 	todo.UpdatedAt = wholeSeconds(completed)
 	if completed.IsZero() {
@@ -566,7 +589,11 @@ func (s *Store) EarliestTodoReminder(_ context.Context, workspace domain.Workspa
 		if (workspace != "" && todo.WorkspaceID != workspace) || todo.Done() || !todo.Delivery.Pending(todo.Reminder) {
 			continue
 		}
-		if deadline := s.todoQueue.deadline(id, todo.Reminder); earliest.IsZero() || deadline.Before(earliest) {
+		deadline := s.todoQueue.deadline(id, todo.Reminder)
+		if todo.SnoozedUntil > deadline.Unix() {
+			deadline = time.Unix(todo.SnoozedUntil, 0).UTC()
+		}
+		if earliest.IsZero() || deadline.Before(earliest) {
 			earliest = deadline
 		}
 	}
@@ -582,7 +609,7 @@ func (s *Store) ClaimDueTodoReminders(_ context.Context, workspace domain.Worksp
 	defer s.mu.Unlock()
 	values := make([]domain.Todo, 0)
 	for id, todo := range s.todos {
-		if (workspace != "" && todo.WorkspaceID != workspace) || todo.Done() || !todo.Delivery.Pending(todo.Reminder) || !s.todoQueue.waiting(id, todo.Reminder, now) {
+		if (workspace != "" && todo.WorkspaceID != workspace) || todo.Done() || !todo.Delivery.Pending(todo.Reminder) || todo.SnoozedUntil > now.Unix() || !s.todoQueue.waiting(id, todo.Reminder, now) {
 			continue
 		}
 		values = append(values, todo)

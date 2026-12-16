@@ -113,7 +113,7 @@ func TestTodoReminderEditRestartsDelivery(t *testing.T) {
 	cleared := todo
 	cleared.Reminder = domain.ReminderTiming{}
 	cleared.UpdatedAt = now
-	updated, err := s.UpdateTodo(ctx, cleared, todoStoreEvent("cleared", now))
+	updated, err := s.UpdateTodo(ctx, cleared, false, todoStoreEvent("cleared", now))
 	if err != nil || updated.Reminder.Scheduled() || !updated.Delivery.LastDeliveredAt.IsZero() || updated.ReminderGroup(now) != domain.TodoNoReminder {
 		t.Fatalf("cleared due date = %+v err=%v", updated, err)
 	}
@@ -123,7 +123,7 @@ func TestTodoReminderEditRestartsDelivery(t *testing.T) {
 	later := now.Add(time.Hour)
 	rescheduled := cleared
 	rescheduled.Reminder = domain.ReminderTiming{DueAt: later, TimeZone: "UTC", RecurrenceAnchor: later}
-	if _, err := s.UpdateTodo(ctx, rescheduled, todoStoreEvent("rescheduled", now)); err != nil {
+	if _, err := s.UpdateTodo(ctx, rescheduled, false, todoStoreEvent("rescheduled", now)); err != nil {
 		t.Fatal(err)
 	}
 	if earliest, err := s.EarliestTodoReminder(ctx, "T1"); err != nil || !earliest.Equal(later) {

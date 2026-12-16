@@ -8363,6 +8363,20 @@ func parityCases() []parityCase {
 				if err != nil {
 					return nil, err
 				}
+				skills, err := chat.SkillCatalog(ctx, domain.SkillRequest{Workspace: "T1", Actor: "U1", Action: "create", Set: true, Name: "Test tools"})
+				if err != nil {
+					return nil, err
+				}
+				if len(skills) != 1 || skills[0].Name != "Test tools" || !skills[0].Set {
+					return nil, errors.New("skill set lost")
+				}
+				access, err := chat.ManageAppAccess(ctx, domain.AppAccessRequest{AppID: app.ID, ConfigurationToken: configuration.Token, Action: "list"})
+				if err != nil {
+					return nil, err
+				}
+				if len(access.Collaborators) != 1 || access.Collaborators[0] != "U1" {
+					return nil, errors.New("missing initial owner")
+				}
 				exportedApp, exported, err := chat.ExportAppManifest(ctx, configuration.Token, app.ID)
 				if err != nil {
 					return nil, err

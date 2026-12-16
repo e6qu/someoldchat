@@ -14,6 +14,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/sameoldchat/sameoldchat/internal/auth"
 	"github.com/sameoldchat/sameoldchat/internal/domain"
 )
 
@@ -136,9 +137,10 @@ var (
 	// limiting conditions rather than a standard tier"; the SDK paces it at 60
 	// a minute. Called without a token, it is counted per client address.
 	tierBlocksValidate = rateTier{perMinute: 60, burst: 60}
-	// Use the standard workspace floor per credential. The higher
-	// enterprise allowance and separate per-user accounting are absent.
-	tierAssistantSearch = rateTier{perMinute: 10, burst: 10}
+	// Slack publishes a standard floor of ten per minute at both levels.
+	// Allow two users to burst concurrently before the workspace fills.
+	tierAssistantSearch    = rateTier{perMinute: 10, burst: 10}
+	tierAssistantWorkspace = rateTier{perMinute: 10, burst: 20}
 )
 
 // methodTier is the tier the method is enforced at.
@@ -255,6 +257,17 @@ func (l *RateLimiter) take(ctx context.Context, key string, allowance domain.Rat
 		return 0, false
 	}
 	return wait, !admitted
+}
+
+// Account for authenticated searches independently of the pre-authentication
+// throttle. Reissuing a token must not restore either allowance. Check the user
+// first so an already throttled user cannot drain the workspace's budget.
+func (l *RateLimiter) takeAssistantSearch(ctx context.Context, p auth.Principal) (time.Duration, bool) {
+	app := string(p.WorkspaceID) + "\x00" + string(p.AppID)
+	if wait, limited := l.take(ctx, "search-user\x00"+app+"\x00"+string(p.UserID), tierAssistantSearch.allowance()); limited {
+		return wait, true
+	}
+	return l.take(ctx, "search-team\x00"+app, tierAssistantWorkspace.allowance())
 }
 
 // allowance is the tier as a rate allowance: one call per minute divided by

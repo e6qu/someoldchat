@@ -46,7 +46,7 @@ func OAuthGrantIssue(grant domain.OAuthCode, requested domain.TokenType, accessT
 	return domain.TokenUser, accessToken, token, nil
 }
 
-// AddOAuthScopes carries live v2 grants forward on reinstall. The caller reads
+// AddOAuthScopes carries live and refreshable v2 grants forward on reinstall. The caller reads
 // this app's authorizations in the installing workspace within the redemption
 // transaction. Never introduce a token class that was not requested, cross
 // installer identities or revive a revoked credential.

@@ -86,6 +86,9 @@ func savedItemsAgreeAcrossProfiles(t *testing.T, open opener) {
 		Source:    domain.TodoSource{MessageID: messages[1].ID, Conversation: f.channelID, Timestamp: domain.NewMessageTimestamp(messages[1].CreatedAt)},
 		CreatedAt: base, UpdatedAt: base,
 	}
+	if err := f.repository.CreateUnsavedMessageTodo(ctx, todo, f.event("already-saved", "todo.created", "already-saved")); !errors.Is(err, store.ErrAlreadyExists) {
+		t.Fatalf("saved message duplicated: %v", err)
+	}
 	wrongSource := todo
 	wrongSource.Source.MessageID = messages[2].ID
 	if err := f.repository.MoveSavedItemToTodo(ctx, f.workspaceID, f.userID, saved[1], wrongSource, f.event("move-wrong", "todo.created", "wrong")); !errors.Is(err, store.ErrInvalidArgument) {
@@ -197,12 +200,23 @@ func todosAgreeAcrossProfiles(t *testing.T, open opener) {
 
 	edited := overdue
 	edited.Title, edited.Details, edited.UpdatedAt = "overdue, renamed", "details", now
-	if stored, err := f.repository.UpdateTodo(ctx, edited, f.event("todo-edit", "todo.changed", "edit")); err != nil || stored.Title != "overdue, renamed" || !stored.Reminder.DueAt.Equal(overdue.Reminder.DueAt) {
+	if stored, err := f.repository.UpdateTodo(ctx, edited, false, f.event("todo-edit", "todo.changed", "edit")); err != nil || stored.Title != "overdue, renamed" || !stored.Reminder.DueAt.Equal(overdue.Reminder.DueAt) {
 		t.Fatalf("edited to-do=%+v err=%v", stored, err)
+	}
+	edited.SnoozedUntil = now.Add(time.Hour).Unix()
+	if stored, err := f.repository.UpdateTodo(ctx, edited, true, f.event("todo-snooze", "todo.changed", "snooze")); err != nil || stored.SnoozedUntil != edited.SnoozedUntil {
+		t.Fatalf("snooze=%+v err=%v", stored, err)
+	}
+	if claimed, err := f.repository.ClaimDueTodoReminders(ctx, f.workspaceID, "worker", 10, time.Minute, now); err != nil || len(claimed) != 0 {
+		t.Fatalf("claimed snoozed reminder: %+v %v", claimed, err)
+	}
+	edited.SnoozedUntil = 0
+	if _, err := f.repository.UpdateTodo(ctx, edited, true, f.event("todo-wake", "todo.changed", "wake")); err != nil {
+		t.Fatal(err)
 	}
 	moved := edited
 	moved.Source = domain.TodoSource{MessageID: "M-x", Conversation: f.channelID, Timestamp: "1.000001"}
-	if _, err := f.repository.UpdateTodo(ctx, moved, f.event("todo-move", "todo.changed", "move")); !errors.Is(err, store.ErrInvalidArgument) {
+	if _, err := f.repository.UpdateTodo(ctx, moved, false, f.event("todo-move", "todo.changed", "move")); !errors.Is(err, store.ErrInvalidArgument) {
 		t.Fatalf("changing a to-do's source = %v, want invalid argument", err)
 	}
 
@@ -240,7 +254,7 @@ func todosAgreeAcrossProfiles(t *testing.T, open opener) {
 	rescheduled := edited
 	later := now.Add(3 * time.Hour)
 	rescheduled.Reminder = domain.ReminderTiming{DueAt: later, TimeZone: "UTC", Recurrence: domain.ReminderDaily, RecurrenceAnchor: later}
-	if stored, err := f.repository.UpdateTodo(ctx, rescheduled, f.event("todo-reschedule", "todo.changed", "reschedule")); err != nil ||
+	if stored, err := f.repository.UpdateTodo(ctx, rescheduled, false, f.event("todo-reschedule", "todo.changed", "reschedule")); err != nil ||
 		!stored.Reminder.DueAt.Equal(later) || !stored.Delivery.LastDeliveredAt.IsZero() || stored.Reminder.Recurrence != domain.ReminderDaily {
 		t.Fatalf("a new reminder did not restart delivery: %+v err=%v", stored, err)
 	}

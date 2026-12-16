@@ -492,7 +492,6 @@ type conversationDetailsView struct {
 	ChannelApps         []channelApp
 	AppsUnavailable     bool
 	GroupsNotice        string
-	Truncated           bool
 	CloseURL            string
 	CanEdit             bool
 	CanInvite           bool
@@ -4206,7 +4205,11 @@ func (h Handler) Register(serveMux *http.ServeMux) {
 	// Every web route answers in its reader's language; see withLocale.
 	mux := localizingMux{serveMux}
 	mux.HandleFunc("GET /signed-out", h.signedOut)
-	if h.Login != nil {
+	if h.Login == nil {
+		// Revoked and expired sessions still redirect here in a workspace
+		// with no provider. Render the existing no-methods guidance.
+		mux.HandleFunc("GET /login", LoginHandler{}.login)
+	} else {
 		h.Login.Register(mux)
 		mux.HandleFunc("GET /auth/validation", h.validation)
 		mux.HandleFunc("GET /me", h.me)
@@ -4394,6 +4397,8 @@ func (h Handler) Register(serveMux *http.ServeMux) {
 	mux.HandleFunc("GET /app/workflows/runs/{runID}", h.workflowRun)
 	mux.HandleFunc("POST /app/workflows/runs/submit/{runID}", h.submitWorkflowForm)
 	mux.HandleFunc("POST /app/workflows/runs/click/{runID}", h.completeWorkflowButton)
+	mux.HandleFunc("GET /app/skills", h.skills)
+	mux.HandleFunc("POST /app/skills", h.skills)
 	mux.HandleFunc("GET /app/apps", h.workspaceApps)
 	mux.HandleFunc("GET /app/apps/{appID}", h.appHome)
 	mux.HandleFunc("POST /app/apps/{appID}/action", h.appHomeAction)
@@ -4413,6 +4418,7 @@ func (h Handler) Register(serveMux *http.ServeMux) {
 	mux.HandleFunc("POST /app/apps/external-auth/start", h.startExternalAuthConnection)
 	mux.HandleFunc("GET /app/apps/external-auth/callback", h.externalAuthCallback)
 	mux.HandleFunc("POST /app/developer/apps/delete", h.deleteDeveloperApp)
+	mux.HandleFunc("POST /app/developer/apps/collaborators", h.changeCollaborator)
 	mux.HandleFunc("POST /app/developer/apps/configuration-token", h.issueDeveloperConfigurationToken)
 	mux.HandleFunc("POST /app/developer/apps/app-token", h.issueDeveloperAppToken)
 	mux.HandleFunc("POST /app/developer/apps/app-token/revoke", h.revokeDeveloperAppTokens)
@@ -4490,6 +4496,7 @@ func (h Handler) Register(serveMux *http.ServeMux) {
 	mux.HandleFunc("POST /app/todos/create", h.createTodo)
 	mux.HandleFunc("POST /app/todos/edit", h.editTodo)
 	mux.HandleFunc("POST /app/todos/reminder", h.setTodoReminder)
+	mux.HandleFunc("POST /app/todos/snooze", h.snoozeTodo)
 	mux.HandleFunc("POST /app/todos/done", h.setTodoDone)
 	mux.HandleFunc("POST /app/todos/delete", h.deleteTodo)
 	mux.HandleFunc("POST /app/todos/acknowledge", h.acknowledgeTodoReminders)
@@ -6622,11 +6629,6 @@ func (h Handler) otherDirectMember(ctx context.Context, principal auth.Principal
 	return domain.User{}, false
 }
 
-// newConversationDetails loads the channel drawer only when a reader opens it.
-// The normal timeline therefore does not turn one page view into up to twenty
-// directory queries. Slack caps an invite at 1,000 users; the same bound keeps
-// this human-facing selector finite and makes an oversized workspace explicit
-// instead of silently pretending that the first page is the full membership.
 // workspaceName resolves an organization's name for display, falling back to
 // its identifier.
 //
@@ -6649,7 +6651,9 @@ func (h Handler) workspaceName(ctx context.Context, principal auth.Principal, id
 }
 
 func (h Handler) newConversationDetails(ctx context.Context, principal auth.Principal, workspace domain.Workspace, conversation domain.Conversation, isMember bool, apps []domain.InstalledApp, appsUnavailable bool) (*conversationDetailsView, error) {
-	const maxDirectoryPages = 10
+	// Read the directory only when opening the drawer. The invite cap limits
+	// the selection, never which members are eligible to appear.
+	seen := make(map[domain.Cursor]bool)
 
 	// The member panel shows each member's presence and status the way the People
 	// directory does; a status emoji is a shortcode resolved to a glyph here.
@@ -6660,8 +6664,12 @@ func (h Handler) newConversationDetails(ctx context.Context, principal auth.Prin
 	membersByID := make(map[domain.UserID]struct{})
 	members := make([]memberView, 0)
 	cursor := domain.Cursor("")
-	truncated := false
-	for pageNumber := 0; pageNumber < maxDirectoryPages; pageNumber++ {
+
+	for {
+		if seen[cursor] {
+			return nil, domain.ErrInvalidCursor
+		}
+		seen[cursor] = true
 		page, err := h.Messages.ConversationMembers(ctx, principal.WorkspaceID, principal.UserID, conversation.ID, domain.PageRequest{Limit: memberWindow, Cursor: cursor})
 		if err != nil {
 			return nil, err
@@ -6675,13 +6683,10 @@ func (h Handler) newConversationDetails(ctx context.Context, principal auth.Prin
 			membersByID[user.ID] = struct{}{}
 			members = append(members, memberView{ID: string(user.ID), Name: name, Profile: user.Profile, StatusDisplay: statusEmojiDisplay(user.Profile.StatusEmoji, emojiImages), Presence: viewPresence(user, isSelf, time.Now().UTC()), AuthorInitial: initial(name), IsSelf: isSelf})
 		}
-		if !page.HasMore || page.NextCursor == "" {
+		if !page.HasMore {
 			break
 		}
 		cursor = page.NextCursor
-		if pageNumber == maxDirectoryPages-1 {
-			truncated = true
-		}
 	}
 
 	canManage := isMember && principal.HasScope(auth.ScopeChannelsManage)
@@ -6699,8 +6704,13 @@ func (h Handler) newConversationDetails(ctx context.Context, principal auth.Prin
 	var groupsNotice string
 	invitees := make([]memberView, 0)
 	if canManage && !conversation.Archived && (isChannel || len(members) < 9) {
+		clear(seen)
 		cursor = ""
-		for pageNumber := 0; pageNumber < maxDirectoryPages; pageNumber++ {
+		for {
+			if seen[cursor] {
+				return nil, domain.ErrInvalidCursor
+			}
+			seen[cursor] = true
 			page, err := h.Messages.Users(ctx, principal.WorkspaceID, principal.UserID, domain.PageRequest{Limit: memberWindow, Cursor: cursor})
 			if err != nil {
 				return nil, err
@@ -6717,13 +6727,10 @@ func (h Handler) newConversationDetails(ctx context.Context, principal auth.Prin
 				name := displayName(user)
 				invitees = append(invitees, memberView{ID: string(user.ID), Name: name, RealName: user.RealName, Email: directoryEmail(principal, user), AuthorInitial: initial(name)})
 			}
-			if !page.HasMore || page.NextCursor == "" {
+			if !page.HasMore {
 				break
 			}
 			cursor = page.NextCursor
-			if pageNumber == maxDirectoryPages-1 {
-				truncated = true
-			}
 		}
 	}
 	sort.Slice(members, func(left, right int) bool { return members[left].Name < members[right].Name })
@@ -6896,7 +6903,6 @@ func (h Handler) newConversationDetails(ctx context.Context, principal auth.Prin
 		AppsUnavailable:     appsUnavailable,
 		InviteGroups:        groups,
 		GroupsNotice:        groupsNotice,
-		Truncated:           truncated,
 		CloseURL:            appURL(string(conversation.ID), "", "", "", ""),
 		CanEdit:             canManage && isChannel && !conversation.Archived,
 		CanInvite:           canManage && isChannel && !conversation.Archived,

@@ -1782,6 +1782,37 @@ await assert.rejects(
 	client.api.test({ error: "synthetic" }),
 	(error) => error?.data?.ok === false && error.data.error === "synthetic",
 );
+// Exercise methods through WebClient.apiCall even when the pinned SDK
+// does not ship a typed wrapper for the method.
+{
+	const source = { channel_id: "C1", message_ts: contractRoot.ts };
+	const { todo } = await userClient.apiCall("todos.create", source);
+	assert.equal(todo.status, "pending");
+	await assert.rejects(
+		userClient.apiCall("todos.create", source),
+		(error) => error?.data?.error === "already_saved",
+	);
+	await userClient.apiCall("todos.update", { todo_id: todo.id, status: "completed" });
+	const { todos } = await userClient.apiCall("todos.list", { status: "completed" });
+	assert.ok(todos.some((item) => item.id === todo.id && item.date_completed > 0));
+}
+{
+	const { skill } = await userClient.apiCall("slackbot.skills.create", {
+		display_name: "Release checklist",
+		instructions: "Read the release notes",
+	});
+	const ref = { skill_id: skill.id };
+	await userClient.apiCall("slackbot.skills.update", { ...ref, instructions: "Review the changelog" });
+	const detail = await userClient.apiCall("slackbot.skills.info", ref);
+	assert.equal(detail.skill.instructions.trim(), "Review the changelog");
+	await userClient.apiCall("slackbot.skills.library.remove", ref);
+	const library = () => userClient.apiCall("slackbot.skills.list", {});
+	assert.ok(!(await library()).skills.some((item) => item.id === skill.id));
+	await userClient.apiCall("slackbot.skills.library.add", ref);
+	assert.ok((await library()).skills.some((item) => item.id === skill.id));
+	await userClient.apiCall("slackbot.skills.delete", ref);
+	assert.ok(!(await library()).skills.some((item) => item.id === skill.id));
+}
 const revoked = await client.auth.revoke({ test: true });
 assert.equal(revoked.ok, true);
 assert.equal(revoked.revoked, false);

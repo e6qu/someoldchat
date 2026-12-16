@@ -262,7 +262,7 @@ func (s *Store) ListDeveloperApps(ctx context.Context, workspaceID domain.Worksp
 		return nil, store.InvalidArgument("developer workspace and user are required")
 	}
 	rows, err := s.db.QueryContext(ctx, `SELECT id, development_workspace_id, owner_id, name, description, client_id, signing_secret_hash, signing_secret_ciphertext, verification_token_hash, verification_token_ciphertext, manifest_version, distribution, socket_mode_enabled, token_rotation_enabled, deleted, icon_url, created_at, updated_at
-		FROM slack_apps WHERE development_workspace_id = ? AND owner_id = ? AND deleted = 0 ORDER BY LOWER(name), id`, workspaceID, userID)
+		FROM slack_apps WHERE development_workspace_id = ? AND (owner_id = ? OR id IN (SELECT app_id FROM app_collaborators WHERE user_id = ?)) AND deleted = 0 ORDER BY LOWER(name), id`, workspaceID, userID, userID)
 	if err != nil {
 		return nil, err
 	}
@@ -444,7 +444,7 @@ func (s *Store) UseAppResponseURL(ctx context.Context, tokenHash string) (domain
 }
 
 func (s *Store) UpdateApp(ctx context.Context, app domain.App, revision domain.AppManifestRevision) error {
-	if app.ID == "" || app.OwnerID == "" || app.ManifestVersion < 2 || revision.AppID != app.ID || revision.Version != app.ManifestVersion || revision.CreatedBy != app.OwnerID || strings.TrimSpace(revision.Manifest) == "" || revision.CreatedAt.IsZero() {
+	if app.ID == "" || app.OwnerID == "" || app.ManifestVersion < 2 || revision.AppID != app.ID || revision.Version != app.ManifestVersion || revision.CreatedBy == "" || strings.TrimSpace(revision.Manifest) == "" || revision.CreatedAt.IsZero() {
 		return store.InvalidArgument("invalid app revision")
 	}
 	return underContention(ctx, func() error {
@@ -454,8 +454,8 @@ func (s *Store) UpdateApp(ctx context.Context, app domain.App, revision domain.A
 		}
 		defer tx.Rollback()
 		result, err := tx.ExecContext(ctx, `UPDATE slack_apps SET name = ?, description = ?, manifest_version = ?, distribution = ?, socket_mode_enabled = ?, token_rotation_enabled = ?, updated_at = ?
-			WHERE id = ? AND owner_id = ? AND development_workspace_id = ? AND client_id = ? AND signing_secret_hash = ? AND signing_secret_ciphertext = ? AND verification_token_hash = ? AND verification_token_ciphertext = ? AND manifest_version = ? AND deleted = 0`,
-			app.Name, app.Description, app.ManifestVersion, app.Distribution, boolInt(app.SocketModeEnabled), boolInt(app.TokenRotationEnabled), domain.NewStoredTime(app.UpdatedAt), app.ID, app.OwnerID, app.DevelopmentWorkspaceID, app.ClientID, app.SigningSecretHash, app.SigningSecretCiphertext, app.VerificationTokenHash, app.VerificationTokenCiphertext, app.ManifestVersion-1)
+			WHERE id = ? AND owner_id = ? AND development_workspace_id = ? AND client_id = ? AND signing_secret_hash = ? AND signing_secret_ciphertext = ? AND verification_token_hash = ? AND verification_token_ciphertext = ? AND manifest_version = ? AND deleted = 0 AND (owner_id = ? OR id IN (SELECT app_id FROM app_collaborators WHERE user_id = ?))`,
+			app.Name, app.Description, app.ManifestVersion, app.Distribution, boolInt(app.SocketModeEnabled), boolInt(app.TokenRotationEnabled), domain.NewStoredTime(app.UpdatedAt), app.ID, app.OwnerID, app.DevelopmentWorkspaceID, app.ClientID, app.SigningSecretHash, app.SigningSecretCiphertext, app.VerificationTokenHash, app.VerificationTokenCiphertext, app.ManifestVersion-1, revision.CreatedBy, revision.CreatedBy)
 		if err != nil {
 			return err
 		}
@@ -606,4 +606,53 @@ func (s *Store) ApplyAppConnections(ctx context.Context, workspace domain.Worksp
 		return domain.AppConnectionResult{}, err
 	}
 	return result, nil
+}
+func (s *Store) AppAccess(ctx context.Context, id domain.AppID) (domain.AppAccess, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT m.version,m.manager_id,m.restricted_to,COALESCE(c.user_id,'') FROM app_management m LEFT JOIN app_collaborators c ON m.app_id=c.app_id WHERE m.app_id=? ORDER BY c.user_id`, id)
+	if err != nil {
+		return domain.AppAccess{}, err
+	}
+	defer rows.Close()
+	var access domain.AppAccess
+	for rows.Next() {
+		var user domain.UserID
+		if err := rows.Scan(&access.Version, &access.Manager, &access.RestrictedTo, &user); err != nil {
+			return domain.AppAccess{}, err
+		}
+		if user != "" {
+			access.Collaborators = append(access.Collaborators, user)
+		}
+	}
+	return access, rows.Err()
+}
+
+func (s *Store) SaveAppAccess(ctx context.Context, id domain.AppID, a domain.AppAccess) error {
+	tx, err := s.beginWrite(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if _, err = tx.ExecContext(ctx, `INSERT INTO app_management(app_id,manager_id,version) VALUES (?,'',0) ON CONFLICT(app_id) DO NOTHING`, id); err != nil {
+		return err
+	}
+	result, err := tx.ExecContext(ctx, `UPDATE app_management SET manager_id=?,restricted_to=?,version=version+1 WHERE app_id=? AND version=?`, a.Manager, a.RestrictedTo, id, a.Version)
+	if err != nil {
+		return err
+	}
+	changed, err := result.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if changed != 1 {
+		return store.ErrConflict
+	}
+	if _, err = tx.ExecContext(ctx, `DELETE FROM app_collaborators WHERE app_id=?`, id); err != nil {
+		return err
+	}
+	for _, user := range a.Collaborators {
+		if _, err = tx.ExecContext(ctx, `INSERT INTO app_collaborators(app_id,user_id) VALUES (?,?)`, id, user); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
 }

@@ -796,6 +796,16 @@ test('[REMIND-01 REMIND-02 REMIND-03 A11Y-01] To-dos take reminders from a messa
   await expect(todo.locator('.due-chip')).toContainText('Due');
   await expectAccessible(page);
 
+  await todo.hover();
+  await todo.getByRole('button', { name: 'More actions for this to-do' }).click();
+  await todo.getByRole('button', { name: 'Snooze for 1 hour' }).click();
+  await expect(todo.locator('.due-chip')).toContainText('Snoozed until');
+  await page.reload();
+  await todo.hover();
+  await todo.getByRole('button', { name: 'More actions for this to-do' }).click();
+  await todo.getByRole('button', { name: 'Wake now' }).click();
+  await expect(todo.locator('.due-chip')).toContainText('Due');
+
   // Edit reminder offers the same suggested times plus Custom.
   const tomorrow = await page.evaluate(() => {
     const value = new Date(Date.now() + 24 * 60 * 60 * 1000);
@@ -1207,6 +1217,16 @@ test('[APP-01 APP-02 APP-09] developer app console creates, validates, edits, an
   await page.reload();
   await expect(page.getByRole('heading', { name: 'Save these app credentials now' })).toHaveCount(0);
   await expect(page.getByText(name, { exact: true }).first()).toBeVisible();
+  const collaborators = page.getByRole('region', { name: 'Collaborators' });
+  await page.getByRole('link', { name: 'Collaborators', exact: true }).click();
+  const member = collaborators.getByLabel('Workspace member');
+  await member.selectOption({ index: 1 });
+  await collaborators.getByRole('button', { name: 'Add collaborator' }).click();
+  await expect(page.getByRole('status')).toContainText('Collaborator added');
+  await page.reload();
+  await collaborators.getByRole('button', { name: /Remove .* as collaborator/ }).click();
+  await expect(page.getByRole('status')).toContainText('Rotate any app secrets');
+  await expect(collaborators.getByRole('button', { name: /Remove/ })).toHaveCount(0);
   await manifest.fill(validManifest.replace(name, `${name} edited`));
   await page.getByRole('button', { name: 'Save manifest' }).click();
   await expect(page.getByRole('status')).toContainText('Manifest saved');
@@ -6568,6 +6588,57 @@ test('[APP-01 APP-02 APP-08 APP-09 A11Y-01] guided developer install delivers we
   await expect(page).toHaveURL(/\/app\/developer\/apps$/);
 });
 
+test('[APP-01 A11Y-01] Slackbot skills follow canvas access and library selections', async ({ page, context }) => {
+  await signIn(context);
+  const directory = await page.goto('/app/apps');
+  expect(directory.status()).toBe(200);
+  await expect(page).toHaveURL('/app/apps');
+  await page.getByRole('link', { name: 'Slackbot skills' }).click();
+  await page.getByText('Create a skill', { exact: true }).click();
+  const name = `Planning ${Date.now()}`;
+  await page.getByLabel('Name', { exact: true }).fill(name);
+  await page.getByLabel('Instructions').fill('Review the weekly goals');
+  await page.getByRole('button', { name: 'Create skill' }).click();
+  await expect(page.getByRole('link', { name })).toBeVisible();
+  await expectAccessible(page);
+  await page.getByRole('button', { name: `Remove from library · ${name}` }).click();
+  await expect(page.getByRole('link', { name })).toHaveCount(0);
+  const setName = `Weekly ${name}`;
+  const sets = page.getByRole('link', { name: 'Skill sets', exact: true });
+  await sets.click();
+  await page.getByText('Create a skill set', { exact: true }).click();
+  await page.getByLabel('Set name', { exact: true }).fill(setName);
+  await page.getByRole('button', { name: 'Create set', exact: true }).click();
+  await page.getByRole('combobox', { name: `Choose a skill for ${setName}` }).selectOption({ label: name });
+  await page.getByRole('button', { name: `Add to set · ${setName}` }).click();
+  await expect(page.getByRole('link', { name, exact: true })).toBeVisible();
+  await expectAccessible(page);
+  await page.getByRole('link', { name: 'My library' }).click();
+  const inherited = page.getByRole('listitem').filter({ has: page.getByRole('link', { name, exact: true }) });
+  await expect(inherited).toContainText('Enabled by');
+  await expect(inherited.getByRole('button')).toHaveCount(0);
+  await sets.click();
+  await page.getByRole('button', { name: `Disable set · ${setName}` }).click();
+  await page.getByRole('link', { name: 'My library' }).click();
+  await expect(page.getByRole('link', { name, exact: true })).toHaveCount(0);
+  await sets.click();
+  await page.getByRole('button', { name: `Enable set · ${setName}` }).click();
+  await page.getByRole('button', { name: `Remove from set · ${name} · ${setName}` }).click();
+  await page.getByText(`Edit set · ${setName}`, { exact: true }).click();
+  const renamed = `Renamed ${setName}`;
+  await page.getByRole('textbox', { name: 'Set name', exact: true }).fill(renamed);
+  await page.getByRole('button', { name: 'Rename set' }).click();
+  await page.getByText(`Edit set · ${renamed}`, { exact: true }).click();
+  await page.getByRole('button', { name: `Delete set · ${renamed}` }).click();
+  await expect(page.getByText(renamed, { exact: true })).toHaveCount(0);
+  await page.getByRole('link', { name: 'Created by me' }).click();
+  await page.getByRole('button', { name: `Add to library · ${name}` }).click();
+  await page.getByRole('link', { name: 'My library' }).click();
+  await page.getByRole('link', { name }).click();
+  await expect(page).toHaveURL(/\/app\/canvases\/F/);
+});
+
+// Keep this test last. It revokes the shared browser session for this entire project.
 test('[AUTH-03] signing out ends the session and the signed-out page is terminal', async ({ page, context }) => {
   await signIn(context);
   await page.goto('/app');
@@ -6593,5 +6664,6 @@ test('[AUTH-03] signing out ends the session and the signed-out page is terminal
   // dead-end 401 page offered neither.
   await page.goto('/app');
   await expect(page).toHaveURL(/\/login/);
+  await expect(page.getByText('No sign-in methods are enabled for this workspace. Contact a workspace administrator.')).toBeVisible();
   await expect(page.locator('form.composer')).toHaveCount(0);
 });

@@ -441,12 +441,8 @@ func (m Messages) requireEntitiesInScope(ctx context.Context, workspaceID domain
 	return nil
 }
 
-// SetManagedAppPermissions is apps.managed.permissions.set. Slack lets the
-// manager app that created a managed app on a partner platform set who may
-// interact with it before it is installed. This deployment has no manager
-// apps: every app is created by its developer through the manifest APIs, so no
-// app is managed, and an app the configuration token may see is answered
-// app_not_managed after the request has been validated in full.
+// A manager's owner-only setting is an additional restriction. A developer
+// may never use "everyone" to overwrite a workspace administrator's ACL.
 func (m Messages) SetManagedAppPermissions(ctx context.Context, configurationToken string, appID domain.AppID, permission domain.ManagedAppPermission) error {
 	principal, err := m.appConfigurationPrincipal(ctx, configurationToken)
 	if err != nil {
@@ -462,7 +458,21 @@ func (m Messages) SetManagedAppPermissions(ctx context.Context, configurationTok
 	if app.Deleted || app.DevelopmentWorkspaceID != principal.WorkspaceID || app.OwnerID != principal.UserID {
 		return store.ErrNotFound
 	}
-	return domain.ErrAppNotManaged
+	access, err := m.Store.AppAccess(ctx, appID)
+	if err != nil {
+		return err
+	}
+	if access.Manager == "" {
+		return domain.ErrAppNotManaged
+	}
+	if _, _, err = m.Store.GetApp(ctx, access.Manager); err != nil {
+		return err
+	}
+	access.RestrictedTo = ""
+	if permission == domain.ManagedAppPermissionAppOwner {
+		access.RestrictedTo = app.OwnerID
+	}
+	return m.Store.SaveAppAccess(ctx, appID, access)
 }
 
 // requireAppUse is where an app's access control list decides something: a
@@ -478,11 +488,19 @@ func (m Messages) requireAppUse(ctx context.Context, workspaceID domain.Workspac
 // appPermissionReader is what deciding an app's access control reads; event
 // delivery decides it from its own narrower store.
 type appPermissionReader interface {
+	AppAccess(context.Context, domain.AppID) (domain.AppAccess, error)
 	GetAppPermission(context.Context, domain.WorkspaceID, domain.AppID) (domain.AppPermission, error)
 	GetUserGroup(context.Context, domain.WorkspaceID, domain.UserGroupID) (domain.UserGroup, error)
 }
 
 func requireAppUse(ctx context.Context, state appPermissionReader, workspaceID domain.WorkspaceID, userID domain.UserID, appID domain.AppID, conversationID domain.ConversationID) error {
+	access, err := state.AppAccess(ctx, appID)
+	if err != nil {
+		return err
+	}
+	if access.RestrictedTo != "" && access.RestrictedTo != userID {
+		return domain.ErrAppUseRestricted
+	}
 	permission, err := state.GetAppPermission(ctx, workspaceID, appID)
 	if errors.Is(err, store.ErrNotFound) {
 		return nil

@@ -674,6 +674,10 @@ type Store interface {
 	LookupAppConfigurationRefreshToken(context.Context, string) (domain.AppConfigurationToken, error)
 	RotateAppConfigurationToken(context.Context, string, string, string, domain.AppConfigurationToken) error
 	CreateApp(context.Context, domain.App, domain.AppManifestRevision, domain.OAuthClient) error
+	ListSkills(context.Context, domain.WorkspaceID) ([]domain.Skill, error)
+	SaveSkill(context.Context, domain.WorkspaceID, domain.Skill, bool) error
+	AppAccess(context.Context, domain.AppID) (domain.AppAccess, error)
+	SaveAppAccess(context.Context, domain.AppID, domain.AppAccess) error
 	GetApp(context.Context, domain.AppID) (domain.App, domain.AppManifestRevision, error)
 	GetAppByClientID(context.Context, string) (domain.App, domain.AppManifestRevision, error)
 	ListDeveloperApps(context.Context, domain.WorkspaceID, domain.UserID) ([]domain.App, error)
@@ -1310,13 +1314,14 @@ type Store interface {
 	// that is asleep knows when to wake.
 	EarliestReminder(context.Context, domain.WorkspaceID) (time.Time, error)
 	CreateTodo(context.Context, domain.Todo, events.Event) error
+	CreateUnsavedMessageTodo(context.Context, domain.Todo, events.Event) error
 	GetTodo(context.Context, domain.WorkspaceID, domain.UserID, domain.TodoID) (domain.Todo, error)
 	ListTodos(context.Context, domain.WorkspaceID, domain.UserID, domain.TodoQuery) (domain.TodoPage, error)
 	// UpdateTodo writes a to-do's title, details and reminder. A changed
 	// reminder starts its delivery afresh; a to-do whose reminder delivery
 	// holds the lease is reported not found, so an edit and a delivery have
 	// one outcome.
-	UpdateTodo(context.Context, domain.Todo, events.Event) (domain.Todo, error)
+	UpdateTodo(context.Context, domain.Todo, bool, events.Event) (domain.Todo, error)
 	// SetTodoCompletion marks a to-do done at the given instant, or not done
 	// when it is zero. Marking a done to-do done again keeps its first instant.
 	SetTodoCompletion(context.Context, domain.WorkspaceID, domain.UserID, domain.TodoID, time.Time, events.Event) error

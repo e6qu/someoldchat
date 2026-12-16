@@ -58,7 +58,7 @@ const conversationDetailsPartial = `{{define "conversation-details"}}<dialog cla
         {{if .Details.CanAddPeople}}<p class="conversation-details-note">Adding people creates a new group DM. This conversation and its members stay unchanged.</p>{{end}}
         <div class="invite-actions"><span role="status" data-selected-count>Choose up to {{.Details.InviteLimit}} people</span><button class="button primary" type="submit">{{if .Details.IsChannel}}Add{{else}}Next{{end}}</button></div>
       </form></details>
-      {{else if not .Details.Truncated}}<p class="conversation-details-note">Every available workspace member is already in this channel.</p>{{end}}
+      {{else}}<p class="conversation-details-note">Every available workspace member is already in this channel.</p>{{end}}
     {{end}}
     <div class="details-members-tools">
       <label class="visually-hidden" for="details-member-search">Find members</label>
@@ -74,7 +74,6 @@ const conversationDetailsPartial = `{{define "conversation-details"}}<dialog cla
         </div>
       </details></li>{{end}}</ul>
     <p class="dialog-note" id="details-member-empty" role="status"></p>
-    {{if .Details.Truncated}}<p class="conversation-details-note">This workspace has more than 1,000 members. Use the member directory to find people outside this list.</p>{{end}}
   </section>
   {{if .Details.IsChannel}}<section class="details-panel" role="tabpanel" id="details-integrations" aria-labelledby="details-tab-integrations"{{if ne .Details.InitialTab "integrations"}} hidden{{end}}>
     <div class="details-card">
@@ -83,8 +82,8 @@ const conversationDetailsPartial = `{{define "conversation-details"}}<dialog cla
       {{range .Details.ChannelApps}}
       <div class="details-row">
         <div><a href="/app/apps/{{.ID}}?channel={{$.Details.ID}}">{{icon "apps"}} {{.Name}}</a>
-        <p class="muted-text">{{if not .BotUserID}}No bot for this workspace{{else if .Joined}}In this channel{{else if $.Details.Truncated}}Check membership in the directory{{else}}Installed in this workspace{{end}}</p></div>
-        {{if and .BotUserID (or (and .Joined $.Details.CanRemove) (and (not .Joined) $.Details.CanInvite (not $.Details.Truncated)))}}
+        <p class="muted-text">{{if not .BotUserID}}No bot for this workspace{{else if .Joined}}In this channel{{else}}Installed in this workspace{{end}}</p></div>
+        {{if and .BotUserID (or (and .Joined $.Details.CanRemove) (and (not .Joined) $.Details.CanInvite))}}
         <form method="post" {{if .Joined}}data-remove-member="{{.Name}}"{{end}} action="/app/conversation/{{if .Joined}}remove{{else}}invite{{end}}?channel={{$.Details.ID}}">
           <input type="hidden" name="_csrf" value="{{$.CSRFToken}}"><input type="hidden" name="user" value="{{.BotUserID}}"><input type="hidden" name="return" value="integrations">
           <button type="submit" class="button" aria-label="{{if .Joined}}Remove {{.Name}} from channel{{else}}Add {{.Name}} to channel{{end}}">{{if .Joined}}Remove{{else}}Add{{end}}</button>

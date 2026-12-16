@@ -31,10 +31,10 @@ journey to its Slack source and records the browser and scripted demo coverage.
 | P0 | Search depth | **Semantic relevance ranking** needs an embedding model this deployment does not host; results are lexically scored and deterministically ordered instead. |
 | P0 | Activity depth | Activity items are not backfilled for history written before schema v107; this is an accepted data-migration limitation (a fresh store has nothing to backfill). |
 | P0 | Composer depth | Switching video sources mid-recording, background effects, thumbnail selection and transcripts remain open. Slack allows 1 GB per file; this deployment caps a request at 100 MiB. |
-| P1 | Membership | Channel invitations support group selection and individual checkboxes within the first 1,000 directory entries. The picker also accepts pasted names and visible email addresses. Automatic enrollment into default group channels needs additional work. Group membership also affects restricted channels, so a default-channel change needs a coordinated storage and authorization review. |
+| P1 | Membership | Channel invitations support group selection and individual checkboxes across directory pages, with a 1,000-person limit per invitation. The picker also accepts pasted names and visible email addresses. Automatic enrollment into default group channels needs additional work. Group membership also affects restricted channels, so a default-channel change needs a coordinated storage and authorization review. |
 | P1 | Workspace shell | Privacy & visibility offers Slack Connect discoverability and hidden people but no blocked-invitation list, and Language & region sets the time zone and the language, but English is the only catalog: the localization system (docs/localization.md) is in place and the Preferences dialog's tabs and Language & region panel are on it, while the rest of the web client's text is still written in its markup and moves onto the catalog surface by surface; Accessibility offers zoom, link underlining, reduced motion, and announcing incoming messages but not Slack's screen-reader message-verbosity options. Zoom scales the page with CSS `zoom`, so media queries still see the window's own width: at 150% on a narrow window the desktop layout is kept until the window itself is narrow, where browser zoom would reflow sooner. `Control+N` is reserved by browsers, so New message is reached from the compose button and the Create menu. In Playwright's WebKit a drag that starts in a custom section never fires `dragstart` (unconfirmed in Safari itself). |
 | P1 | Composer | `/giphy` needs a third-party GIF service this deployment does not host. |
-| P1 | Saved and scheduled work | Deterministic deployed-worker browser delivery. The reminder phrase `next <weekday>` is deliberately unhandled because its week semantics are ambiguous. The five deprecated app-facing `reminders.*` methods are not evidence for the first-party To-dos model. |
+| P1 | Saved and scheduled work | Deterministic deployed-worker browser delivery. The reminder phrase `next <weekday>` selects the first matching day after today in the member’s time zone. Exact Slack phrasing still needs comparison. The five deprecated app-facing `reminders.*` methods are not evidence for the first-party To-dos model. |
 | P1 | Direct-message lifecycle | Slack Connect DMs do not exist here: a group DM only ever holds members of its own workspace, and `conversations.inviteShared` refuses a DM. So the owner restriction on converting a Slack Connect group DM to a private channel ([Manage settings and permissions for Slack Connect direct messages](https://slack.com/help/articles/360060326994-Manage-settings-and-permissions-for-Slack-Connect-direct-messages)) has nothing to govern and is named as absent on the settings page rather than drawn as a switch; it arrives with Slack Connect DMs. Converting any group DM follows the workspace's "who can create private channels" policy. |
 | P1 | Notifications and presence | Deeper Activity and invitation policy remains. An uploaded custom emoji is held to Slack's 128 KB and image-type rules and is shrunk to fit 128 pixels in its own format, animation kept; an emoji added by image URL is stored as given, the contract `admin.emoji.add` has. |
 | P2 | Calls and huddles | Captions need speech-to-text this deployment does not host. |
@@ -48,10 +48,19 @@ journey to its Slack source and records the browser and scripted demo coverage.
 
 ## Web API and app-platform gaps
 
-Of 384 current Web API methods, 341 have registered handlers. The ledger
-marks 43 as `unimplemented`, covering 14 administration methods, eight app
-methods, 18 Slackbot methods and three To-dos methods. The deprecated
-`reminders.*` API cannot substitute for `todos.*`. The current events catalog
+Of 384 current Web API methods, 377 have registered handlers. The remaining
+seven require data or authority this workspace profile does not model.
+
+- `admin.users.access.pause` and `admin.users.access.resume` need a reversible
+  frontline access state across sessions, tokens and workspaces.
+- `apps.managed.teamAccess.revoke` needs organization installation grants.
+  Uninstalling an app would also revoke credentials outside the requested grant.
+- `admin.analytics.slackbot.skills`, `admin.analytics.slackbot.tools`,
+  `slackbot.feedback.list` and `slackbot.traces.list` need real execution,
+  consent and telemetry records. Library toggles do not prove execution.
+
+The `todos.*` API shares member-owned records with the browser. The deprecated
+`reminders.*` API remains separate. The current events catalog
 adds `managed_app_deleted` and retires the `file_comment_deleted` and
 `message/file_comment` entries. The new event and code-channel routing
 for `message.session` need separate qualification.

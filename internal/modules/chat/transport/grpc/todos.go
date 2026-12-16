@@ -53,7 +53,7 @@ func (r Remote) CreateTodo(ctx context.Context, workspaceID domain.WorkspaceID, 
 	out, err := r.todos.CreateTodo(ctx, &chatv1.CreateTodoRequest{
 		WorkspaceId: string(workspaceID), UserId: string(userID), Title: request.Title, Details: request.Details,
 		SourceChannelId: string(request.SourceChannel), SourceTimestamp: string(request.SourceTimestamp),
-		Reminder: encodeProtoReminderTiming(request.Reminder),
+		Reminder: encodeProtoReminderTiming(request.Reminder), DateDue: request.DateDue, RequireUnsaved: request.RequireUnsaved,
 	})
 	if err != nil {
 		return domain.Todo{}, err
@@ -94,7 +94,7 @@ func (r Remote) Todos(ctx context.Context, workspaceID domain.WorkspaceID, userI
 }
 
 func (r Remote) EditTodo(ctx context.Context, workspaceID domain.WorkspaceID, userID domain.UserID, id domain.TodoID, edit domain.TodoEdit) (domain.Todo, error) {
-	out, err := r.todos.EditTodo(ctx, &chatv1.EditTodoRequest{WorkspaceId: string(workspaceID), UserId: string(userID), TodoId: string(id), Title: edit.Title, Details: edit.Details})
+	out, err := r.todos.EditTodo(ctx, &chatv1.EditTodoRequest{WorkspaceId: string(workspaceID), UserId: string(userID), TodoId: string(id), Title: edit.Title, Details: edit.Details, Partial: edit.Partial, DateDue: edit.DateDue, Status: edit.Status, SnoozedUntil: edit.SnoozedUntil})
 	if err != nil {
 		return domain.Todo{}, err
 	}
@@ -209,7 +209,7 @@ func (s *Server) CreateTodo(ctx context.Context, input *chatv1.CreateTodoRequest
 	todo, err := s.implementation.CreateTodo(ctx, domain.WorkspaceID(input.GetWorkspaceId()), domain.UserID(input.GetUserId()), domain.TodoRequest{
 		Title: input.GetTitle(), Details: input.GetDetails(),
 		SourceChannel: domain.ConversationID(input.GetSourceChannelId()), SourceTimestamp: domain.MessageTimestamp(input.GetSourceTimestamp()),
-		Reminder: decodeProtoReminderTiming(input.GetReminder()),
+		Reminder: decodeProtoReminderTiming(input.GetReminder()), DateDue: input.GetDateDue(), RequireUnsaved: input.GetRequireUnsaved(),
 	})
 	if err != nil {
 		return nil, mapError(err)
@@ -245,7 +245,7 @@ func (s *Server) Todos(ctx context.Context, input *chatv1.TodosRequest) (*chatv1
 }
 
 func (s *Server) EditTodo(ctx context.Context, input *chatv1.EditTodoRequest) (*chatv1.Todo, error) {
-	todo, err := s.implementation.EditTodo(ctx, domain.WorkspaceID(input.GetWorkspaceId()), domain.UserID(input.GetUserId()), domain.TodoID(input.GetTodoId()), domain.TodoEdit{Title: input.GetTitle(), Details: input.GetDetails()})
+	todo, err := s.implementation.EditTodo(ctx, domain.WorkspaceID(input.GetWorkspaceId()), domain.UserID(input.GetUserId()), domain.TodoID(input.GetTodoId()), domain.TodoEdit{Title: input.GetTitle(), Details: input.GetDetails(), Partial: input.GetPartial(), DateDue: input.DateDue, Status: input.GetStatus(), SnoozedUntil: input.GetSnoozedUntil()})
 	if err != nil {
 		return nil, mapError(err)
 	}
@@ -388,7 +388,7 @@ func encodeProtoTodo(value domain.Todo) *chatv1.Todo {
 		Title: value.Title, Details: value.Details,
 		SourceMessageId: string(value.Source.MessageID), SourceConversationId: string(value.Source.Conversation), SourceTimestamp: string(value.Source.Timestamp),
 		Reminder: encodeProtoReminderTiming(value.Reminder), Delivery: encodeProtoReminderDelivery(value.Delivery),
-		CreatedAtUnixNano: optionalUnixNano(value.CreatedAt), UpdatedAtUnixNano: optionalUnixNano(value.UpdatedAt), CompletedAtUnixNano: optionalUnixNano(value.CompletedAt),
+		CreatedAtUnixNano: optionalUnixNano(value.CreatedAt), UpdatedAtUnixNano: optionalUnixNano(value.UpdatedAt), CompletedAtUnixNano: optionalUnixNano(value.CompletedAt), SnoozedUntil: value.SnoozedUntil,
 	}
 }
 
@@ -407,7 +407,7 @@ func decodeProtoTodo(value *chatv1.Todo) (domain.Todo, error) {
 		},
 		Reminder: decodeProtoReminderTiming(value.GetReminder()), Delivery: decodeProtoReminderDelivery(value.GetDelivery()),
 		CreatedAt: optionalTimeFromUnixNano(value.GetCreatedAtUnixNano()), UpdatedAt: optionalTimeFromUnixNano(value.GetUpdatedAtUnixNano()),
-		CompletedAt: optionalTimeFromUnixNano(value.GetCompletedAtUnixNano()),
+		CompletedAt: optionalTimeFromUnixNano(value.GetCompletedAtUnixNano()), SnoozedUntil: value.GetSnoozedUntil(),
 	}
 	if !todo.Valid() || todo.CreatedAt.IsZero() {
 		return domain.Todo{}, errors.New("typed to-do is incomplete")

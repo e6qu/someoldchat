@@ -14,9 +14,8 @@ import (
 // This file is Slack's replacement for Later: the Saved section of Home (a
 // member's private bookmarks on messages and files), the To-dos tab (work
 // with an optional reminder and a done state), and the channel reminders
-// /remind sets. None of them has a Slack app API — "There are no direct APIs
-// for Save it for Later to integrate with" — so they are first-party state
-// only, distinct from the deprecated stars.* and reminders.* app contracts.
+// /remind sets. Saved remains private. The todos.* API operates on the
+// same member-owned to-dos as the editor.
 
 // --- Saved ---
 
@@ -260,6 +259,12 @@ func (m Messages) CreateTodo(ctx context.Context, workspaceID domain.WorkspaceID
 	if err != nil {
 		return domain.Todo{}, err
 	}
+	if request.DateDue != 0 {
+		if request.Reminder.Scheduled() || request.DateDue < 2 || request.DateDue > 4294967295 {
+			return domain.Todo{}, domain.ErrInvalidTodo
+		}
+		timing = domain.ReminderTiming{DueAt: time.Unix(request.DateDue, 0).UTC(), TimeZone: "UTC"}
+	}
 	var source domain.TodoSource
 	if request.SourceTimestamp != "" {
 		message, messageErr := m.messageForTimestamp(ctx, workspaceID, userID, request.SourceChannel, request.SourceTimestamp)
@@ -289,7 +294,11 @@ func (m Messages) CreateTodo(ctx context.Context, workspaceID domain.WorkspaceID
 	if err != nil {
 		return domain.Todo{}, err
 	}
-	if err := m.Store.CreateTodo(ctx, todo, event); err != nil {
+	create := m.Store.CreateTodo
+	if request.RequireUnsaved && source.Set() {
+		create = m.Store.CreateUnsavedMessageTodo
+	}
+	if err := create(ctx, todo, event); err != nil {
 		return domain.Todo{}, err
 	}
 	return todo, nil
@@ -324,11 +333,58 @@ func (m Messages) EditTodo(ctx context.Context, workspaceID domain.WorkspaceID, 
 	if err := m.authorizeWorkspace(ctx, workspaceID, userID); err != nil {
 		return domain.Todo{}, err
 	}
+	if edit.Partial {
+		return m.updateTodo(ctx, workspaceID, userID, id, edit.Status != "" || edit.SnoozedUntil != 0, func(todo *domain.Todo) error {
+			now := time.Now().UTC()
+			if edit.Title != "" {
+				if todo.Source.Set() {
+					return domain.ErrInvalidTodo
+				}
+				title, _, err := normalizeTodoText(edit.Title, "")
+				if err != nil {
+					return err
+				}
+				todo.Title = title
+			}
+			if edit.DateDue != nil {
+				due := *edit.DateDue
+				todo.Reminder = domain.ReminderTiming{}
+				if due != 0 {
+					if due < 2 || due > 4294967295 {
+						return domain.ErrInvalidTodo
+					}
+					todo.Reminder = domain.ReminderTiming{DueAt: time.Unix(due, 0).UTC(), TimeZone: "UTC"}
+				}
+			}
+			switch edit.Status {
+			case "completed":
+				if !todo.Done() {
+					todo.CompletedAt = now
+				}
+				todo.SnoozedUntil = 0
+			case "pending":
+				todo.CompletedAt = time.Time{}
+				todo.SnoozedUntil = 0
+			case "", "snoozed":
+				if edit.Status == "" && edit.SnoozedUntil == 0 {
+					return nil
+				}
+				if edit.Status == "" && todo.SnoozedUntil <= now.Unix() || edit.SnoozedUntil <= now.Unix() || edit.SnoozedUntil > 4294967295 {
+					return domain.ErrInvalidTodo
+				}
+				todo.CompletedAt = time.Time{}
+				todo.SnoozedUntil = edit.SnoozedUntil
+			default:
+				return domain.ErrInvalidTodo
+			}
+			return nil
+		})
+	}
 	title, details, err := normalizeTodoText(edit.Title, edit.Details)
 	if err != nil {
 		return domain.Todo{}, err
 	}
-	return m.updateTodo(ctx, workspaceID, userID, id, func(todo *domain.Todo) error {
+	return m.updateTodo(ctx, workspaceID, userID, id, false, func(todo *domain.Todo) error {
 		todo.Title, todo.Details = title, details
 		return nil
 	})
@@ -345,13 +401,13 @@ func (m Messages) SetTodoReminder(ctx context.Context, workspaceID domain.Worksp
 	if err != nil {
 		return domain.Todo{}, err
 	}
-	return m.updateTodo(ctx, workspaceID, userID, id, func(todo *domain.Todo) error {
+	return m.updateTodo(ctx, workspaceID, userID, id, false, func(todo *domain.Todo) error {
 		todo.Reminder = normalized
 		return nil
 	})
 }
 
-func (m Messages) updateTodo(ctx context.Context, workspaceID domain.WorkspaceID, userID domain.UserID, id domain.TodoID, change func(*domain.Todo) error) (domain.Todo, error) {
+func (m Messages) updateTodo(ctx context.Context, workspaceID domain.WorkspaceID, userID domain.UserID, id domain.TodoID, setStatus bool, change func(*domain.Todo) error) (domain.Todo, error) {
 	todo, err := m.Store.GetTodo(ctx, workspaceID, userID, id)
 	if err != nil {
 		return domain.Todo{}, err
@@ -364,7 +420,7 @@ func (m Messages) updateTodo(ctx context.Context, workspaceID domain.WorkspaceID
 	if err != nil {
 		return domain.Todo{}, err
 	}
-	return m.Store.UpdateTodo(ctx, todo, event)
+	return m.Store.UpdateTodo(ctx, todo, setStatus, event)
 }
 
 // SetTodoDone marks a to-do done or not done. It is idempotent: marking a

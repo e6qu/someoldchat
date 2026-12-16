@@ -36,6 +36,7 @@ jobs:
       - name: Install catalog tools
         working-directory: docs/storybook
         run: |
+          bash ../../.github/prepare-apt.sh
           npm ci --ignore-scripts
           npm audit signatures
           npm audit --audit-level=high

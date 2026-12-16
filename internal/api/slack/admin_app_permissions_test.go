@@ -371,7 +371,7 @@ func TestAdminAppsMCPServersFollowTheSlackReference(t *testing.T) {
 
 // TestAppsManagedPermissionsSetFollowsTheSlackReference: the method takes an
 // app configuration token and validates the request in full; no app here is
-// managed by a manager app, so a valid request is answered app_not_managed.
+// connected to this fixture app, so it answers app_not_managed.
 func TestAppsManagedPermissionsSetFollowsTheSlackReference(t *testing.T) {
 	handler, repository := testUserHandlerWithStore()
 	configuration, err := service.Messages{Store: repository, AppCredentialKey: []byte(strings.Repeat("k", 32))}.IssueAppConfigurationToken(context.Background(), "T1", "U1")

@@ -29,7 +29,9 @@ test('[COMP-01 FILE-01 A11Y-01] preview, mute, cancel and stage a video without 
   await page.getByRole('menuitem', { name: 'Record video clip' }).click();
   await dialog.getByRole('button', { name: 'Camera' }).click();
   await record.click();
-  await expect(dialog.getByRole('timer')).toContainText('0:01');
+  // The recorder can advance several seconds between Playwright samples.
+  // Wait for positive elapsed time in the five-minute recording window.
+  await expect(dialog.getByRole('timer')).toHaveText(/^(?:0:(?:0[1-9]|[1-5]\d)|[1-4]:[0-5]\d) \/ 5:00$/);
   await dialog.getByRole('button', { name: 'Stop recording' }).click();
   await expect(page.locator('#live-status')).toContainText('saved with this draft');
   await expect(attachments).toHaveCount(1);

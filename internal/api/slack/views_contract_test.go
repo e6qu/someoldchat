@@ -145,3 +145,22 @@ func TestViewsUpdatePreservesEnteredState(t *testing.T) {
 		t.Fatalf("state after update = %s", state)
 	}
 }
+func TestConnectionAuthenticationModal(t *testing.T) {
+	handler, s := testHandlerWithStore()
+	const method = "/api/apps.user.connection.requestAuth"
+	const signedIn = `{"name":"Calendar","value":"calendar","is_connected":true}`
+	if res := viewsFormCall(t, handler, method, url.Values{"user_id": {"U1"}, "primary_provider": {signedIn}}); res["warning"] != "auth_modal_not_found" {
+		t.Fatalf("missing warning: %+v", res)
+	}
+	seedHTTPInteractionTrigger(t, s, "connect")
+	f := url.Values{"trigger_id": {"connect"}, "primary_provider": {`{"name":"Calendar","value":"calendar","is_connected":false,"auth_url":"javascript:alert(1)"}`}}
+	expectSlackError(t, "unsafe URL", viewsFormCall(t, handler, method, f), "invalid_arguments")
+	f.Set("primary_provider", `{"name":"Calendar","value":"calendar","is_connected":false,"auth_url":"https://example.test/authorize"}`)
+	if res := viewsFormCall(t, handler, method, f); res["ok"] != true {
+		t.Fatalf("open: %+v", res)
+	}
+	expectSlackError(t, "reused trigger", viewsFormCall(t, handler, method, f), "invalid_trigger")
+	if res := viewsFormCall(t, handler, method, url.Values{"user_id": {"U1"}, "primary_provider": {signedIn}}); res["ok"] != true || res["warning"] != nil {
+		t.Fatalf("update: %+v", res)
+	}
+}

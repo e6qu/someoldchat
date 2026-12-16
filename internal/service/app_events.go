@@ -36,6 +36,7 @@ type AppEventProjectionStore interface {
 	// GetAppPermission and GetUserGroup decide the app's access control: a
 	// member it does not admit, or a channel it restricts, does not reach the
 	// app by mentioning it.
+	AppAccess(context.Context, domain.AppID) (domain.AppAccess, error)
 	GetAppPermission(context.Context, domain.WorkspaceID, domain.AppID) (domain.AppPermission, error)
 	GetUserGroup(context.Context, domain.WorkspaceID, domain.UserGroupID) (domain.UserGroup, error)
 }

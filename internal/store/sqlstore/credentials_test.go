@@ -741,3 +741,33 @@ func TestSQLiteListAndCanvasAccessResolveEveryGrantPath(t *testing.T) {
 		t.Fatalf("unknown access level ranks %d, want 0", rank)
 	}
 }
+func TestReinstallCanRecoverOnlyRefreshableScopes(t *testing.T) {
+	ctx := context.Background()
+	s, err := Open(ctx, filepath.Join(t.TempDir(), "refreshable.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	seedConversationFixture(t, ctx, s)
+	if err := s.CreateOAuthClient(ctx, domain.OAuthClient{ID: "client", SecretHash: domain.HashToken("secret"), AppID: "A1"}); err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now().UTC()
+	if err := s.SeedToken(ctx, "expired", domain.TokenRecord{WorkspaceID: "T1", UserID: "U1", TokenType: domain.TokenUser, AppID: "A1", Scopes: []string{"users:read"}, ExpiresAt: now.Add(-time.Hour)}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.db.ExecContext(ctx, `INSERT INTO oauth_refresh_tokens(refresh_hash,access_hash,client_id,app_id,workspace_id,user_id,installer_id,scopes,token_type,access_expires_at,created_at) VALUES (?,?,'client','A1','T1','U1','U1','users:read','user',1,1)`, domain.HashToken("refresh"), domain.HashToken("expired")); err != nil {
+		t.Fatal(err)
+	}
+	for client, want := range map[string]int{"": 0, "other": 0, "client": 1} {
+		if values, err := appAuthorizations(ctx, s.db, "A1", "T1", now, client); err != nil || len(values) != want {
+			t.Fatalf("client %q: %+v err=%v", client, values, err)
+		}
+	}
+	if _, err := s.db.ExecContext(ctx, `UPDATE oauth_refresh_tokens SET revoked=1`); err != nil {
+		t.Fatal(err)
+	}
+	if values, err := appAuthorizations(ctx, s.db, "A1", "T1", now, "client"); err != nil || len(values) != 0 {
+		t.Fatalf("revoked grant %+v err=%v", values, err)
+	}
+}

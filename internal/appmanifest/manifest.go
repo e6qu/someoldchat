@@ -120,7 +120,7 @@ type Shortcut struct {
 // administrator's user token and refuses a bot on every admin method.
 func UserTokenOnlyScope(scope string) bool {
 	switch scope {
-	case "hosting:read", "auditlogs:read", "channels:write", "dnd:write", "stars:read", "stars:write", "search:read",
+	case "todos:read", "todos:write", "app_configurations:read", "admin.skills:read", "admin.skills:write", "hosting:read", "auditlogs:read", "channels:write", "dnd:write", "stars:read", "stars:write", "search:read",
 		"users.profile:write", "admin", "openid", "email", "profile":
 		return true
 	}
