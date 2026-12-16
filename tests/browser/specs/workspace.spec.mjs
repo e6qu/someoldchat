@@ -6588,36 +6588,11 @@ test('[APP-01 APP-02 APP-08 APP-09 A11Y-01] guided developer install delivers we
   await expect(page).toHaveURL(/\/app\/developer\/apps$/);
 });
 
-test('[AUTH-03] signing out ends the session and the signed-out page is terminal', async ({ page, context }) => {
-  await signIn(context);
-  await page.goto('/app');
-
-  // Sign out is in the avatar menu at the foot of the rail, as in Slack.
-  await page.locator('.rail-avatar > summary').click();
-  await page.locator('.rail-avatar').getByRole('menuitem', { name: /^Sign out of / }).click();
-  await expect(page).toHaveURL('/signed-out');
-  await expect(page.getByRole('heading', { name: 'You’re signed out' })).toBeVisible();
-
-  // The signed-out destination survives a reload rather than bouncing back into
-  // an authenticated view.
-  await page.reload();
-  await expect(page).toHaveURL('/signed-out');
-  await expect(page.getByText('Ask a workspace administrator how to sign in again.')).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Sign in with Shauth' })).toHaveCount(0);
-
-  // The revoked session cannot reopen a protected page: the browser is sent
-  // into sign-in rather than shown protected content. A bare 401 used to be
-  // asserted here, but AUTH-03 requires only that protected content stays
-  // unreachable, AUTH-04 requires that the person is offered
-  // reauthentication, and the SSO validator expects exactly this 303 — a
-  // dead-end 401 page offered neither.
-  await page.goto('/app');
-  await expect(page).toHaveURL(/\/login/);
-  await expect(page.locator('form.composer')).toHaveCount(0);
-});
 test('[APP-01 A11Y-01] Slackbot skills follow canvas access and library selections', async ({ page, context }) => {
   await signIn(context);
-  await page.goto('/app/apps');
+  const directory = await page.goto('/app/apps');
+  expect(directory.status()).toBe(200);
+  await expect(page).toHaveURL('/app/apps');
   await page.getByRole('link', { name: 'Slackbot skills' }).click();
   await page.getByText('Create a skill', { exact: true }).click();
   const name = `Planning ${Date.now()}`;
@@ -6661,4 +6636,34 @@ test('[APP-01 A11Y-01] Slackbot skills follow canvas access and library selectio
   await page.getByRole('link', { name: 'My library' }).click();
   await page.getByRole('link', { name }).click();
   await expect(page).toHaveURL(/\/app\/canvases\/F/);
+});
+
+// Keep this test last. It revokes the shared browser session for this entire project.
+test('[AUTH-03] signing out ends the session and the signed-out page is terminal', async ({ page, context }) => {
+  await signIn(context);
+  await page.goto('/app');
+
+  // Sign out is in the avatar menu at the foot of the rail, as in Slack.
+  await page.locator('.rail-avatar > summary').click();
+  await page.locator('.rail-avatar').getByRole('menuitem', { name: /^Sign out of / }).click();
+  await expect(page).toHaveURL('/signed-out');
+  await expect(page.getByRole('heading', { name: 'You’re signed out' })).toBeVisible();
+
+  // The signed-out destination survives a reload rather than bouncing back into
+  // an authenticated view.
+  await page.reload();
+  await expect(page).toHaveURL('/signed-out');
+  await expect(page.getByText('Ask a workspace administrator how to sign in again.')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Sign in with Shauth' })).toHaveCount(0);
+
+  // The revoked session cannot reopen a protected page: the browser is sent
+  // into sign-in rather than shown protected content. A bare 401 used to be
+  // asserted here, but AUTH-03 requires only that protected content stays
+  // unreachable, AUTH-04 requires that the person is offered
+  // reauthentication, and the SSO validator expects exactly this 303 — a
+  // dead-end 401 page offered neither.
+  await page.goto('/app');
+  await expect(page).toHaveURL(/\/login/);
+  await expect(page.getByText('No sign-in methods are enabled for this workspace. Contact a workspace administrator.')).toBeVisible();
+  await expect(page.locator('form.composer')).toHaveCount(0);
 });

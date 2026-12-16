@@ -4205,7 +4205,11 @@ func (h Handler) Register(serveMux *http.ServeMux) {
 	// Every web route answers in its reader's language; see withLocale.
 	mux := localizingMux{serveMux}
 	mux.HandleFunc("GET /signed-out", h.signedOut)
-	if h.Login != nil {
+	if h.Login == nil {
+		// Revoked and expired sessions still redirect here in a workspace
+		// with no provider. Render the existing no-methods guidance.
+		mux.HandleFunc("GET /login", LoginHandler{}.login)
+	} else {
 		h.Login.Register(mux)
 		mux.HandleFunc("GET /auth/validation", h.validation)
 		mux.HandleFunc("GET /me", h.me)
