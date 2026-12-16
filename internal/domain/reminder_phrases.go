@@ -16,7 +16,7 @@ var remindDayPattern = regexp.MustCompile(`(?i)^(.*?)\s+(tomorrow|next\s+week)(?
 var remindDatePattern = regexp.MustCompile(`(?i)^(.*?)\s+on\s+([0-9]{4}-[0-9]{2}-[0-9]{2})(?:\s+at\s+(.+))?$`)
 var remindWeekdayPattern = regexp.MustCompile(`(?i)^(.*?)\s+every\s+(sunday|monday|tuesday|wednesday|thursday|friday|saturday)(?:\s+at\s+(.+))?$`)
 var remindRecurringPattern = regexp.MustCompile(`(?i)^(.*?)\s+every\s+(day|week|month|year)(?:\s+at\s+(.+))?$`)
-var remindOnWeekdayPattern = regexp.MustCompile(`(?i)^(.*?)\s+on\s+(sunday|monday|tuesday|wednesday|thursday|friday|saturday)(?:\s+at\s+(.+))?$`)
+var remindOnWeekdayPattern = regexp.MustCompile(`(?i)^(.*?)\s+(on|next)\s+(sunday|monday|tuesday|wednesday|thursday|friday|saturday)(?:\s+at\s+(.+))?$`)
 var remindOnMonthDayPattern = regexp.MustCompile(`(?i)^(.*?)\s+on\s+(january|february|march|april|may|june|july|august|september|october|november|december|jan|feb|mar|apr|jun|jul|aug|sept?|oct|nov|dec)\s+([0-9]{1,2})(?:\s+at\s+(.+))?$`)
 var remindTodayPattern = regexp.MustCompile(`(?i)^(.*?)\s+at\s+(.+)$`)
 
@@ -162,11 +162,15 @@ func ParseReminderExpressionAt(expression string, now time.Time, location *time.
 		// "on friday" is a single occurrence on the coming Friday, distinct from
 		// "every friday". It shares the coming-weekday resolution with the
 		// recurring form but records no recurrence.
-		hour, minute, err := parseReminderClock(match[3], clock.Hour, clock.Minute)
+		hour, minute, err := parseReminderClock(match[4], clock.Hour, clock.Minute)
 		if err != nil {
 			return "", ReminderOccurrence{}, ErrInvalidReminderRequest
 		}
-		due, err := comingWeekday(match[2], hour, minute, localNow, now, location)
+		// "Next" excludes today, even when today's clock time is still ahead.
+		if strings.EqualFold(match[2], "next") {
+			localNow = localNow.AddDate(0, 0, 1)
+		}
+		due, err := comingWeekday(match[3], hour, minute, localNow, now, location)
 		if err != nil {
 			return "", ReminderOccurrence{}, err
 		}

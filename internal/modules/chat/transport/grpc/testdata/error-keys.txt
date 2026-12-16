@@ -16,6 +16,7 @@ service.agent_session_not_found
 service.agent_session_not_stoppable
 service.agent_session_thread_not_allowed
 service.agent_session_thread_required
+service.already_collaborator
 service.app_access_list_not_found
 service.app_configuration_authentication
 service.app_credential_key_unavailable
@@ -41,6 +42,7 @@ service.automation_user_not_found
 service.bad_oauth_client_secret
 service.barriered_from_member
 service.blob_unavailable
+service.cannot_abandon_app
 service.cannot_archive_default
 service.cannot_invite_self
 service.cannot_kick_from_default
@@ -150,11 +152,13 @@ service.no_valid_channels
 service.no_valid_named_entities
 service.no_valid_user_group_users
 service.not_code_channel
+service.not_collaborator
 service.not_in_conversation
 service.not_starred
 service.not_workspace_admin
 service.oauth_app_mismatch
 service.origin_externally_shared
+service.other_manager
 service.primary_owner
 service.private_channel_creation_restricted
 service.recipient_not_in_conversation

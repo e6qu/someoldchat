@@ -32,6 +32,8 @@ func authorityMatrix() map[string]authority {
 		"DeleteDeveloperApp":            authorityCredential,
 		"DispatchWorkflowEventTriggers": authorityCredential,
 		"DispatchSlackbotResponses":     authorityCredential,
+		"SkillCatalog":                  authorityAnyMember,
+		"ManageAppAccess":               authorityCredential,
 		"ExportAppManifest":             authorityCredential,
 		"ExternalAuthToken":             authorityCredential,
 		"SetAppExternalAuthProvider":    authorityCredential,

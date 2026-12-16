@@ -170,8 +170,8 @@ func (m Messages) ValidateAppManifest(ctx context.Context, configurationToken, a
 	}
 	if strings.TrimSpace(appID) != "" {
 		app, _, err := m.Store.GetApp(ctx, domain.AppID(strings.TrimSpace(appID)))
-		if errors.Is(err, store.ErrNotFound) || err == nil && (app.DevelopmentWorkspaceID != principal.WorkspaceID || app.OwnerID != principal.UserID) {
-			return nil, store.ErrNotFound
+		if err == nil {
+			err = m.checkDeveloper(ctx, app, principal.WorkspaceID, principal.UserID)
 		}
 		if err != nil {
 			return nil, err
@@ -270,8 +270,8 @@ func (m Messages) ExportAppManifest(ctx context.Context, configurationToken stri
 	if err != nil {
 		return domain.App{}, "", err
 	}
-	if app.DevelopmentWorkspaceID != principal.WorkspaceID || app.OwnerID != principal.UserID {
-		return domain.App{}, "", store.ErrNotFound
+	if err := m.checkDeveloper(ctx, app, principal.WorkspaceID, principal.UserID); err != nil {
+		return domain.App{}, "", err
 	}
 	return app, revision.Manifest, nil
 }
@@ -289,8 +289,8 @@ func (m Messages) UpdateAppFromManifest(ctx context.Context, configurationToken 
 	if err != nil {
 		return domain.App{}, err
 	}
-	if app.DevelopmentWorkspaceID != principal.WorkspaceID || app.OwnerID != principal.UserID {
-		return domain.App{}, store.ErrNotFound
+	if err := m.checkDeveloper(ctx, app, principal.WorkspaceID, principal.UserID); err != nil {
+		return domain.App{}, err
 	}
 	if parsed.EventRequestURL != "" && !parsed.SocketModeEnabled {
 		signingSecret, openErr := m.OpenAppSigningSecret(app)
@@ -429,7 +429,7 @@ func (m Messages) SetAppDistribution(ctx context.Context, configurationToken str
 }
 
 func (m Messages) ListDeveloperApps(ctx context.Context, workspaceID domain.WorkspaceID, userID domain.UserID) ([]domain.App, error) {
-	// The store scopes the listing to the apps this person owns, which is what
+	// The store scopes the listing to the apps this person can edit, which is what
 	// a developer is shown. Whether they are a member of the workspace at all
 	// was nobody's decision until this line: a deactivated account and an
 	// identifier belonging to nobody were both answered.
@@ -650,8 +650,8 @@ func (m Messages) GetDeveloperApp(ctx context.Context, workspaceID domain.Worksp
 	if err != nil {
 		return domain.App{}, "", err
 	}
-	if app.DevelopmentWorkspaceID != workspaceID || app.OwnerID != userID {
-		return domain.App{}, "", store.ErrNotFound
+	if err := m.checkDeveloper(ctx, app, workspaceID, userID); err != nil {
+		return domain.App{}, "", err
 	}
 	return app, revision.Manifest, nil
 }
@@ -1010,6 +1010,11 @@ func (m Messages) appConfigurationPrincipal(ctx context.Context, token string) (
 	value, err := m.Store.LookupAppConfigurationToken(ctx, token)
 	if errors.Is(err, store.ErrNotFound) {
 		return domain.AppConfigurationToken{}, domain.ErrAppConfigurationAuthentication
+	}
+	if err == nil {
+		if _, err = m.activeWorkspaceMembership(ctx, value.WorkspaceID, value.UserID); errors.Is(err, store.ErrNotFound) {
+			return domain.AppConfigurationToken{}, domain.ErrAppConfigurationAuthentication
+		}
 	}
 	return value, err
 }

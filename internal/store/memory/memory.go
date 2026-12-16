@@ -51,6 +51,8 @@ type Store struct {
 	// app, keyed like appInstallations; the SQL profile keeps it in
 	// app_installations.installer_id.
 	appInstallers                 map[string]domain.UserID
+	skills                        map[domain.WorkspaceID]map[string]domain.Skill
+	appAccess                     map[domain.AppID]domain.AppAccess
 	apps                          map[domain.AppID]domain.App
 	appManifestRevisions          map[domain.AppID][]domain.AppManifestRevision
 	appTriggers                   map[string]domain.AppTrigger
@@ -330,6 +332,8 @@ func New() *Store {
 		appConnections:                make(map[string]map[domain.UserID]domain.AppUserConnection),
 		appInstallations:              make(map[string]domain.AppInstallation),
 		appInstallers:                 make(map[string]domain.UserID),
+		skills:                        make(map[domain.WorkspaceID]map[string]domain.Skill),
+		appAccess:                     make(map[domain.AppID]domain.AppAccess),
 		apps:                          make(map[domain.AppID]domain.App),
 		appManifestRevisions:          make(map[domain.AppID][]domain.AppManifestRevision),
 		appTriggers:                   make(map[string]domain.AppTrigger),
@@ -1570,7 +1574,7 @@ func (s *Store) CommandsGranted(_ context.Context, workspaceID domain.WorkspaceI
 	if s.appInstallers[key] == "" {
 		return true, nil
 	}
-	for _, grant := range s.appAuthorizationsLocked(appID, workspaceID, time.Now().UTC()) {
+	for _, grant := range s.appAuthorizationsLocked(appID, workspaceID, time.Now().UTC(), "") {
 		if grant.TokenType.IsBot() && slices.Contains(grant.Scopes, "commands") {
 			return true, nil
 		}
@@ -1584,14 +1588,22 @@ func (s *Store) ListAppAuthorizations(_ context.Context, appID domain.AppID, wor
 	}
 	s.mu.RLock()
 	defer s.mu.RUnlock()
-	return s.appAuthorizationsLocked(appID, workspaceID, time.Now().UTC()), nil
+	return s.appAuthorizationsLocked(appID, workspaceID, time.Now().UTC(), ""), nil
 }
 
-func (s *Store) appAuthorizationsLocked(appID domain.AppID, workspaceID domain.WorkspaceID, now time.Time) []domain.AppAuthorization {
+func (s *Store) appAuthorizationsLocked(appID domain.AppID, workspaceID domain.WorkspaceID, now time.Time, reinstallClient string) []domain.AppAuthorization {
 
 	byKey := make(map[string]domain.AppAuthorization)
-	for _, token := range s.tokens {
-		if token.AppID != appID || token.WorkspaceID != workspaceID || token.Revoked || (!token.ExpiresAt.IsZero() && !token.ExpiresAt.After(now)) {
+	refreshable := map[string]bool{}
+	if reinstallClient != "" {
+		for _, grant := range s.oauthRefreshGrants {
+			if grant.ClientID == reinstallClient && grant.AppID == appID && grant.WorkspaceID == workspaceID && !grant.Revoked {
+				refreshable[grant.AccessTokenHash] = true
+			}
+		}
+	}
+	for hash, token := range s.tokens {
+		if token.AppID != appID || token.WorkspaceID != workspaceID || token.Revoked || (!token.ExpiresAt.IsZero() && !token.ExpiresAt.After(now) && !refreshable[hash]) {
 			continue
 		}
 		tokenType := domain.TokenType(strings.TrimSpace(string(token.TokenType)))
@@ -6367,7 +6379,7 @@ func (s *Store) ExchangeOAuthCode(_ context.Context, verified domain.OAuthClient
 		tokenType = domain.TokenUser
 	}
 	if tokenType == domain.TokenBot {
-		existing := s.appAuthorizationsLocked(client.AppID, grant.WorkspaceID, now)
+		existing := s.appAuthorizationsLocked(client.AppID, grant.WorkspaceID, now, client.ID)
 		grant = store.AddOAuthScopes(grant, existing)
 	}
 	tokenType, accessToken, token, err := store.OAuthGrantIssue(grant, tokenType, accessToken, token)

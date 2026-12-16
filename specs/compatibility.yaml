@@ -3423,7 +3423,7 @@ operations:
       - go-test:internal/api/slack:TestAppsManagedPermissionsSetFollowsTheSlackReference
       - go-test:internal/modules/chat/transport/grpc:TestCompositionsAgreeOnEveryErrorClassAndValue
     deviations:
-      - There is no manager-app or partner-platform model. Every app is created by its developer through apps.manifest.*, so no app is managed. After the configuration token, app_id and permissions are validated, an app the token's user owns answers app_not_managed and any other app answers app_not_found; app_not_owned_by_manager_app, app_owner_not_found, manager_app_not_eligible, enterprise_only_feature and feature_not_enabled are never emitted, and no success response (the stored or current permissions) is ever produced.
+      - The development workspace owner can set an additional app_owner restriction on connected apps. Enterprise partner eligibility, delegated roles and organization-wide permissions remain open.
       - The reference's description speaks of a user token from the manager app while its token section names a configuration token with app_configurations:write; the method authenticates the configuration token, as apps.manifest.* does.
   - method: canvases.getContent
     status: schema-compatible
@@ -3465,13 +3465,21 @@ operations:
       - The pending rotation is durable (schema 196) and completable for ten minutes; after that, or with nothing begun, the answer is rotation_not_found. A new_token other than the one begin issued answers invalid_token and a missing one invalid_arguments. Completion moves the original credential to the replacement's hash in one transaction, so the original answers invalid_auth afterwards rather than token_revoked, and no tokens_revoked event is sent for it. Eligibility and authentication follow oauth.v2.beginShortTokenRotation's recorded deviation.
 
   - method: admin.analytics.members.activity
-    status: unimplemented
+    status: schema-compatible
     provenance: slack-reference
     reference: https://docs.slack.dev/reference/methods/admin.analytics.members.activity
+    evidence:
+      - go-test:internal/api/slack:TestWorkspaceAdministration
+    deviations:
+      - Workspace data only. Private channels, organization rollups, historical deactivations, date ranges, advanced filters and metrics without local sources are omitted.
   - method: admin.analytics.members.metadata
-    status: unimplemented
+    status: schema-compatible
     provenance: slack-reference
     reference: https://docs.slack.dev/reference/methods/admin.analytics.members.metadata
+    evidence:
+      - go-test:internal/api/slack:TestWorkspaceAdministration
+    deviations:
+      - Workspace data only. Private channels, organization rollups, historical deactivations, date ranges, advanced filters and metrics without local sources are omitted.
   - method: admin.analytics.slackbot.skills
     status: unimplemented
     provenance: slack-reference
@@ -3481,25 +3489,45 @@ operations:
     provenance: slack-reference
     reference: https://docs.slack.dev/reference/methods/admin.analytics.slackbot.tools
   - method: admin.conversations.kick
-    status: unimplemented
+    status: schema-compatible
     provenance: slack-reference
     reference: https://docs.slack.dev/reference/methods/admin.conversations.kick
+    evidence:
+      - go-test:internal/api/slack:TestWorkspaceAdministration
+    deviations:
+      - Uses workspace administrators who belong to the channel. Removal outside the administrator’s own channels is unavailable.
   - method: admin.slackbot.skills.list
-    status: unimplemented
+    status: schema-compatible
     provenance: slack-reference
     reference: https://docs.slack.dev/reference/methods/admin.slackbot.skills.list
+    evidence:
+      - go-test:internal/api/slack:TestSlackbotSkillLifecycle
+    deviations:
+      - Workspace admins can manage catalog metadata. Publication and auto-enable preserve existing canvas access. Enterprise roles, complete filters and automatic organization sharing remain open.
   - method: admin.slackbot.skills.publish
-    status: unimplemented
+    status: schema-compatible
     provenance: slack-reference
     reference: https://docs.slack.dev/reference/methods/admin.slackbot.skills.publish
+    evidence:
+      - go-test:internal/api/slack:TestSlackbotSkillLifecycle
+    deviations:
+      - Workspace admins can manage catalog metadata. Publication and auto-enable preserve existing canvas access. Enterprise roles, complete filters and automatic organization sharing remain open.
   - method: admin.slackbot.skills.setAutoEnabled
-    status: unimplemented
+    status: schema-compatible
     provenance: slack-reference
     reference: https://docs.slack.dev/reference/methods/admin.slackbot.skills.setAutoEnabled
+    evidence:
+      - go-test:internal/api/slack:TestSlackbotSkillLifecycle
+    deviations:
+      - Workspace admins can manage catalog metadata. Publication and auto-enable preserve existing canvas access. Enterprise roles, complete filters and automatic organization sharing remain open.
   - method: admin.slackbot.skills.unpublish
-    status: unimplemented
+    status: schema-compatible
     provenance: slack-reference
     reference: https://docs.slack.dev/reference/methods/admin.slackbot.skills.unpublish
+    evidence:
+      - go-test:internal/api/slack:TestSlackbotSkillLifecycle
+    deviations:
+      - Workspace admins can manage catalog metadata. Publication and auto-enable preserve existing canvas access. Enterprise roles, complete filters and automatic organization sharing remain open.
   - method: admin.users.access.pause
     status: unimplemented
     provenance: slack-reference
@@ -3509,9 +3537,13 @@ operations:
     provenance: slack-reference
     reference: https://docs.slack.dev/reference/methods/admin.users.access.resume
   - method: admin.users.deactivate
-    status: unimplemented
+    status: schema-compatible
     provenance: slack-reference
     reference: https://docs.slack.dev/reference/methods/admin.users.deactivate
+    evidence:
+      - go-test:internal/api/slack:TestWorkspaceAdministration
+    deviations:
+      - Deactivates the workspace account. Enterprise-wide identity management is outside this profile.
   - method: apps.user.connection.bulkUpdate
     status: behavior-compatible
     provenance: slack-reference
@@ -3523,131 +3555,243 @@ operations:
     deviations:
       - Backfill starts with unknown connection state when upgrading an existing deployment. Prior notification events are not replayed into the table.
   - method: apps.user.connection.requestAuth
-    status: unimplemented
+    status: schema-compatible
     provenance: slack-reference
     reference: https://docs.slack.dev/reference/methods/apps.user.connection.requestAuth/
+    evidence:
+      - go-test:internal/api/slack:TestConnectionAuthenticationModal
+    deviations:
+      - Uses existing one-use interaction triggers and modal blocks. Dedicated user_connection event issuance, automatic browser redirects and provider icon customization are unavailable.
     deviations:
       - Standardized authentication requires an app-scoped Connect trigger, registered provider URL hosts, and a per-user modal lifecycle linked to connection status.
   - method: slackbot.skills.create
-    status: unimplemented
+    status: schema-compatible
     provenance: slack-reference
     reference: https://docs.slack.dev/reference/methods/slackbot.skills.create
+    evidence:
+      - go-test:internal/api/slack:TestSlackbotSkillLifecycle
+    deviations:
+      - Uses local canvas ownership and sharing. Built-in skills, custom categories, MCP bindings, usage counters and skill execution are unavailable.
   - method: slackbot.skills.delete
-    status: unimplemented
+    status: schema-compatible
     provenance: slack-reference
     reference: https://docs.slack.dev/reference/methods/slackbot.skills.delete
+    evidence:
+      - go-test:internal/api/slack:TestSlackbotSkillLifecycle
+    deviations:
+      - Uses local canvas ownership and sharing. Built-in skills, custom categories, MCP bindings, usage counters and skill execution are unavailable.
   - method: slackbot.skills.info
-    status: unimplemented
+    status: schema-compatible
     provenance: slack-reference
     reference: https://docs.slack.dev/reference/methods/slackbot.skills.info
+    evidence:
+      - go-test:internal/api/slack:TestSlackbotSkillLifecycle
+    deviations:
+      - Uses local canvas ownership and sharing. Built-in skills, custom categories, MCP bindings, usage counters and skill execution are unavailable.
   - method: slackbot.skills.library.add
-    status: unimplemented
+    status: schema-compatible
     provenance: slack-reference
     reference: https://docs.slack.dev/reference/methods/slackbot.skills.library.add
+    evidence:
+      - go-test:internal/api/slack:TestSlackbotSkillLifecycle
+    deviations:
+      - Uses local canvas ownership and sharing. Built-in skills, custom categories, MCP bindings, usage counters and skill execution are unavailable.
   - method: slackbot.skills.library.remove
-    status: unimplemented
+    status: schema-compatible
     provenance: slack-reference
     reference: https://docs.slack.dev/reference/methods/slackbot.skills.library.remove
+    evidence:
+      - go-test:internal/api/slack:TestSlackbotSkillLifecycle
+    deviations:
+      - Uses local canvas ownership and sharing. Built-in skills, custom categories, MCP bindings, usage counters and skill execution are unavailable.
   - method: slackbot.skills.list
-    status: unimplemented
+    status: schema-compatible
     provenance: slack-reference
     reference: https://docs.slack.dev/reference/methods/slackbot.skills.list
+    evidence:
+      - go-test:internal/api/slack:TestSlackbotSkillLifecycle
+    deviations:
+      - Uses local canvas ownership and sharing. Built-in skills, custom categories, MCP bindings, usage counters and skill execution are unavailable.
   - method: slackbot.skills.update
-    status: unimplemented
+    status: schema-compatible
     provenance: slack-reference
     reference: https://docs.slack.dev/reference/methods/slackbot.skills.update
+    evidence:
+      - go-test:internal/api/slack:TestSlackbotSkillLifecycle
+    deviations:
+      - Uses local canvas ownership and sharing. Built-in skills, custom categories, MCP bindings, usage counters and skill execution are unavailable.
   - method: admin.analytics.channels.activity
-    status: unimplemented
+    status: schema-compatible
     provenance: slack-reference
     reference: https://docs.slack.dev/reference/methods/admin.analytics.channels.activity/
+    evidence:
+      - go-test:internal/api/slack:TestWorkspaceAdministration
+    deviations:
+      - Workspace data only. Private channels, organization rollups, historical deactivations, date ranges, advanced filters and metrics without local sources are omitted.
   - method: admin.analytics.channels.metadata
-    status: unimplemented
+    status: schema-compatible
     provenance: slack-reference
     reference: https://docs.slack.dev/reference/methods/admin.analytics.channels.metadata/
+    evidence:
+      - go-test:internal/api/slack:TestWorkspaceAdministration
+    deviations:
+      - Workspace data only. Private channels, organization rollups, historical deactivations, date ranges, advanced filters and metrics without local sources are omitted.
   - method: apps.collaborators.add
-    status: unimplemented
+    status: schema-compatible
     provenance: slack-reference
     reference: https://docs.slack.dev/reference/methods/apps.collaborators.add/
+    evidence:
+      - go-test:internal/api/slack:TestAppAccessLifecycle
+    deviations:
+      - Configuration tokens and connected managers work in the development workspace. The original owner is retained and owns delegation. No cross-organization collaboration.
   - method: apps.collaborators.list
-    status: unimplemented
+    status: schema-compatible
     provenance: slack-reference
     reference: https://docs.slack.dev/reference/methods/apps.collaborators.list/
+    evidence:
+      - go-test:internal/api/slack:TestAppAccessLifecycle
+    deviations:
+      - Configuration tokens and connected managers work in the development workspace. The original owner is retained and owns delegation. No cross-organization collaboration.
   - method: apps.collaborators.remove
-    status: unimplemented
+    status: schema-compatible
     provenance: slack-reference
     reference: https://docs.slack.dev/reference/methods/apps.collaborators.remove/
+    evidence:
+      - go-test:internal/api/slack:TestAppAccessLifecycle
+    deviations:
+      - Configuration tokens and connected managers work in the development workspace. The original owner is retained and owns delegation. No cross-organization collaboration.
   - method: apps.connectManager
-    status: unimplemented
+    status: schema-compatible
     provenance: slack-reference
     reference: https://docs.slack.dev/reference/methods/apps.connectManager/
+    evidence:
+      - go-test:internal/api/slack:TestAppAccessLifecycle
+    deviations:
+      - Workspace manager relationships require a local app and owner consent. Partner eligibility and organization-wide trust checks are unavailable.
   - method: apps.disconnectManager
-    status: unimplemented
+    status: schema-compatible
     provenance: slack-reference
     reference: https://docs.slack.dev/reference/methods/apps.disconnectManager/
+    evidence:
+      - go-test:internal/api/slack:TestAppAccessLifecycle
+    deviations:
+      - Workspace manager relationships require a local app and owner consent. Partner eligibility and organization-wide trust checks are unavailable.
   - method: apps.managed.teamAccess.revoke
     status: unimplemented
     provenance: slack-reference
     reference: https://docs.slack.dev/reference/methods/apps.managed.teamAccess.revoke/
   - method: apps.managedInstall
-    status: unimplemented
+    status: schema-compatible
     provenance: slack-reference
     reference: https://docs.slack.dev/reference/methods/apps.managedInstall/
+    evidence:
+      - go-test:internal/api/slack:TestAppAccessLifecycle
+    deviations:
+      - Owner-authorized bot-only workspace grants use the normal installation path. Bot-initiated reinstalls, organization grants and approval URLs are unavailable.
   - method: slackbot.feedback.list
     status: unimplemented
     provenance: slack-reference
     reference: https://docs.slack.dev/reference/methods/slackbot.feedback.list/
   - method: slackbot.skillSets.create
-    status: unimplemented
+    status: schema-compatible
     provenance: slack-reference
     reference: https://docs.slack.dev/reference/methods/slackbot.skillSets.create/
+    evidence:
+      - go-test:internal/api/slack:TestSlackbotSkillLifecycle
+    deviations:
+      - Private sets support owner edits, library membership and item inheritance. Cross-user set sharing, built-ins and partial batch failures remain open.
   - method: slackbot.skillSets.delete
-    status: unimplemented
+    status: schema-compatible
     provenance: slack-reference
     reference: https://docs.slack.dev/reference/methods/slackbot.skillSets.delete/
+    evidence:
+      - go-test:internal/api/slack:TestSlackbotSkillLifecycle
+    deviations:
+      - Private sets support owner edits, library membership and item inheritance. Cross-user set sharing, built-ins and partial batch failures remain open.
   - method: slackbot.skillSets.info
-    status: unimplemented
+    status: schema-compatible
     provenance: slack-reference
     reference: https://docs.slack.dev/reference/methods/slackbot.skillSets.info/
+    evidence:
+      - go-test:internal/api/slack:TestSlackbotSkillLifecycle
+    deviations:
+      - Private sets support owner edits, library membership and item inheritance. Cross-user set sharing, built-ins and partial batch failures remain open.
   - method: slackbot.skillSets.items.add
-    status: unimplemented
+    status: schema-compatible
     provenance: slack-reference
     reference: https://docs.slack.dev/reference/methods/slackbot.skillSets.items.add/
+    evidence:
+      - go-test:internal/api/slack:TestSlackbotSkillLifecycle
+    deviations:
+      - Private sets support owner edits, library membership and item inheritance. Cross-user set sharing, built-ins and partial batch failures remain open.
   - method: slackbot.skillSets.items.remove
-    status: unimplemented
+    status: schema-compatible
     provenance: slack-reference
     reference: https://docs.slack.dev/reference/methods/slackbot.skillSets.items.remove/
+    evidence:
+      - go-test:internal/api/slack:TestSlackbotSkillLifecycle
+    deviations:
+      - Private sets support owner edits, library membership and item inheritance. Cross-user set sharing, built-ins and partial batch failures remain open.
   - method: slackbot.skillSets.library.add
-    status: unimplemented
+    status: schema-compatible
     provenance: slack-reference
     reference: https://docs.slack.dev/reference/methods/slackbot.skillSets.library.add/
+    evidence:
+      - go-test:internal/api/slack:TestSlackbotSkillLifecycle
+    deviations:
+      - Private sets support owner edits, library membership and item inheritance. Cross-user set sharing, built-ins and partial batch failures remain open.
   - method: slackbot.skillSets.library.remove
-    status: unimplemented
+    status: schema-compatible
     provenance: slack-reference
     reference: https://docs.slack.dev/reference/methods/slackbot.skillSets.library.remove/
+    evidence:
+      - go-test:internal/api/slack:TestSlackbotSkillLifecycle
+    deviations:
+      - Private sets support owner edits, library membership and item inheritance. Cross-user set sharing, built-ins and partial batch failures remain open.
   - method: slackbot.skillSets.list
-    status: unimplemented
+    status: schema-compatible
     provenance: slack-reference
     reference: https://docs.slack.dev/reference/methods/slackbot.skillSets.list/
+    evidence:
+      - go-test:internal/api/slack:TestSlackbotSkillLifecycle
+    deviations:
+      - Private sets support owner edits, library membership and item inheritance. Cross-user set sharing, built-ins and partial batch failures remain open.
   - method: slackbot.skillSets.update
-    status: unimplemented
+    status: schema-compatible
     provenance: slack-reference
     reference: https://docs.slack.dev/reference/methods/slackbot.skillSets.update/
+    evidence:
+      - go-test:internal/api/slack:TestSlackbotSkillLifecycle
+    deviations:
+      - Private sets support owner edits, library membership and item inheritance. Cross-user set sharing, built-ins and partial batch failures remain open.
   - method: slackbot.traces.list
     status: unimplemented
     provenance: slack-reference
     reference: https://docs.slack.dev/reference/methods/slackbot.traces.list/
   - method: todos.create
-    status: unimplemented
+    status: schema-compatible
     provenance: slack-reference
     reference: https://docs.slack.dev/reference/methods/todos.create/
+    evidence:
+      - go-test:internal/api/slack:TestTodosWebAPI
+    deviations:
+      - Member-owned manual and message to-dos share the editor store. File and Salesforce sources, complete saved-item deduplication and exact preview formatting remain open.
   - method: todos.list
-    status: unimplemented
+    status: schema-compatible
     provenance: slack-reference
     reference: https://docs.slack.dev/reference/methods/todos.list/
+    evidence:
+      - go-test:internal/api/slack:TestTodosWebAPI
+    deviations:
+      - Member-owned manual and message to-dos share the editor store. File and Salesforce sources, complete saved-item deduplication and exact preview formatting remain open.
   - method: todos.update
-    status: unimplemented
+    status: schema-compatible
     provenance: slack-reference
     reference: https://docs.slack.dev/reference/methods/todos.update/
+    evidence:
+      - go-test:internal/api/slack:TestTodosWebAPI
+    deviations:
+      - Member-owned manual and message to-dos share the editor store. File and Salesforce sources, complete saved-item deduplication and exact preview formatting remain open.
 
 decisions:
   # The two Events-API sources above are pinned and hashed, and until this entry

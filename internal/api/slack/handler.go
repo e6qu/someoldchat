@@ -721,6 +721,78 @@ func (h Handler) registerWebAPI(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/reminders.delete", h.deleteReminder)
 	mux.HandleFunc("GET /api/reminders.info", h.reminderInfo)
 	mux.HandleFunc("POST /api/reminders.info", h.reminderInfo)
+	mux.HandleFunc("GET /api/todos.create", h.todosCreate)
+	mux.HandleFunc("POST /api/todos.create", h.todosCreate)
+	mux.HandleFunc("GET /api/todos.list", h.todosList)
+	mux.HandleFunc("POST /api/todos.list", h.todosList)
+	mux.HandleFunc("GET /api/todos.update", h.todosUpdate)
+	mux.HandleFunc("POST /api/todos.update", h.todosUpdate)
+	mux.HandleFunc("GET /api/admin.analytics.members.activity", h.analyticsMembersActivity)
+	mux.HandleFunc("POST /api/admin.analytics.members.activity", h.analyticsMembersActivity)
+	mux.HandleFunc("GET /api/admin.analytics.members.metadata", h.analyticsMembersMetadata)
+	mux.HandleFunc("POST /api/admin.analytics.members.metadata", h.analyticsMembersMetadata)
+	mux.HandleFunc("GET /api/admin.analytics.channels.activity", h.analyticsChannelsActivity)
+	mux.HandleFunc("POST /api/admin.analytics.channels.activity", h.analyticsChannelsActivity)
+	mux.HandleFunc("GET /api/admin.analytics.channels.metadata", h.analyticsChannelsMetadata)
+	mux.HandleFunc("POST /api/admin.analytics.channels.metadata", h.analyticsChannelsMetadata)
+	mux.HandleFunc("GET /api/admin.conversations.kick", h.adminConversationKick)
+	mux.HandleFunc("POST /api/admin.conversations.kick", h.adminConversationKick)
+	mux.HandleFunc("GET /api/admin.users.deactivate", h.adminUsersDeactivate)
+	mux.HandleFunc("POST /api/admin.users.deactivate", h.adminUsersDeactivate)
+	mux.HandleFunc("GET /api/apps.collaborators.add", h.addAppCollaborator)
+	mux.HandleFunc("POST /api/apps.collaborators.add", h.addAppCollaborator)
+	mux.HandleFunc("GET /api/apps.collaborators.list", h.listAppCollaborators)
+	mux.HandleFunc("POST /api/apps.collaborators.list", h.listAppCollaborators)
+	mux.HandleFunc("GET /api/apps.collaborators.remove", h.removeAppCollaborator)
+	mux.HandleFunc("POST /api/apps.collaborators.remove", h.removeAppCollaborator)
+	mux.HandleFunc("GET /api/apps.connectManager", h.connectManager)
+	mux.HandleFunc("POST /api/apps.connectManager", h.connectManager)
+	mux.HandleFunc("GET /api/apps.disconnectManager", h.disconnectManager)
+	mux.HandleFunc("POST /api/apps.disconnectManager", h.disconnectManager)
+	mux.HandleFunc("GET /api/apps.managedInstall", h.managedInstall)
+	mux.HandleFunc("POST /api/apps.managedInstall", h.managedInstall)
+	mux.HandleFunc("GET /api/admin.slackbot.skills.list", h.adminSlackbotSkillsList)
+	mux.HandleFunc("POST /api/admin.slackbot.skills.list", h.adminSlackbotSkillsList)
+	mux.HandleFunc("GET /api/admin.slackbot.skills.publish", h.adminSlackbotSkillsPublish)
+	mux.HandleFunc("POST /api/admin.slackbot.skills.publish", h.adminSlackbotSkillsPublish)
+	mux.HandleFunc("GET /api/admin.slackbot.skills.setAutoEnabled", h.adminSlackbotSkillsSetAutoEnabled)
+	mux.HandleFunc("POST /api/admin.slackbot.skills.setAutoEnabled", h.adminSlackbotSkillsSetAutoEnabled)
+	mux.HandleFunc("GET /api/admin.slackbot.skills.unpublish", h.adminSlackbotSkillsUnpublish)
+	mux.HandleFunc("POST /api/admin.slackbot.skills.unpublish", h.adminSlackbotSkillsUnpublish)
+	mux.HandleFunc("GET /api/slackbot.skills.create", h.slackbotSkillsCreate)
+	mux.HandleFunc("POST /api/slackbot.skills.create", h.slackbotSkillsCreate)
+	mux.HandleFunc("GET /api/slackbot.skills.delete", h.slackbotSkillsDelete)
+	mux.HandleFunc("POST /api/slackbot.skills.delete", h.slackbotSkillsDelete)
+	mux.HandleFunc("GET /api/slackbot.skills.info", h.slackbotSkillsInfo)
+	mux.HandleFunc("POST /api/slackbot.skills.info", h.slackbotSkillsInfo)
+	mux.HandleFunc("GET /api/slackbot.skills.library.add", h.slackbotSkillsLibraryAdd)
+	mux.HandleFunc("POST /api/slackbot.skills.library.add", h.slackbotSkillsLibraryAdd)
+	mux.HandleFunc("GET /api/slackbot.skills.library.remove", h.slackbotSkillsLibraryRemove)
+	mux.HandleFunc("POST /api/slackbot.skills.library.remove", h.slackbotSkillsLibraryRemove)
+	mux.HandleFunc("GET /api/slackbot.skills.list", h.slackbotSkillsList)
+	mux.HandleFunc("POST /api/slackbot.skills.list", h.slackbotSkillsList)
+	mux.HandleFunc("GET /api/slackbot.skills.update", h.slackbotSkillsUpdate)
+	mux.HandleFunc("POST /api/slackbot.skills.update", h.slackbotSkillsUpdate)
+	mux.HandleFunc("GET /api/slackbot.skillSets.create", h.slackbotSkillSetsCreate)
+	mux.HandleFunc("POST /api/slackbot.skillSets.create", h.slackbotSkillSetsCreate)
+	mux.HandleFunc("GET /api/slackbot.skillSets.delete", h.slackbotSkillSetsDelete)
+	mux.HandleFunc("POST /api/slackbot.skillSets.delete", h.slackbotSkillSetsDelete)
+	mux.HandleFunc("GET /api/slackbot.skillSets.info", h.slackbotSkillSetsInfo)
+	mux.HandleFunc("POST /api/slackbot.skillSets.info", h.slackbotSkillSetsInfo)
+	mux.HandleFunc("GET /api/slackbot.skillSets.items.add", h.slackbotSkillSetsItemsAdd)
+	mux.HandleFunc("POST /api/slackbot.skillSets.items.add", h.slackbotSkillSetsItemsAdd)
+	mux.HandleFunc("GET /api/slackbot.skillSets.items.remove", h.slackbotSkillSetsItemsRemove)
+	mux.HandleFunc("POST /api/slackbot.skillSets.items.remove", h.slackbotSkillSetsItemsRemove)
+	mux.HandleFunc("GET /api/slackbot.skillSets.library.add", h.slackbotSkillSetsLibraryAdd)
+	mux.HandleFunc("POST /api/slackbot.skillSets.library.add", h.slackbotSkillSetsLibraryAdd)
+	mux.HandleFunc("GET /api/slackbot.skillSets.library.remove", h.slackbotSkillSetsLibraryRemove)
+	mux.HandleFunc("POST /api/slackbot.skillSets.library.remove", h.slackbotSkillSetsLibraryRemove)
+	mux.HandleFunc("GET /api/slackbot.skillSets.list", h.slackbotSkillSetsList)
+	mux.HandleFunc("POST /api/slackbot.skillSets.list", h.slackbotSkillSetsList)
+	mux.HandleFunc("GET /api/slackbot.skillSets.update", h.slackbotSkillSetsUpdate)
+	mux.HandleFunc("POST /api/slackbot.skillSets.update", h.slackbotSkillSetsUpdate)
+	mux.HandleFunc("GET /api/apps.user.connection.requestAuth", h.requestConnectionAuth)
+	mux.HandleFunc("POST /api/apps.user.connection.requestAuth", h.requestConnectionAuth)
 	mux.HandleFunc("GET /api/reminders.list", h.listReminders)
 	mux.HandleFunc("POST /api/reminders.list", h.listReminders)
 	mux.HandleFunc("GET /api/usergroups.create", h.createUserGroup)
@@ -13833,7 +13905,7 @@ func normalizeJSONScalar(value json.RawMessage) (string, error) {
 // methods answered invalid_array_arg to the SDK's own request.
 func isStructuredField(name string) bool {
 	switch name {
-	case "blocks", "attachments", "chunks", "files", "unfurls", "metadata", "message", "user_auth_blocks", "view", "outputs", "inputs", "dialog", "prefs", "document_content", "changes", "criteria", "description_blocks", "schema", "initial_fields", "cells", "comments", "comment", "item", "items", "expression_attributes", "expression_values", "prompts", "loading_messages", "property", "recurrence", "code_channel", "agent_resource", "csp", "commands":
+	case "primary_provider", "blocks", "attachments", "chunks", "files", "unfurls", "metadata", "message", "user_auth_blocks", "view", "outputs", "inputs", "dialog", "prefs", "document_content", "changes", "criteria", "description_blocks", "schema", "initial_fields", "cells", "comments", "comment", "item", "items", "expression_attributes", "expression_values", "prompts", "loading_messages", "property", "recurrence", "code_channel", "agent_resource", "csp", "commands":
 		return true
 	default:
 		return false
@@ -13907,7 +13979,7 @@ func jsonStartsWith(value json.RawMessage, first byte) bool {
 
 func isListField(name string) bool {
 	switch name {
-	case "channel_ids", "leaving_team_ids", "target_team_ids", "team_ids", "user_ids", "ids", "file_ids":
+	case "skill_ids", "creator_ids", "usergroup_ids", "channel_ids", "leaving_team_ids", "target_team_ids", "team_ids", "user_ids", "ids", "file_ids":
 		return true
 	default:
 		return false

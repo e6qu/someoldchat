@@ -38,6 +38,7 @@ message Todo {
   int64 created_at_unix_nano = 11;
   int64 updated_at_unix_nano = 12;
   int64 completed_at_unix_nano = 13;
+  int64 snoozed_until = 14;
 }
 
 message CreateTodoRequest {
@@ -48,6 +49,7 @@ message CreateTodoRequest {
   string source_channel_id = 5;
   string source_timestamp = 6;
   ReminderTiming reminder = 7;
+  int64 date_due = 8;
 }
 
 message TodoRequest {
@@ -81,6 +83,10 @@ message EditTodoRequest {
   string todo_id = 3;
   string title = 4;
   string details = 5;
+  bool partial = 6;
+  optional int64 date_due = 7;
+  string status = 8;
+  int64 snoozed_until = 9;
 }
 
 message SetTodoReminderRequest {

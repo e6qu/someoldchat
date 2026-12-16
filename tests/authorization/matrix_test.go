@@ -307,6 +307,8 @@ func fixtureArgument(argument reflect.Type, caller domain.UserID, chosen filling
 		return reflect.Zero(argument)
 	}
 	switch argument {
+	case reflect.TypeOf(domain.SkillRequest{}):
+		return reflect.ValueOf(domain.SkillRequest{Workspace: "T1", Actor: caller, Action: "list"})
 	case reflect.TypeOf(domain.UserID("")):
 		// The second user in a signature is the target, not the caller, and it
 		// must be somebody else. Several operations let a member act on their

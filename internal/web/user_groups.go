@@ -79,7 +79,7 @@ type groupPage struct {
 	Groups                           []domain.UserGroup
 	Selected                         *domain.UserGroup
 	Members, Candidates              []memberView
-	CanManage, Truncated             bool
+	CanManage                        bool
 	Error, Name, Handle, Description string
 	Editing                          domain.UserGroupID
 }
@@ -138,7 +138,6 @@ var groupTemplate = mustPage(`{{define "title"}}User groups · SameOldChat{{end}
  <input type="hidden" name="_csrf" value="{{$.Shell.CSRFToken}}"><input type="hidden" name="id" value="{{$.Selected.ID}}">
  <input type="hidden" name="user_{{.ID}}" value="1"><button class="v-btn" name="action" value="remove" aria-label="Remove {{.Name}} from group">Remove</button>
  </form>{{end}}</div>{{else}}<p>No members yet.</p>{{end}}
- {{if $.Truncated}}<p role="status">Only part of the workspace directory is available here.</p>{{end}}
  {{if and $.CanManage .Enabled $.Candidates}}
  <form class="group-form" method="post" action="/app/user-groups">
  <input type="hidden" name="_csrf" value="{{$.Shell.CSRFToken}}"><input type="hidden" name="id" value="{{.ID}}">
@@ -216,10 +215,6 @@ func (h Handler) renderGroups(w http.ResponseWriter, r *http.Request, p auth.Pri
 				}
 			}
 			if !directory.HasMore {
-				break
-			}
-			if len(seen) >= 10 || directory.NextCursor == "" {
-				data.Truncated = true
 				break
 			}
 			cursor = directory.NextCursor

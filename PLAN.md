@@ -62,11 +62,11 @@ The figures below come from `make compatibility-report` and
 
 | Measure | Value |
 |---|---|
-| Current Slack Web API methods implemented | 341 of 384 |
-| …with method-level evidence | 341 of 384 |
+| Current Slack Web API methods implemented | 377 of 384 |
+| …with method-level evidence | 377 of 384 |
 | …`behavior-compatible` or better | 271 of 384 |
 | …`conforms-to-published-source` | 0 of 384 |
-| Recorded known deviations | 143 |
+| Recorded known deviations | 178 |
 | Retained legacy methods implemented | 10 of 10 |
 | User journeys in the normative catalog | 110 |
 | …cited by a browser scenario | 104 of 110 |
@@ -95,9 +95,9 @@ the `make journey-check` report.
 
 ### Newly published upstream contracts
 
-The current catalog has 43 methods without handlers. The latest refresh
-added 22 of those remaining methods and the `managed_app_deleted` event. Both that
-event and `message.session` need qualification. See the
+The current catalog has seven methods without handlers. They cover
+frontline access, managed organization grants and Slackbot telemetry.
+The `managed_app_deleted` event and `message.session` need qualification. See the
 [product gap audit](specs/product-gap-audit.md#web-api-and-app-platform-gaps).
 Existing method claims remain protected by the passing contract ratchet.
 
@@ -122,7 +122,7 @@ Exit criteria for every supported profile:
 
 The remaining work includes unsupported methods, evidence and recorded deviations.
 
-- Work down the 143 known deviations in the ledger, and keep each claim at the
+- Work down the 178 known deviations in the ledger, and keep each claim at the
   level its evidence supports; the contract ratchet permits an audited
   downgrade when a claim is found to be overstated.
 - Close the journey gaps `make journey-check` prints: six journeys without a

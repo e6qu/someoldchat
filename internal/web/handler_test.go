@@ -1712,6 +1712,17 @@ func TestConversationMemberPanelShowsPresenceAndStatus(t *testing.T) {
 // details panel's Add people picker and the composer's offer to mention someone
 // outside the channel leave it out. With everyone else in the channel, the
 // panel says so instead of offering Slackbot.
+func TestInviteDirectoryExtendsPastTheSelectionLimit(t *testing.T) {
+	s, mux := browserWorkspace(t, auth.AllScopes())
+	for i := 0; i <= domain.MaxChannelInvitees; i++ {
+		if err := s.SeedUser(domain.User{ID: domain.UserID(fmt.Sprintf("U%05d", i)), WorkspaceID: "T1", Name: fmt.Sprintf("member%05d", i)}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	body := get(t, mux, "/app?channel=Cdev&details=1").Body.String()
+	requireContains(t, "last member", body, "member01000")
+}
+
 func TestSlackbotIsNeverOfferedAsAChannelInvitee(t *testing.T) {
 	_, mux := browserWorkspace(t, auth.AllScopes())
 	body := get(t, mux, "/app?channel=Cdev&details=1").Body.String()
@@ -3074,6 +3085,8 @@ func TestChannelReminderParserRejectsAmbiguityAndPreservesCalendarMeaning(t *tes
 		{expression: "stand-up in a year", text: "stand-up", hour: 8, wantDate: "2027-07-29"},
 		{expression: "stand-up in 2 years", text: "stand-up", hour: 8, wantDate: "2028-07-29"},
 		{expression: "stand-up on Friday at 9am", text: "stand-up", hour: 9},
+		{expression: "stand-up next Wednesday", text: "stand-up", hour: 9, wantDate: "2026-08-05"},
+		{expression: "stand-up next Friday at 2pm", text: "stand-up", hour: 14, wantDate: "2026-07-31"},
 		{expression: "stand-up on Friday", text: "stand-up", hour: 9},
 		{expression: "stand-up on August 1 at 9am", text: "stand-up", hour: 9},
 		{expression: "stand-up on July 30", text: "stand-up", hour: 9},

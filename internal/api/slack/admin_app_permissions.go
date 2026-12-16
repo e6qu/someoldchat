@@ -269,8 +269,7 @@ func mcpServerResponse(server domain.MCPServer) map[string]any {
 
 // apps.managed.permissions.set authenticates with an app configuration token,
 // as apps.manifest.* does, and the service validates the request in full
-// before answering. No app here is managed by a manager app; see
-// service.SetManagedAppPermissions.
+// before applying the additional manager restriction.
 func (h Handler) appsManagedPermissionsSet(w http.ResponseWriter, r *http.Request) {
 	fields, err := decodeFields(w, r)
 	if err != nil {
@@ -289,9 +288,7 @@ func (h Handler) appsManagedPermissionsSet(w http.ResponseWriter, r *http.Reques
 	case err != nil:
 		writeAppAccessError(w, err, "invalid_arguments")
 	default:
-		// Unreachable while no app is managed; kept so a future manager-app
-		// model answers the documented success rather than nothing.
-		writeJSON(w, http.StatusOK, map[string]any{"ok": true})
+		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "permissions": fields["permissions"]})
 	}
 }
 

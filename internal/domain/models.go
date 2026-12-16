@@ -3221,17 +3221,18 @@ const (
 // reminder has fired and that the member has not finished. Done is the
 // member's own decision, recorded in CompletedAt.
 type Todo struct {
-	ID          TodoID
-	WorkspaceID WorkspaceID
-	UserID      UserID
-	Title       string
-	Details     string
-	Source      TodoSource
-	Reminder    ReminderTiming
-	Delivery    ReminderDelivery
-	CreatedAt   time.Time
-	UpdatedAt   time.Time
-	CompletedAt time.Time
+	ID           TodoID
+	WorkspaceID  WorkspaceID
+	UserID       UserID
+	Title        string
+	Details      string
+	Source       TodoSource
+	Reminder     ReminderTiming
+	Delivery     ReminderDelivery
+	CreatedAt    time.Time
+	UpdatedAt    time.Time
+	CompletedAt  time.Time
+	SnoozedUntil int64
 }
 
 func (todo Todo) Done() bool { return !todo.CompletedAt.IsZero() }
@@ -3435,13 +3436,18 @@ type TodoRequest struct {
 	SourceChannel   ConversationID
 	SourceTimestamp MessageTimestamp
 	Reminder        ReminderTiming
+	DateDue         int64
 }
 
-// TodoEdit replaces a to-do's text. Its reminder is changed separately (Edit
-// reminder, Clear due date), so editing one cannot disturb the other.
+// TodoEdit replaces the text in the editor. Partial edits from todos.update
+// preserve details and any field omitted by the app. A zero date clears it.
 type TodoEdit struct {
-	Title   string
-	Details string
+	Partial      bool
+	DateDue      *int64
+	Status       string
+	SnoozedUntil int64
+	Title        string
+	Details      string
 }
 
 // ChannelReminder is a reminder /remind sets for a channel: Slackbot posts it
@@ -4338,6 +4344,28 @@ type AppShortcut struct {
 // AppConfigurationToken authenticates the manifest-management APIs. Only
 // digests are persisted; plaintext access and refresh tokens are returned once
 // by the service that creates or rotates them.
+type AppAccessRequest struct {
+	AppID              AppID
+	WorkspaceID        WorkspaceID
+	Actor              UserID
+	ConfigurationToken string
+	Manager            AppID
+	Action             string
+	Target             UserID
+}
+
+type AppAccess struct {
+	// RestrictedTo is a storage-only policy additional to the administrator ACL.
+	RestrictedTo  UserID
+	Collaborators []UserID
+	Manager       AppID
+	Version       int64
+}
+
+func (access AppAccess) Includes(actor UserID) bool {
+	return slices.Contains(access.Collaborators, actor)
+}
+
 type AppConfigurationToken struct {
 	WorkspaceID WorkspaceID
 	UserID      UserID

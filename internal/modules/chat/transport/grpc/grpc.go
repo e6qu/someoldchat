@@ -15461,3 +15461,49 @@ func (s *Server) BulkUpdateUserAppConnections(ctx context.Context, input *chatv1
 	}
 	return &chatv1.AppConnectionsResponse{Changed: userStrings(result.Changed), Missing: userStrings(result.Missing)}, nil
 }
+func (r Remote) ManageAppAccess(ctx context.Context, req domain.AppAccessRequest) (domain.AppAccess, error) {
+	out, err := r.apps.ManageAppAccess(ctx, &chatv1.AppAccessRequest{AppId: string(req.AppID), WorkspaceId: string(req.WorkspaceID), Actor: string(req.Actor), Manager: string(req.Manager), ConfigurationToken: req.ConfigurationToken, Action: req.Action, Target: string(req.Target)})
+	if err != nil {
+		return domain.AppAccess{}, err
+	}
+	access := domain.AppAccess{Manager: domain.AppID(out.GetManager()), Version: out.GetVersion()}
+	for _, id := range out.GetCollaborators() {
+		access.Collaborators = append(access.Collaborators, domain.UserID(id))
+	}
+	return access, nil
+}
+
+func (s *Server) ManageAppAccess(ctx context.Context, in *chatv1.AppAccessRequest) (*chatv1.AppAccess, error) {
+	access, err := s.implementation.ManageAppAccess(ctx, domain.AppAccessRequest{AppID: domain.AppID(in.GetAppId()), WorkspaceID: domain.WorkspaceID(in.GetWorkspaceId()), Actor: domain.UserID(in.GetActor()), Manager: domain.AppID(in.GetManager()), ConfigurationToken: in.GetConfigurationToken(), Action: in.GetAction(), Target: domain.UserID(in.GetTarget())})
+	if err != nil {
+		return nil, mapError(err)
+	}
+	out := &chatv1.AppAccess{Manager: string(access.Manager), Version: access.Version}
+	for _, id := range access.Collaborators {
+		out.Collaborators = append(out.Collaborators, string(id))
+	}
+	return out, nil
+}
+func (r Remote) SkillCatalog(ctx context.Context, q domain.SkillRequest) ([]domain.Skill, error) {
+	out, err := r.apps.SkillCatalog(ctx, &chatv1.SkillRequest{Workspace: string(q.Workspace), Actor: string(q.Actor), Action: q.Action, IsSet: q.Set, Id: q.ID, Name: q.Name, Description: q.Description, Instructions: q.Instructions, Category: q.Category, Prompt: q.Prompt, Items: q.Items, AutoEnable: q.AutoEnable, Groups: q.Groups, Filter: q.Filter, Fields: q.Fields})
+	if err != nil {
+		return nil, err
+	}
+	result := make([]domain.Skill, 0, len(out.GetSkills()))
+	for _, v := range out.GetSkills() {
+		result = append(result, domain.Skill{ID: v.Id, Owner: domain.UserID(v.Owner), Set: v.IsSet, Name: v.Name, Description: v.Description, Category: v.Category, Prompt: v.Prompt, Instructions: v.Instructions, Items: v.Items, Official: v.Official, AutoEnable: v.AutoEnable, Groups: v.Groups, Created: v.Created, Updated: v.Updated, Enabled: v.Enabled})
+	}
+	return result, nil
+}
+
+func (s *Server) SkillCatalog(ctx context.Context, in *chatv1.SkillRequest) (*chatv1.SkillPage, error) {
+	skills, err := s.implementation.SkillCatalog(ctx, domain.SkillRequest{Workspace: domain.WorkspaceID(in.Workspace), Actor: domain.UserID(in.Actor), Action: in.Action, Set: in.IsSet, ID: in.Id, Name: in.Name, Description: in.Description, Category: in.Category, Prompt: in.Prompt, Instructions: in.Instructions, Items: in.Items, AutoEnable: in.AutoEnable, Groups: in.Groups, Filter: in.Filter, Fields: in.Fields})
+	if err != nil {
+		return nil, mapError(err)
+	}
+	out := &chatv1.SkillPage{}
+	for _, v := range skills {
+		out.Skills = append(out.Skills, &chatv1.Skill{Id: v.ID, Owner: string(v.Owner), IsSet: v.Set, Name: v.Name, Description: v.Description, Category: v.Category, Prompt: v.Prompt, Instructions: v.Instructions, Items: v.Items, Official: v.Official, AutoEnable: v.AutoEnable, Groups: v.Groups, Created: v.Created, Updated: v.Updated, Enabled: v.Enabled})
+	}
+	return out, nil
+}

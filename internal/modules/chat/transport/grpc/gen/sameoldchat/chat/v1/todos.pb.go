@@ -176,6 +176,7 @@ type Todo struct {
 	CreatedAtUnixNano    int64                  `protobuf:"varint,11,opt,name=created_at_unix_nano,json=createdAtUnixNano,proto3" json:"created_at_unix_nano,omitempty"`
 	UpdatedAtUnixNano    int64                  `protobuf:"varint,12,opt,name=updated_at_unix_nano,json=updatedAtUnixNano,proto3" json:"updated_at_unix_nano,omitempty"`
 	CompletedAtUnixNano  int64                  `protobuf:"varint,13,opt,name=completed_at_unix_nano,json=completedAtUnixNano,proto3" json:"completed_at_unix_nano,omitempty"`
+	SnoozedUntil         int64                  `protobuf:"varint,14,opt,name=snoozed_until,json=snoozedUntil,proto3" json:"snoozed_until,omitempty"`
 	unknownFields        protoimpl.UnknownFields
 	sizeCache            protoimpl.SizeCache
 }
@@ -301,6 +302,13 @@ func (x *Todo) GetCompletedAtUnixNano() int64 {
 	return 0
 }
 
+func (x *Todo) GetSnoozedUntil() int64 {
+	if x != nil {
+		return x.SnoozedUntil
+	}
+	return 0
+}
+
 type CreateTodoRequest struct {
 	state           protoimpl.MessageState `protogen:"open.v1"`
 	WorkspaceId     string                 `protobuf:"bytes,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
@@ -310,6 +318,7 @@ type CreateTodoRequest struct {
 	SourceChannelId string                 `protobuf:"bytes,5,opt,name=source_channel_id,json=sourceChannelId,proto3" json:"source_channel_id,omitempty"`
 	SourceTimestamp string                 `protobuf:"bytes,6,opt,name=source_timestamp,json=sourceTimestamp,proto3" json:"source_timestamp,omitempty"`
 	Reminder        *ReminderTiming        `protobuf:"bytes,7,opt,name=reminder,proto3" json:"reminder,omitempty"`
+	DateDue         int64                  `protobuf:"varint,8,opt,name=date_due,json=dateDue,proto3" json:"date_due,omitempty"`
 	unknownFields   protoimpl.UnknownFields
 	sizeCache       protoimpl.SizeCache
 }
@@ -391,6 +400,13 @@ func (x *CreateTodoRequest) GetReminder() *ReminderTiming {
 		return x.Reminder
 	}
 	return nil
+}
+
+func (x *CreateTodoRequest) GetDateDue() int64 {
+	if x != nil {
+		return x.DateDue
+	}
+	return 0
 }
 
 type TodoRequest struct {
@@ -622,6 +638,10 @@ type EditTodoRequest struct {
 	TodoId        string                 `protobuf:"bytes,3,opt,name=todo_id,json=todoId,proto3" json:"todo_id,omitempty"`
 	Title         string                 `protobuf:"bytes,4,opt,name=title,proto3" json:"title,omitempty"`
 	Details       string                 `protobuf:"bytes,5,opt,name=details,proto3" json:"details,omitempty"`
+	Partial       bool                   `protobuf:"varint,6,opt,name=partial,proto3" json:"partial,omitempty"`
+	DateDue       *int64                 `protobuf:"varint,7,opt,name=date_due,json=dateDue,proto3,oneof" json:"date_due,omitempty"`
+	Status        string                 `protobuf:"bytes,8,opt,name=status,proto3" json:"status,omitempty"`
+	SnoozedUntil  int64                  `protobuf:"varint,9,opt,name=snoozed_until,json=snoozedUntil,proto3" json:"snoozed_until,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -689,6 +709,34 @@ func (x *EditTodoRequest) GetDetails() string {
 		return x.Details
 	}
 	return ""
+}
+
+func (x *EditTodoRequest) GetPartial() bool {
+	if x != nil {
+		return x.Partial
+	}
+	return false
+}
+
+func (x *EditTodoRequest) GetDateDue() int64 {
+	if x != nil && x.DateDue != nil {
+		return *x.DateDue
+	}
+	return 0
+}
+
+func (x *EditTodoRequest) GetStatus() string {
+	if x != nil {
+		return x.Status
+	}
+	return ""
+}
+
+func (x *EditTodoRequest) GetSnoozedUntil() int64 {
+	if x != nil {
+		return x.SnoozedUntil
+	}
+	return 0
 }
 
 type SetTodoReminderRequest struct {
@@ -896,7 +944,7 @@ const file_sameoldchat_chat_v1_todos_proto_rawDesc = "" +
 	"\x1blast_delivered_at_unix_nano\x18\x01 \x01(\x03R\x17lastDeliveredAtUnixNano\x129\n" +
 	"\x19acknowledged_at_unix_nano\x18\x02 \x01(\x03R\x16acknowledgedAtUnixNano\x12-\n" +
 	"\x13failed_at_unix_nano\x18\x03 \x01(\x03R\x10failedAtUnixNano\x12!\n" +
-	"\ffailure_code\x18\x04 \x01(\tR\vfailureCode\"\xaa\x04\n" +
+	"\ffailure_code\x18\x04 \x01(\tR\vfailureCode\"\xcf\x04\n" +
 	"\x04Todo\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12!\n" +
 	"\fworkspace_id\x18\x02 \x01(\tR\vworkspaceId\x12\x17\n" +
@@ -911,7 +959,8 @@ const file_sameoldchat_chat_v1_todos_proto_rawDesc = "" +
 	" \x01(\v2%.sameoldchat.chat.v1.ReminderDeliveryR\bdelivery\x12/\n" +
 	"\x14created_at_unix_nano\x18\v \x01(\x03R\x11createdAtUnixNano\x12/\n" +
 	"\x14updated_at_unix_nano\x18\f \x01(\x03R\x11updatedAtUnixNano\x123\n" +
-	"\x16completed_at_unix_nano\x18\r \x01(\x03R\x13completedAtUnixNano\"\x97\x02\n" +
+	"\x16completed_at_unix_nano\x18\r \x01(\x03R\x13completedAtUnixNano\x12#\n" +
+	"\rsnoozed_until\x18\x0e \x01(\x03R\fsnoozedUntil\"\xb2\x02\n" +
 	"\x11CreateTodoRequest\x12!\n" +
 	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12\x17\n" +
 	"\auser_id\x18\x02 \x01(\tR\x06userId\x12\x14\n" +
@@ -919,7 +968,8 @@ const file_sameoldchat_chat_v1_todos_proto_rawDesc = "" +
 	"\adetails\x18\x04 \x01(\tR\adetails\x12*\n" +
 	"\x11source_channel_id\x18\x05 \x01(\tR\x0fsourceChannelId\x12)\n" +
 	"\x10source_timestamp\x18\x06 \x01(\tR\x0fsourceTimestamp\x12?\n" +
-	"\breminder\x18\a \x01(\v2#.sameoldchat.chat.v1.ReminderTimingR\breminder\"b\n" +
+	"\breminder\x18\a \x01(\v2#.sameoldchat.chat.v1.ReminderTimingR\breminder\x12\x19\n" +
+	"\bdate_due\x18\b \x01(\x03R\adateDue\"b\n" +
 	"\vTodoRequest\x12!\n" +
 	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12\x17\n" +
 	"\auser_id\x18\x02 \x01(\tR\x06userId\x12\x17\n" +
@@ -937,13 +987,18 @@ const file_sameoldchat_chat_v1_todos_proto_rawDesc = "" +
 	"\x05items\x18\x01 \x03(\v2\x19.sameoldchat.chat.v1.TodoR\x05items\x12\x1f\n" +
 	"\vnext_cursor\x18\x02 \x01(\tR\n" +
 	"nextCursor\x12\x19\n" +
-	"\bhas_more\x18\x03 \x01(\bR\ahasMore\"\x96\x01\n" +
+	"\bhas_more\x18\x03 \x01(\bR\ahasMore\"\x9a\x02\n" +
 	"\x0fEditTodoRequest\x12!\n" +
 	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12\x17\n" +
 	"\auser_id\x18\x02 \x01(\tR\x06userId\x12\x17\n" +
 	"\atodo_id\x18\x03 \x01(\tR\x06todoId\x12\x14\n" +
 	"\x05title\x18\x04 \x01(\tR\x05title\x12\x18\n" +
-	"\adetails\x18\x05 \x01(\tR\adetails\"\xae\x01\n" +
+	"\adetails\x18\x05 \x01(\tR\adetails\x12\x18\n" +
+	"\apartial\x18\x06 \x01(\bR\apartial\x12\x1e\n" +
+	"\bdate_due\x18\a \x01(\x03H\x00R\adateDue\x88\x01\x01\x12\x16\n" +
+	"\x06status\x18\b \x01(\tR\x06status\x12#\n" +
+	"\rsnoozed_until\x18\t \x01(\x03R\fsnoozedUntilB\v\n" +
+	"\t_date_due\"\xae\x01\n" +
 	"\x16SetTodoReminderRequest\x12!\n" +
 	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12\x17\n" +
 	"\auser_id\x18\x02 \x01(\tR\x06userId\x12\x17\n" +
@@ -1031,6 +1086,7 @@ func file_sameoldchat_chat_v1_todos_proto_init() {
 		return
 	}
 	file_sameoldchat_chat_v1_conversation_mutations_proto_init()
+	file_sameoldchat_chat_v1_todos_proto_msgTypes[7].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{

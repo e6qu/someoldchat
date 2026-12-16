@@ -434,7 +434,7 @@ func (s *Store) MoveSavedItemToTodo(ctx context.Context, workspace domain.Worksp
 
 const todoColumns = `id, workspace_id, user_id, title, details, source_message_id, source_conversation_id, source_timestamp,
 	due_at, timezone, recurrence, recurrence_anchor, created_at, updated_at, completed_at,
-	last_delivered_at, acknowledged_at, failed_at, failure_code`
+	last_delivered_at, acknowledged_at, failed_at, failure_code, snoozed_until`
 
 func scanTodo(scanner rowScanner) (domain.Todo, error) {
 	var value domain.Todo
@@ -443,7 +443,7 @@ func scanTodo(scanner rowScanner) (domain.Todo, error) {
 		&value.ID, &value.WorkspaceID, &value.UserID, &value.Title, &value.Details,
 		&value.Source.MessageID, &value.Source.Conversation, &value.Source.Timestamp,
 		&due, &value.Reminder.TimeZone, &value.Reminder.Recurrence, &anchor, &created, &updated, &completed,
-		&delivered, &acknowledged, &failed, &value.Delivery.FailureCode,
+		&delivered, &acknowledged, &failed, &value.Delivery.FailureCode, &value.SnoozedUntil,
 	); err != nil {
 		return domain.Todo{}, err
 	}
@@ -472,12 +472,12 @@ func insertTodo(ctx context.Context, tx txRunner, todo domain.Todo) error {
 			return store.ErrNotFound
 		}
 	}
-	if _, err := tx.ExecContext(ctx, `INSERT INTO todos(`+todoColumns+`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+	if _, err := tx.ExecContext(ctx, `INSERT INTO todos(`+todoColumns+`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		todo.ID, todo.WorkspaceID, todo.UserID, todo.Title, todo.Details,
 		todo.Source.MessageID, todo.Source.Conversation, todo.Source.Timestamp,
 		unixSeconds(todo.Reminder.DueAt), todo.Reminder.TimeZone, todo.Reminder.Recurrence, unixSeconds(todo.Reminder.RecurrenceAnchor),
 		todo.CreatedAt.Unix(), todo.UpdatedAt.Unix(), unixSeconds(todo.CompletedAt),
-		unixSeconds(todo.Delivery.LastDeliveredAt), unixSeconds(todo.Delivery.AcknowledgedAt), unixSeconds(todo.Delivery.FailedAt), todo.Delivery.FailureCode,
+		unixSeconds(todo.Delivery.LastDeliveredAt), unixSeconds(todo.Delivery.AcknowledgedAt), unixSeconds(todo.Delivery.FailedAt), todo.Delivery.FailureCode, todo.SnoozedUntil,
 	); err != nil {
 		return classify(err)
 	}
@@ -593,7 +593,7 @@ func (s *Store) ListTodos(ctx context.Context, workspace domain.WorkspaceID, use
 	return store.TodoPageOf(items, query)
 }
 
-func (s *Store) UpdateTodo(ctx context.Context, todo domain.Todo, event events.Event) (domain.Todo, error) {
+func (s *Store) UpdateTodo(ctx context.Context, todo domain.Todo, setStatus bool, event events.Event) (domain.Todo, error) {
 	if !todo.Valid() {
 		return domain.Todo{}, store.InvalidArgument("to-do is invalid")
 	}
@@ -613,6 +613,11 @@ func (s *Store) UpdateTodo(ctx context.Context, todo domain.Todo, event events.E
 	}
 	if current.Source != todo.Source {
 		return domain.Todo{}, store.InvalidArgument("a to-do's source cannot change")
+	}
+	if setStatus {
+		if _, err := tx.ExecContext(ctx, `UPDATE todos SET completed_at = ?, snoozed_until = ? WHERE id = ?`, unixSeconds(todo.CompletedAt), todo.SnoozedUntil, todo.ID); err != nil {
+			return domain.Todo{}, err
+		}
 	}
 	if store.SameReminderTiming(current.Reminder, todo.Reminder) {
 		_, err = tx.ExecContext(ctx, `UPDATE todos SET title = ?, details = ?, updated_at = ? WHERE id = ?`,
@@ -656,7 +661,7 @@ func (s *Store) SetTodoCompletion(ctx context.Context, workspace domain.Workspac
 	if updated.IsZero() {
 		updated = s.now()
 	}
-	if _, err := tx.ExecContext(ctx, `UPDATE todos SET completed_at = ?, updated_at = ? WHERE id = ?`,
+	if _, err := tx.ExecContext(ctx, `UPDATE todos SET completed_at = ?, snoozed_until = 0, updated_at = ? WHERE id = ?`,
 		unixSeconds(completed), updated.Unix(), id); err != nil {
 		return err
 	}
@@ -867,9 +872,16 @@ func (q reminderQueue) pending() string {
 	return q.open + ` AND failed_at = 0 AND due_at <> 0 AND last_delivered_at < due_at`
 }
 
+func (q reminderQueue) due() string {
+	if q.table == "todos" {
+		return "(CASE WHEN snoozed_until > due_at THEN snoozed_until ELSE due_at END)"
+	}
+	return "due_at"
+}
+
 func (q reminderQueue) earliest(ctx context.Context, db *sql.DB, workspace domain.WorkspaceID) (time.Time, error) {
 	var dueAt sql.NullInt64
-	if err := db.QueryRowContext(ctx, `SELECT MIN(CASE WHEN next_attempt_at > due_at THEN next_attempt_at ELSE due_at END)
+	if err := db.QueryRowContext(ctx, `SELECT MIN(CASE WHEN next_attempt_at > `+q.due()+` THEN next_attempt_at ELSE `+q.due()+` END)
 		FROM `+q.table+` WHERE (? = '' OR workspace_id = ?) AND `+q.pending(), workspace, workspace).Scan(&dueAt); err != nil {
 		return time.Time{}, err
 	}
@@ -892,7 +904,7 @@ func claimDue[T any](ctx context.Context, s *Store, q reminderQueue, columns str
 	defer tx.Rollback()
 	rows, err := tx.QueryContext(ctx, `SELECT `+columns+` FROM `+q.table+`
 		WHERE (? = '' OR workspace_id = ?) AND `+q.pending()+`
-		  AND due_at <= ? AND (lease_until = 0 OR lease_until <= ?)
+		  AND `+q.due()+` <= ? AND (lease_until = 0 OR lease_until <= ?)
 		  AND (next_attempt_at = 0 OR next_attempt_at <= ?)
 		ORDER BY due_at, id LIMIT ?`, workspace, workspace, now.Unix(), now.Unix(), now.Unix(), limit)
 	if err != nil {

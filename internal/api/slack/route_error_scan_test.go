@@ -304,6 +304,9 @@ func codeArguments(t *testing.T) map[string][]int {
 // authenticating on a weaker one. A handler that authenticated weakly and named a
 // strong scope anywhere satisfied the table.
 var scopeArguments = map[string][]int{
+	"skillRequest":                 {2},
+	"appAccess":                    {2},
+	"userFields":                   {2},
 	"authenticate":                 {1},
 	"authenticateApp":              {1},
 	"authenticateConversationJoin": {1, 2},
@@ -707,7 +710,7 @@ func (h Handler) mentionsWithoutEnforcing(w http.ResponseWriter, r *http.Request
 // literal is instead, so the exemption cannot become a place to hide a code the
 // scan cannot see.
 func nonCodePinnedLiterals() map[string]string {
-	return map[string]string{}
+	return map[string]string{"failed_for_some_users": "admin.conversations.kick returns a warning with ok=true on partial success"}
 }
 
 // The gates can only judge what the fact collection sees, and what it sees is a

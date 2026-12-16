@@ -611,7 +611,7 @@ func (s lastActiveScan) Scan(value any) error {
 	return nil
 }
 
-const schemaVersion = 223
+const schemaVersion = 226
 
 // storedTimestampColumns lists every TEXT column that holds an encoded instant.
 // Each of them takes part in an ORDER BY, a keyset-pagination predicate, a
@@ -3605,6 +3605,26 @@ func (s *Store) migrateOn(ctx context.Context, db queryExecutor) error {
 			return fmt.Errorf("migrate assistant threads: %w", err)
 		}
 	}
+	// --- schema 226: Slackbot skills and skill sets ---
+	if version < 226 {
+		if _, err := db.ExecContext(ctx, `CREATE TABLE IF NOT EXISTS slackbot_skills (workspace_id TEXT NOT NULL, id TEXT NOT NULL, version BIGINT NOT NULL, data TEXT NOT NULL, PRIMARY KEY(workspace_id,id))`); err != nil {
+			return fmt.Errorf("create Slackbot skills: %w", err)
+		}
+	}
+	// --- end schema 226 ---
+	// --- schema 225: developer collaborators and app management ---
+	if version < 225 {
+		for _, statement := range []string{
+			`CREATE TABLE IF NOT EXISTS app_management (app_id TEXT PRIMARY KEY, manager_id TEXT NOT NULL, version BIGINT NOT NULL, restricted_to TEXT NOT NULL DEFAULT '')`,
+			`CREATE TABLE IF NOT EXISTS app_collaborators (app_id TEXT NOT NULL,user_id TEXT NOT NULL,PRIMARY KEY(app_id,user_id))`,
+			`CREATE INDEX IF NOT EXISTS app_collaborators_user ON app_collaborators(user_id,app_id)`,
+		} {
+			if _, err := db.ExecContext(ctx, statement); err != nil {
+				return fmt.Errorf("create app access tables: %w", err)
+			}
+		}
+	}
+	// --- end schema 225 ---
 	// --- schema 223: bind Socket Mode leases to their app credential ---
 	if version < 223 {
 		columns, err := s.tableColumns(ctx, db, "socket_mode_connections")
@@ -5069,6 +5089,19 @@ func (s *Store) migrateOn(ctx context.Context, db queryExecutor) error {
 		}
 	}
 	// --- end schema 218 ---
+	// --- schema 224: to-do snoozes depend on the table from 218 ---
+	if version < 224 {
+		columns, err := s.tableColumns(ctx, db, "todos")
+		if err != nil {
+			return err
+		}
+		if !columns["snoozed_until"] {
+			if _, err := db.ExecContext(ctx, `ALTER TABLE todos ADD COLUMN snoozed_until BIGINT NOT NULL DEFAULT 0`); err != nil {
+				return fmt.Errorf("add to-do snoozes: %w", err)
+			}
+		}
+	}
+	// --- end schema 224 ---
 	// Every ladder step has run, so each column a base-schema index covers now
 	// exists on databases of every age; see the phase split at the top.
 	for _, statement := range baseIndexes {
@@ -5516,6 +5549,7 @@ var migratableTables = []string{
 	"sessions",
 	"shared_invites",
 	"slack_apps",
+	"todos",
 	"socket_mode_connections",
 	"tokens",
 	"user_groups",
@@ -7782,14 +7816,20 @@ func (s *Store) ListAppAuthorizations(ctx context.Context, appID domain.AppID, w
 	if appID == "" || workspaceID == "" {
 		return nil, store.InvalidArgument("app authorization identity is required")
 	}
-	return appAuthorizations(ctx, s.db, appID, workspaceID, time.Now().UTC())
+	return appAuthorizations(ctx, s.db, appID, workspaceID, time.Now().UTC(), "")
 }
 
-func appAuthorizations(ctx context.Context, db queryExecutor, appID domain.AppID, workspaceID domain.WorkspaceID, now time.Time) ([]domain.AppAuthorization, error) {
+func appAuthorizations(ctx context.Context, db queryExecutor, appID domain.AppID, workspaceID domain.WorkspaceID, now time.Time, reinstallClient string) ([]domain.AppAuthorization, error) {
+	expiration := "expires_at = 0 OR expires_at > ?"
+	args := []any{appID, workspaceID, now.UnixNano()}
+	if reinstallClient != "" {
+		expiration += ` OR EXISTS (SELECT 1 FROM oauth_refresh_tokens r WHERE r.access_hash=tokens.token_hash AND r.app_id=tokens.app_id AND r.workspace_id=tokens.workspace_id AND r.client_id=? AND r.revoked=0)`
+		args = append(args, reinstallClient)
+	}
 	rows, err := db.QueryContext(ctx, `SELECT user_id, bot_id, token_type, scopes
 		FROM tokens WHERE app_id = ? AND workspace_id = ? AND revoked = 0
-		AND (expires_at = 0 OR expires_at > ?) AND token_type IN ('bot', 'user')
-		ORDER BY token_type, user_id, bot_id, token_hash`, appID, workspaceID, now.UnixNano())
+		AND (`+expiration+`) AND token_type IN ('bot', 'user')
+		ORDER BY token_type, user_id, bot_id, token_hash`, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -12226,7 +12266,7 @@ func (s *Store) exchangeOAuthCodeOnce(ctx context.Context, verified domain.OAuth
 		tokenType = domain.TokenUser
 	}
 	if tokenType == domain.TokenBot {
-		existing, err := appAuthorizations(ctx, tx, appID, grant.WorkspaceID, now)
+		existing, err := appAuthorizations(ctx, tx, appID, grant.WorkspaceID, now, verified.ID)
 		if err != nil {
 			return domain.OAuthToken{}, err
 		}

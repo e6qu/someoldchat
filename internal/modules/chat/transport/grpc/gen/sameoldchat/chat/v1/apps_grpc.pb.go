@@ -50,6 +50,8 @@ const (
 	AppsService_RotateAppConfigurationToken_FullMethodName      = "/sameoldchat.chat.v1.AppsService/RotateAppConfigurationToken"
 	AppsService_ValidateAppManifest_FullMethodName              = "/sameoldchat.chat.v1.AppsService/ValidateAppManifest"
 	AppsService_CreateAppFromManifest_FullMethodName            = "/sameoldchat.chat.v1.AppsService/CreateAppFromManifest"
+	AppsService_SkillCatalog_FullMethodName                     = "/sameoldchat.chat.v1.AppsService/SkillCatalog"
+	AppsService_ManageAppAccess_FullMethodName                  = "/sameoldchat.chat.v1.AppsService/ManageAppAccess"
 	AppsService_ExportAppManifest_FullMethodName                = "/sameoldchat.chat.v1.AppsService/ExportAppManifest"
 	AppsService_UpdateAppFromManifest_FullMethodName            = "/sameoldchat.chat.v1.AppsService/UpdateAppFromManifest"
 	AppsService_SetAppDistribution_FullMethodName               = "/sameoldchat.chat.v1.AppsService/SetAppDistribution"
@@ -107,6 +109,8 @@ type AppsServiceClient interface {
 	RotateAppConfigurationToken(ctx context.Context, in *AppConfigurationTokenRotateRequest, opts ...grpc.CallOption) (*AppConfigurationCredentials, error)
 	ValidateAppManifest(ctx context.Context, in *AppManifestRequest, opts ...grpc.CallOption) (*AppManifestValidation, error)
 	CreateAppFromManifest(ctx context.Context, in *AppManifestRequest, opts ...grpc.CallOption) (*AppCreateResponse, error)
+	SkillCatalog(ctx context.Context, in *SkillRequest, opts ...grpc.CallOption) (*SkillPage, error)
+	ManageAppAccess(ctx context.Context, in *AppAccessRequest, opts ...grpc.CallOption) (*AppAccess, error)
 	ExportAppManifest(ctx context.Context, in *AppManifestRequest, opts ...grpc.CallOption) (*AppExportResponse, error)
 	UpdateAppFromManifest(ctx context.Context, in *AppManifestRequest, opts ...grpc.CallOption) (*AppMutationResponse, error)
 	SetAppDistribution(ctx context.Context, in *AppDistributionRequest, opts ...grpc.CallOption) (*AppMutationResponse, error)
@@ -447,6 +451,26 @@ func (c *appsServiceClient) CreateAppFromManifest(ctx context.Context, in *AppMa
 	return out, nil
 }
 
+func (c *appsServiceClient) SkillCatalog(ctx context.Context, in *SkillRequest, opts ...grpc.CallOption) (*SkillPage, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(SkillPage)
+	err := c.cc.Invoke(ctx, AppsService_SkillCatalog_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *appsServiceClient) ManageAppAccess(ctx context.Context, in *AppAccessRequest, opts ...grpc.CallOption) (*AppAccess, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(AppAccess)
+	err := c.cc.Invoke(ctx, AppsService_ManageAppAccess_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *appsServiceClient) ExportAppManifest(ctx context.Context, in *AppManifestRequest, opts ...grpc.CallOption) (*AppExportResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(AppExportResponse)
@@ -682,6 +706,8 @@ type AppsServiceServer interface {
 	RotateAppConfigurationToken(context.Context, *AppConfigurationTokenRotateRequest) (*AppConfigurationCredentials, error)
 	ValidateAppManifest(context.Context, *AppManifestRequest) (*AppManifestValidation, error)
 	CreateAppFromManifest(context.Context, *AppManifestRequest) (*AppCreateResponse, error)
+	SkillCatalog(context.Context, *SkillRequest) (*SkillPage, error)
+	ManageAppAccess(context.Context, *AppAccessRequest) (*AppAccess, error)
 	ExportAppManifest(context.Context, *AppManifestRequest) (*AppExportResponse, error)
 	UpdateAppFromManifest(context.Context, *AppManifestRequest) (*AppMutationResponse, error)
 	SetAppDistribution(context.Context, *AppDistributionRequest) (*AppMutationResponse, error)
@@ -803,6 +829,12 @@ func (UnimplementedAppsServiceServer) ValidateAppManifest(context.Context, *AppM
 }
 func (UnimplementedAppsServiceServer) CreateAppFromManifest(context.Context, *AppManifestRequest) (*AppCreateResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method CreateAppFromManifest not implemented")
+}
+func (UnimplementedAppsServiceServer) SkillCatalog(context.Context, *SkillRequest) (*SkillPage, error) {
+	return nil, status.Error(codes.Unimplemented, "method SkillCatalog not implemented")
+}
+func (UnimplementedAppsServiceServer) ManageAppAccess(context.Context, *AppAccessRequest) (*AppAccess, error) {
+	return nil, status.Error(codes.Unimplemented, "method ManageAppAccess not implemented")
 }
 func (UnimplementedAppsServiceServer) ExportAppManifest(context.Context, *AppManifestRequest) (*AppExportResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ExportAppManifest not implemented")
@@ -1442,6 +1474,42 @@ func _AppsService_CreateAppFromManifest_Handler(srv interface{}, ctx context.Con
 	return interceptor(ctx, in, info, handler)
 }
 
+func _AppsService_SkillCatalog_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(SkillRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AppsServiceServer).SkillCatalog(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AppsService_SkillCatalog_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AppsServiceServer).SkillCatalog(ctx, req.(*SkillRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AppsService_ManageAppAccess_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(AppAccessRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AppsServiceServer).ManageAppAccess(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AppsService_ManageAppAccess_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AppsServiceServer).ManageAppAccess(ctx, req.(*AppAccessRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _AppsService_ExportAppManifest_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(AppManifestRequest)
 	if err := dec(in); err != nil {
@@ -1932,6 +2000,14 @@ var AppsService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "CreateAppFromManifest",
 			Handler:    _AppsService_CreateAppFromManifest_Handler,
+		},
+		{
+			MethodName: "SkillCatalog",
+			Handler:    _AppsService_SkillCatalog_Handler,
+		},
+		{
+			MethodName: "ManageAppAccess",
+			Handler:    _AppsService_ManageAppAccess_Handler,
 		},
 		{
 			MethodName: "ExportAppManifest",

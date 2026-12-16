@@ -88,30 +88,38 @@ const (
 	// links:read receives link_shared, the event an app's unfurl domains
 	// raise (pinned AsyncAPI x-scopes-required); links:write answers it with
 	// chat.unfurl.
-	ScopeLinksRead            Scope = "links:read"
-	ScopeLinksWrite           Scope = "links:write"
-	ScopeIdentityBasic        Scope = "identity.basic"
-	ScopeIdentityEmail        Scope = "identity.email"
-	ScopeIdentityAvatar       Scope = "identity.avatar"
-	ScopeIdentityTeam         Scope = "identity.team"
-	ScopeRTMStream            Scope = "rtm:stream"
-	ScopeConnectionsWrite     Scope = "connections:write"
-	ScopeDatastoreRead        Scope = "datastore:read"
-	ScopeDatastoreWrite       Scope = "datastore:write"
-	ScopeDNDRead              Scope = "dnd:read"
-	ScopeDNDWrite             Scope = "dnd:write"
-	ScopeStarsRead            Scope = "stars:read"
-	ScopeStarsWrite           Scope = "stars:write"
-	ScopeRemindersRead        Scope = "reminders:read"
-	ScopeRemindersWrite       Scope = "reminders:write"
-	ScopeUserGroupsRead       Scope = "usergroups:read"
-	ScopeUserGroupsWrite      Scope = "usergroups:write"
-	ScopeCallsRead            Scope = "calls:read"
-	ScopeCallsWrite           Scope = "calls:write"
-	ScopeWorkflowStepsExecute Scope = "workflow.steps:execute"
-	ScopeTriggersRead         Scope = "triggers:read"
-	ScopeTriggersWrite        Scope = "triggers:write"
-	ScopeTokensBasic          Scope = "tokens.basic"
+	ScopeLinksRead             Scope = "links:read"
+	ScopeLinksWrite            Scope = "links:write"
+	ScopeIdentityBasic         Scope = "identity.basic"
+	ScopeIdentityEmail         Scope = "identity.email"
+	ScopeIdentityAvatar        Scope = "identity.avatar"
+	ScopeIdentityTeam          Scope = "identity.team"
+	ScopeRTMStream             Scope = "rtm:stream"
+	ScopeConnectionsWrite      Scope = "connections:write"
+	ScopeDatastoreRead         Scope = "datastore:read"
+	ScopeDatastoreWrite        Scope = "datastore:write"
+	ScopeDNDRead               Scope = "dnd:read"
+	ScopeDNDWrite              Scope = "dnd:write"
+	ScopeStarsRead             Scope = "stars:read"
+	ScopeStarsWrite            Scope = "stars:write"
+	ScopeTodosRead             Scope = "todos:read"
+	ScopeTodosWrite            Scope = "todos:write"
+	ScopeAppConfigurationsRead Scope = "app_configurations:read"
+	ScopeManagedAppsInstall    Scope = "managed_apps:install"
+	ScopeSkillsRead            Scope = "skills:read"
+	ScopeSkillsWrite           Scope = "skills:write"
+	ScopeAdminSkillsRead       Scope = "admin.skills:read"
+	ScopeAdminSkillsWrite      Scope = "admin.skills:write"
+	ScopeRemindersRead         Scope = "reminders:read"
+	ScopeRemindersWrite        Scope = "reminders:write"
+	ScopeUserGroupsRead        Scope = "usergroups:read"
+	ScopeUserGroupsWrite       Scope = "usergroups:write"
+	ScopeCallsRead             Scope = "calls:read"
+	ScopeCallsWrite            Scope = "calls:write"
+	ScopeWorkflowStepsExecute  Scope = "workflow.steps:execute"
+	ScopeTriggersRead          Scope = "triggers:read"
+	ScopeTriggersWrite         Scope = "triggers:write"
+	ScopeTokensBasic           Scope = "tokens.basic"
 	// app_configurations:write lets an app's collaborator change how the app
 	// presents itself, which apps.icon.set needs. The service checks ownership separately.
 	ScopeAppConfigurationsWrite  Scope = "app_configurations:write"
@@ -604,6 +612,14 @@ var allScopes = []Scope{
 	ScopeDNDWrite,
 	ScopeStarsRead,
 	ScopeStarsWrite,
+	ScopeTodosRead,
+	ScopeTodosWrite,
+	ScopeAppConfigurationsRead,
+	ScopeManagedAppsInstall,
+	ScopeSkillsRead,
+	ScopeSkillsWrite,
+	ScopeAdminSkillsRead,
+	ScopeAdminSkillsWrite,
 	ScopeRemindersRead,
 	ScopeRemindersWrite,
 	ScopeUserGroupsRead,

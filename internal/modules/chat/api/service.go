@@ -30,6 +30,8 @@ type Service interface {
 	RotateAppConfigurationToken(context.Context, string) (domain.AppConfigurationCredentials, error)
 	ValidateAppManifest(context.Context, string, string, string) ([]appmanifest.Error, error)
 	CreateAppFromManifest(context.Context, string, string, domain.WorkspaceID) (domain.App, domain.AppCredentials, error)
+	SkillCatalog(context.Context, domain.SkillRequest) ([]domain.Skill, error)
+	ManageAppAccess(context.Context, domain.AppAccessRequest) (domain.AppAccess, error)
 	ExportAppManifest(context.Context, string, domain.AppID) (domain.App, string, error)
 	UpdateAppFromManifest(context.Context, string, domain.AppID, string) (domain.App, error)
 	SetAppDistribution(context.Context, string, domain.AppID, bool) (domain.App, error)

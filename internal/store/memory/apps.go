@@ -206,7 +206,7 @@ func (s *Store) ListDeveloperApps(_ context.Context, workspaceID domain.Workspac
 	s.mu.RLock()
 	values := make([]domain.App, 0)
 	for _, app := range s.apps {
-		if app.DevelopmentWorkspaceID == workspaceID && app.OwnerID == userID && !app.Deleted {
+		if app.DevelopmentWorkspaceID == workspaceID && (app.OwnerID == userID || s.appAccess[app.ID].Includes(userID)) && !app.Deleted {
 			values = append(values, app)
 		}
 	}
@@ -326,7 +326,7 @@ func (s *Store) UpdateApp(_ context.Context, app domain.App, revision domain.App
 	if !exists || current.Deleted {
 		return store.ErrNotFound
 	}
-	if current.OwnerID != app.OwnerID || current.DevelopmentWorkspaceID != app.DevelopmentWorkspaceID || current.ClientID != app.ClientID || current.SigningSecretHash != app.SigningSecretHash || current.SigningSecretCiphertext != app.SigningSecretCiphertext || current.VerificationTokenHash != app.VerificationTokenHash || current.VerificationTokenCiphertext != app.VerificationTokenCiphertext || current.ManifestVersion+1 != app.ManifestVersion || revision.CreatedBy != app.OwnerID {
+	if current.OwnerID != app.OwnerID || current.DevelopmentWorkspaceID != app.DevelopmentWorkspaceID || current.ClientID != app.ClientID || current.SigningSecretHash != app.SigningSecretHash || current.SigningSecretCiphertext != app.SigningSecretCiphertext || current.VerificationTokenHash != app.VerificationTokenHash || current.VerificationTokenCiphertext != app.VerificationTokenCiphertext || current.ManifestVersion+1 != app.ManifestVersion || (revision.CreatedBy != app.OwnerID && !s.appAccess[app.ID].Includes(revision.CreatedBy)) {
 		return store.ErrConflict
 	}
 	s.apps[app.ID] = app
@@ -452,4 +452,23 @@ func (s *Store) ApplyAppConnections(_ context.Context, workspace domain.Workspac
 		result.Changed = append(result.Changed, id)
 	}
 	return result, nil
+}
+func (s *Store) AppAccess(_ context.Context, id domain.AppID) (domain.AppAccess, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	a := s.appAccess[id]
+	a.Collaborators = slices.Clone(a.Collaborators)
+	return a, nil
+}
+
+func (s *Store) SaveAppAccess(_ context.Context, id domain.AppID, a domain.AppAccess) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.appAccess[id].Version != a.Version {
+		return store.ErrConflict
+	}
+	a.Version++
+	a.Collaborators = slices.Clone(a.Collaborators)
+	s.appAccess[id] = a
+	return nil
 }
