@@ -346,11 +346,7 @@ jobs:
       # fetch. The test run is a separate target so a retry does not re-run it.
       - name: Install browser qualification dependencies
         run: |
-          # Make apt itself drop a stalled mirror connection after 60s and retry,
-          # so a hung download fails fast instead of hanging until the outer
-          # timeout. The retry loop below is the backup for a mirror that is down
-          # rather than merely slow.
-          printf 'Acquire::Retries "3";\nAcquire::http::Timeout "60";\nAcquire::https::Timeout "60";\n' | sudo tee /etc/apt/apt.conf.d/99-ci-retries >/dev/null
+          bash .github/prepare-apt.sh
           for attempt in 1 2 3; do
             if timeout 600 make browser-qualification-deps; then
               break
@@ -421,7 +417,7 @@ jobs:
       # step before.
       - name: Install the browser contract dependencies
         run: |
-          printf 'Acquire::Retries "3";\nAcquire::http::Timeout "60";\nAcquire::https::Timeout "60";\n' | sudo tee /etc/apt/apt.conf.d/99-ci-retries >/dev/null
+          bash .github/prepare-apt.sh
           for attempt in 1 2 3; do
             if timeout 600 bash -c 'npm ci --prefix tests/browser && npx --prefix tests/browser playwright install --with-deps chromium'; then
               break
@@ -469,6 +465,7 @@ jobs:
       - name: Install native dqlite dependencies
         run: |
           set -euo pipefail
+          bash .github/prepare-apt.sh
           for attempt in 1 2 3; do
             if sudo add-apt-repository -y ppa:dqlite/dev && sudo apt-get update; then
               break
