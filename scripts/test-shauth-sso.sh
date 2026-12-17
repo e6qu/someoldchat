@@ -122,7 +122,7 @@ x-published-shauth: &published-shauth
   image: ghcr.io/e6qu/shauth:42a586a7d173@sha256:35ff241c83e4653761a09c17588af6e3c667e38bd9b473bc7e150e1f25adc199
 services:
   postgres:
-    image: mirror.gcr.io/library/postgres:18.7-alpine@sha256:160c9d77c84f677c94b26bd4756374f9e5a482a2d225b727776e4d8ad864bf58
+    image: mirror.gcr.io/library/postgres:18.7-alpine@sha256:5a7b763f3942d5a6fb42d1d966db8b86de69dfb6ebe7a95670231bc110622a9d
     ports: !override
       - "127.0.0.1:${postgres_port}:5432"
   hydra-migrate:

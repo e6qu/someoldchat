@@ -444,7 +444,8 @@ jobs:
   dqlite:
     name: dqlite qualification
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    # Cold builds and tests can take 12 minutes after the package fetch.
+    timeout-minutes: 23
     steps:
       - name: Check out source
         uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
@@ -455,34 +456,41 @@ jobs:
           go-version-file: go.mod
           cache: true
 
-      # Fetching a package index is a network call and it is retried like one.
-      # A single truncated response from the PPA — the server closing a chunked
-      # transfer early, which surfaces from add-apt-repository as
-      # "invalid literal for int() with base 16" out of Python's http client —
-      # failed this job before it reached a line of our code. Three attempts
-      # with a pause between them, and a failure that survives all three is a
-      # real one worth reading.
+      - name: Prepare hosted runner package sources
+        run: bash .github/prepare-apt.sh
+
       - name: Install native dqlite dependencies
+        timeout-minutes: 8
         run: |
           set -euo pipefail
-          bash .github/prepare-apt.sh
-          for attempt in 1 2 3; do
-            if sudo add-apt-repository -y ppa:dqlite/dev && sudo apt-get update; then
-              break
-            fi
-            if [ "$attempt" = 3 ]; then
-              echo "the dqlite package index could not be fetched in three attempts" >&2
-              exit 1
-            fi
-            echo "attempt $attempt to fetch the dqlite package index failed; retrying" >&2
-            sleep 15
-          done
-          sudo apt-get install -y \
-            dqlite-tools-v3=3.0.4~noble1 \
-            libdqlite-dev=1.18.3~noble1 \
-            libdqlite1.18=1.18.8~noble1 \
-            libdqlite1.18-dev=1.18.8~noble1 \
-            libuv1-dev=1.48.0-1.1build1
+          retry_fetch() {
+            local delay
+            for delay in 15 45; do
+              if "$@"; then
+                return 0
+              fi
+              echo "Fetch failed ($*). Retrying in $delay seconds." >&2
+              sleep "$delay"
+            done
+            "$@"
+          }
+
+          dqlite_packages() {
+            sudo apt-get install -y "$1" \
+              dqlite-tools-v3=3.0.4~noble1 \
+              libdqlite-dev=1.18.3~noble1 \
+              libdqlite1.18=1.18.8~noble1 \
+              libdqlite1.18-dev=1.18.8~noble1 \
+              libuv1-dev=1.48.0-1.1build1
+          }
+
+          # An unavailable PPA can otherwise leave apt-get update reporting
+          # success with a stale or missing index. Refresh it once explicitly.
+          retry_fetch sudo add-apt-repository --no-update -y ppa:dqlite/dev
+          retry_fetch sudo apt-get -o APT::Update::Error-Mode=any update
+          # Retry archive transfers independently. Run dpkg only once.
+          retry_fetch dqlite_packages --download-only
+          dqlite_packages --no-download
 
       - name: Build dqlite binaries
         run: make build-dqlite
@@ -507,7 +515,7 @@ jobs:
       # images at the digest Docker Hub serves: Docker Hub limits anonymous
       # pulls, and the shared runners exhaust it.
       postgres:
-        image: public.ecr.aws/docker/library/postgres:18.7@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
+        image: public.ecr.aws/docker/library/postgres:18.7@sha256:768da55bc59463b98ff61568830df30af8bd092a37cd58b96de65ce3ceb8b2a1
         env:
           POSTGRES_USER: sameoldchat
           POSTGRES_PASSWORD: sameoldchat
