@@ -47,8 +47,9 @@ const (
 	// authorityAdmin and authorityOwner are the administrative tiers.
 	authorityAdmin
 	authorityOwner
-	// App ownership is independent of administrative rank. The fixture
-	// app belongs to U-member, even when U-owner administers the workspace.
+	// App developer access is independent of administrative rank. The
+	// fixture app belongs to U-member and has no collaborators. Separate
+	// service tests exercise changes to collaborator and guest status.
 	authorityAppOwner
 )
 

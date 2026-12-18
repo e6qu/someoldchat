@@ -87,3 +87,26 @@ func TestCanvasTextStatePersists(t *testing.T) {
 		t.Fatalf("revisions = %+v, %v", page.Revisions, err)
 	}
 }
+func TestMigrateOrphanSkills(t *testing.T) {
+	ctx := t.Context()
+	s, err := Open(ctx, ":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	if _, err := s.db.ExecContext(ctx, `UPDATE schema_migrations SET version=226 WHERE version=?`, schemaVersion); err != nil {
+		t.Fatal(err)
+	}
+	for _, v := range []domain.Skill{{ID: "gone", Official: true}, {ID: "set", Set: true, Items: []string{"gone", "missing"}}} {
+		if err := saveSkill(ctx, s.db, "T1", v, false); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := s.Migrate(ctx); err != nil {
+		t.Fatal(err)
+	}
+	values, err := s.ListSkills(ctx, "T1")
+	if err != nil || len(values) != 1 || values[0].ID != "set" || values[0].Version != 2 || len(values[0].Items) != 0 {
+		t.Fatalf("after upgrade: %+v %v", values, err)
+	}
+}

@@ -463,6 +463,10 @@ func (h Handler) revokeDeveloperAppToken(w http.ResponseWriter, r *http.Request)
 func (h Handler) renderDeveloperAppsWithToken(w http.ResponseWriter, r *http.Request, principal auth.Principal, csrf string, appID domain.AppID, token domain.AppTokenCredentials) {
 	apps, err := h.Messages.ListDeveloperApps(r.Context(), principal.WorkspaceID, principal.UserID)
 	if err != nil {
+		if errors.Is(err, store.ErrNotFound) {
+			h.writePageError(w, http.StatusForbidden, "Developer access unavailable", "Only full workspace members can manage apps.")
+			return
+		}
 		h.writePageError(w, http.StatusServiceUnavailable, "Apps are temporarily unavailable", "The app store could not be read. Try again.")
 		return
 	}
@@ -499,6 +503,10 @@ func (h Handler) developerPrincipal(w http.ResponseWriter, r *http.Request) (aut
 func (h Handler) renderDeveloperApps(w http.ResponseWriter, r *http.Request, principal auth.Principal, csrf, selectedID, submittedManifest, message string, problems []appmanifest.Error, credentials *domain.AppCredentials, status int, configuration ...*domain.AppConfigurationCredentials) {
 	apps, err := h.Messages.ListDeveloperApps(r.Context(), principal.WorkspaceID, principal.UserID)
 	if err != nil {
+		if errors.Is(err, store.ErrNotFound) {
+			h.writePageError(w, http.StatusForbidden, "Developer access unavailable", "Only full workspace members can manage apps.")
+			return
+		}
 		h.writePageError(w, http.StatusServiceUnavailable, "Apps are temporarily unavailable", "The app store could not be read. Try again.")
 		return
 	}

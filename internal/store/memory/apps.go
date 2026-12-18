@@ -363,6 +363,14 @@ func (s *Store) DeleteApp(_ context.Context, appID domain.AppID, ownerID domain.
 	app.Deleted = true
 	app.UpdatedAt = deletedAt.UTC()
 	s.apps[appID] = app
+	delete(s.appAccess, appID)
+	for id, a := range s.appAccess {
+		if a.Manager == appID {
+			a.Manager = ""
+			a.Version++
+			s.appAccess[id] = a
+		}
+	}
 	for key, installation := range s.appInstallations {
 		if installation.AppID == appID {
 			installation.Enabled = false
@@ -464,6 +472,12 @@ func (s *Store) AppAccess(_ context.Context, id domain.AppID) (domain.AppAccess,
 func (s *Store) SaveAppAccess(_ context.Context, id domain.AppID, a domain.AppAccess) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if app, ok := s.apps[id]; !ok || app.Deleted {
+		return store.ErrNotFound
+	}
+	if manager, ok := s.apps[a.Manager]; a.Manager != "" && (!ok || manager.Deleted) {
+		return store.ErrNotFound
+	}
 	if s.appAccess[id].Version != a.Version {
 		return store.ErrConflict
 	}

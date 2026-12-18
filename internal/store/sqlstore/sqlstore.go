@@ -611,7 +611,7 @@ func (s lastActiveScan) Scan(value any) error {
 	return nil
 }
 
-const schemaVersion = 226
+const schemaVersion = 227
 
 // storedTimestampColumns lists every TEXT column that holds an encoded instant.
 // Each of them takes part in an ORDER BY, a keyset-pagination predicate, a
@@ -653,6 +653,15 @@ type queryExecutor interface {
 	ExecContext(context.Context, string, ...any) (sql.Result, error)
 	QueryContext(context.Context, string, ...any) (*sql.Rows, error)
 	QueryRowContext(context.Context, string, ...any) *sql.Row
+}
+
+// forUpdate keeps a read and its dependent write on the same row version.
+// SQLite and dqlite serialize writes or reject a stale snapshot.
+func (s *Store) forUpdate() string {
+	if s.sqliteDialect {
+		return ""
+	}
+	return " FOR UPDATE"
 }
 
 // insertOutboxStatement is the durable-event enqueue used by every store
@@ -5102,6 +5111,23 @@ func (s *Store) migrateOn(ctx context.Context, db queryExecutor) error {
 		}
 	}
 	// --- end schema 224 ---
+	// --- schema 227: reconcile deleted canvases and manager apps ---
+	if version < 227 {
+		if err := repairSkills(ctx, db); err != nil {
+			return fmt.Errorf("repair skill catalog: %w", err)
+		}
+		// Deleting a manager detaches its apps without broadening access.
+		for _, statement := range []string{
+			`UPDATE app_management SET manager_id='',version=version+1 WHERE manager_id IN (SELECT id FROM slack_apps WHERE deleted=1)`,
+			`DELETE FROM app_management WHERE app_id IN (SELECT id FROM slack_apps WHERE deleted=1)`,
+			`DELETE FROM app_collaborators WHERE app_id IN (SELECT id FROM slack_apps WHERE deleted=1)`,
+		} {
+			if _, err := db.ExecContext(ctx, statement); err != nil {
+				return fmt.Errorf("repair app management: %w", err)
+			}
+		}
+	}
+	// --- end schema 227 ---
 	// Every ladder step has run, so each column a base-schema index covers now
 	// exists on databases of every age; see the phase split at the top.
 	for _, statement := range baseIndexes {
@@ -13514,7 +13540,7 @@ func (s *Store) SetRetentionPolicy(ctx context.Context, workspace domain.Workspa
 }
 
 // queryStrings reads one text column from every row a query returns.
-func queryStrings(ctx context.Context, tx *writeTx, query string, arguments ...any) ([]string, error) {
+func queryStrings(ctx context.Context, tx queryExecutor, query string, arguments ...any) ([]string, error) {
 	rows, err := tx.QueryContext(ctx, query, arguments...)
 	if err != nil {
 		return nil, err
@@ -13594,24 +13620,15 @@ func (s *Store) SweepDocumentRetention(ctx context.Context, workspace domain.Wor
 	}
 	defer tx.Rollback()
 	result := domain.DocumentRetentionSweep{WorkspaceID: workspace}
-	canvases, err := queryStrings(ctx, tx, `SELECT id FROM canvases WHERE workspace_id = ? AND updated_at < ? ORDER BY id LIMIT ?`,
+	canvases, err := queryStrings(ctx, tx, `SELECT id FROM canvases WHERE workspace_id = ? AND updated_at < ? ORDER BY id LIMIT ?`+s.forUpdate(),
 		workspace, horizon.UTC().Unix(), limit)
 	if err != nil {
 		return domain.DocumentRetentionSweep{}, err
 	}
-	for _, id := range canvases {
-		for _, statement := range []string{
-			`DELETE FROM canvas_access WHERE canvas_id = ?`,
-			`DELETE FROM canvas_revisions WHERE canvas_id = ?`,
-			`DELETE FROM canvas_comments WHERE canvas_id = ?`,
-			`DELETE FROM canvases WHERE id = ?`,
-		} {
-			if _, err := tx.ExecContext(ctx, statement, id); err != nil {
-				return domain.DocumentRetentionSweep{}, err
-			}
-		}
-		result.Canvases++
+	if err := s.removeCanvases(ctx, tx, workspace, canvases); err != nil {
+		return domain.DocumentRetentionSweep{}, err
 	}
+	result.Canvases = len(canvases)
 	stored := domain.NewStoredTime(horizon)
 	lists, err := queryStrings(ctx, tx, `SELECT l.id FROM lists l WHERE l.workspace_id = ? AND l.updated_at < ?
 		AND NOT EXISTS (SELECT 1 FROM list_items i WHERE i.list_id = l.id AND i.updated_at >= ?) ORDER BY l.id LIMIT ?`,
@@ -18462,33 +18479,39 @@ func (s *Store) DeleteCanvas(ctx context.Context, workspace domain.WorkspaceID, 
 		return err
 	}
 	defer tx.Rollback()
-	if _, err := tx.ExecContext(ctx, `DELETE FROM canvas_access WHERE canvas_id = ?`, id); err != nil {
+	if err := s.removeCanvases(ctx, tx, workspace, []string{string(id)}); err != nil {
 		return err
-	}
-	// A deleted canvas takes its history with it. Leaving revisions behind
-	// would keep the content of a document somebody deleted, readable by
-	// anything that queried the table directly.
-	if _, err := tx.ExecContext(ctx, `DELETE FROM canvas_revisions WHERE canvas_id = ?`, id); err != nil {
-		return err
-	}
-	if _, err := tx.ExecContext(ctx, `DELETE FROM canvas_comments WHERE canvas_id = ?`, id); err != nil {
-		return err
-	}
-	result, err := tx.ExecContext(ctx, `DELETE FROM canvases WHERE id = ? AND workspace_id = ?`, id, workspace)
-	if err != nil {
-		return err
-	}
-	changed, err := result.RowsAffected()
-	if err != nil {
-		return err
-	}
-	if changed != 1 {
-		return store.ErrNotFound
 	}
 	if err := insertOutbox(ctx, tx, event); err != nil {
 		return err
 	}
 	return tx.Commit()
+}
+
+func (s *Store) removeCanvases(ctx context.Context, tx queryExecutor, workspace domain.WorkspaceID, ids []string) error {
+	for _, id := range ids {
+		for _, statement := range []string{
+			`DELETE FROM canvas_access WHERE canvas_id = ?`,
+			`DELETE FROM canvas_revisions WHERE canvas_id = ?`,
+			`DELETE FROM canvas_comments WHERE canvas_id = ?`,
+		} {
+			if _, err := tx.ExecContext(ctx, statement, id); err != nil {
+				return err
+			}
+		}
+		result, err := tx.ExecContext(ctx, `DELETE FROM canvases WHERE id = ? AND workspace_id = ?`, id, workspace)
+		if err != nil {
+			return err
+		}
+		n, err := result.RowsAffected()
+		if err != nil {
+			return err
+		}
+		if n != 1 {
+			return store.ErrNotFound
+		}
+	}
+	return s.removeCanvasSkills(ctx, tx, workspace, ids)
 }
 
 func (s *Store) SetCanvasAccess(ctx context.Context, access domain.CanvasAccess, event events.Event) error {

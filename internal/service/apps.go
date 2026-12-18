@@ -67,7 +67,23 @@ func (m Messages) openAppVerificationToken(app domain.App) (string, error) {
 	return secret, nil
 }
 
+// Recheck the current membership on every developer path, including
+// credentials and collaborators granted before a change to guest status.
+func (m Messages) requireDeveloperMembership(ctx context.Context, workspace domain.WorkspaceID, user domain.UserID) error {
+	member, err := m.activeWorkspaceMembership(ctx, workspace, user)
+	if err != nil {
+		return err
+	}
+	if member.Guest() {
+		return store.ErrNotFound
+	}
+	return nil
+}
+
 func (m Messages) IssueAppConfigurationToken(ctx context.Context, workspaceID domain.WorkspaceID, userID domain.UserID) (domain.AppConfigurationCredentials, error) {
+	if err := m.requireDeveloperMembership(ctx, workspaceID, userID); err != nil {
+		return domain.AppConfigurationCredentials{}, err
+	}
 	now := time.Now().UTC()
 	accessToken, err := domain.NewRotatingUserToken()
 	if err != nil {
@@ -107,6 +123,12 @@ func (m Messages) RotateAppConfigurationToken(ctx context.Context, refreshToken 
 		return domain.AppConfigurationCredentials{}, domain.ErrAppConfigurationAuthentication
 	}
 	if err != nil {
+		return domain.AppConfigurationCredentials{}, err
+	}
+	if err := m.requireDeveloperMembership(ctx, identity.WorkspaceID, identity.UserID); err != nil {
+		if errors.Is(err, store.ErrNotFound) {
+			return domain.AppConfigurationCredentials{}, domain.ErrAppConfigurationAuthentication
+		}
 		return domain.AppConfigurationCredentials{}, err
 	}
 	now := time.Now().UTC()
@@ -429,11 +451,7 @@ func (m Messages) SetAppDistribution(ctx context.Context, configurationToken str
 }
 
 func (m Messages) ListDeveloperApps(ctx context.Context, workspaceID domain.WorkspaceID, userID domain.UserID) ([]domain.App, error) {
-	// The store scopes the listing to the apps this person can edit, which is what
-	// a developer is shown. Whether they are a member of the workspace at all
-	// was nobody's decision until this line: a deactivated account and an
-	// identifier belonging to nobody were both answered.
-	if err := m.authorizeWorkspace(ctx, workspaceID, userID); err != nil {
+	if err := m.requireDeveloperMembership(ctx, workspaceID, userID); err != nil {
 		return nil, err
 	}
 	return m.Store.ListDeveloperApps(ctx, workspaceID, userID)
@@ -643,7 +661,7 @@ func installedAppProjection(app domain.App, parsed appmanifest.Parsed, botUserID
 }
 
 func (m Messages) GetDeveloperApp(ctx context.Context, workspaceID domain.WorkspaceID, userID domain.UserID, appID domain.AppID) (domain.App, string, error) {
-	if err := m.authorizeWorkspace(ctx, workspaceID, userID); err != nil {
+	if err := m.requireDeveloperMembership(ctx, workspaceID, userID); err != nil {
 		return domain.App{}, "", err
 	}
 	app, revision, err := m.Store.GetApp(ctx, appID)
@@ -751,10 +769,8 @@ func (m Messages) IssueDeveloperAppToken(ctx context.Context, workspaceID domain
 	return domain.AppTokenCredentials{Token: token, AppID: appID, Scopes: scopes}, nil
 }
 
-// ListDeveloperAppTokens reports the app-level tokens an app has issued to its
-// owner, each named by its stored hash rather than the secret and carrying its
-// issue time and whether it is already revoked. The authority is the same as
-// issuing and bulk-revoking one — the app's owner in its development workspace.
+// ListDeveloperAppTokens identifies tokens by hash. Owners and current
+// collaborators can inspect and revoke credentials they can issue.
 func (m Messages) ListDeveloperAppTokens(ctx context.Context, workspaceID domain.WorkspaceID, userID domain.UserID, appID domain.AppID) ([]domain.AppTokenSummary, error) {
 	if _, _, err := m.GetDeveloperApp(ctx, workspaceID, userID, appID); err != nil {
 		return nil, err
@@ -764,7 +780,7 @@ func (m Messages) ListDeveloperAppTokens(ctx context.Context, workspaceID domain
 
 // RevokeDeveloperAppToken revokes a single one of an app's tokens by its id,
 // leaving the app's other tokens working. It sits beside the bulk revocation
-// under the same owner authority; an id that names no token of this app answers
+// under the same developer authority; an id that names no token of this app answers
 // as a missing one does, so it cannot be used to probe another app's tokens.
 func (m Messages) RevokeDeveloperAppToken(ctx context.Context, workspaceID domain.WorkspaceID, userID domain.UserID, appID domain.AppID, id string) error {
 	if _, _, err := m.GetDeveloperApp(ctx, workspaceID, userID, appID); err != nil {
@@ -774,10 +790,6 @@ func (m Messages) RevokeDeveloperAppToken(ctx context.Context, workspaceID domai
 }
 
 // RevokeDeveloperAppTokens invalidates every app-level token an app has issued.
-// The authority is the same as issuing one — the app's owner in its development
-// workspace — because the ability to mint a credential and the ability to
-// withdraw it belong together. Lookup already refuses a revoked token, so this
-// is the write that makes the app's tokens revocable at all.
 func (m Messages) RevokeDeveloperAppTokens(ctx context.Context, workspaceID domain.WorkspaceID, userID domain.UserID, appID domain.AppID) error {
 	if _, _, err := m.GetDeveloperApp(ctx, workspaceID, userID, appID); err != nil {
 		return err
@@ -813,7 +825,7 @@ func (m Messages) DisableDeveloperWebhook(ctx context.Context, workspaceID domai
 	return store.ErrNotFound
 }
 
-// InstallDeveloperApp authorizes only the owner in the development workspace.
+// InstallDeveloperApp checks developer access in the development workspace.
 // Resolve the reviewed manifest here so a changed app requires fresh consent.
 // Neither a redirect nor an externally supplied code enters this path.
 func (m Messages) InstallDeveloperApp(ctx context.Context, workspaceID domain.WorkspaceID, userID domain.UserID, appID domain.AppID, version int64, channel domain.ConversationID) (domain.OAuthToken, error) {
@@ -1012,7 +1024,7 @@ func (m Messages) appConfigurationPrincipal(ctx context.Context, token string) (
 		return domain.AppConfigurationToken{}, domain.ErrAppConfigurationAuthentication
 	}
 	if err == nil {
-		if _, err = m.activeWorkspaceMembership(ctx, value.WorkspaceID, value.UserID); errors.Is(err, store.ErrNotFound) {
+		if err = m.requireDeveloperMembership(ctx, value.WorkspaceID, value.UserID); errors.Is(err, store.ErrNotFound) {
 			return domain.AppConfigurationToken{}, domain.ErrAppConfigurationAuthentication
 		}
 	}

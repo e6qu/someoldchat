@@ -1640,7 +1640,7 @@ const layoutMarkup = `<!doctype html>
 // an aria-keyshortcuts value by hand. Every advertised chord is looked up in
 // keyboardSections, which is what keeps the announced binding, the documented
 // binding and the implemented binding the same thing.
-var templateFunctions = withFunctions(template.FuncMap{"ariaKeyshortcuts": ariaKeyshortcuts, "icon": icon, "avatarTone": avatarTone, "reminderMenu": reminderMenu, "emojiSkinTones": emojiSkinTones, "emojiCategoryTabs": emojiCategoryTabs}, localeFunctions(l10n.Default))
+var templateFunctions = withFunctions(template.FuncMap{"initial": initial, "ariaKeyshortcuts": ariaKeyshortcuts, "icon": icon, "avatarTone": avatarTone, "reminderMenu": reminderMenu, "emojiSkinTones": emojiSkinTones, "emojiCategoryTabs": emojiCategoryTabs}, localeFunctions(l10n.Default))
 
 // withFunctions is base with extra added: the source locale's t and tn, which
 // a page's clone for another locale rebinds (see localizedPages).

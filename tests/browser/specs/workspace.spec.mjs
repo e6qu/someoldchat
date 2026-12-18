@@ -6652,10 +6652,23 @@ test('[APP-01 A11Y-01] Slackbot skills follow canvas access and library selectio
   await page.getByRole('button', { name: `Delete set · ${renamed}` }).click();
   await expect(page.getByText(renamed, { exact: true })).toHaveCount(0);
   await page.getByRole('link', { name: 'Created by me' }).click();
+  const editor = page.getByText(`Edit skill · ${name}`, { exact: true });
+  await editor.click();
+  const editForm = page.locator('details[open]').filter({ has: editor });
+  await expect(editForm.getByLabel('Description')).toHaveAttribute('maxlength', '400');
+  await editForm.getByLabel('Description').fill('Review goals every Monday');
+  await editForm.getByRole('button', { name: 'Save changes' }).click();
+  await expect(page.getByText('Review goals every Monday')).toBeVisible();
   await page.getByRole('button', { name: `Add to library · ${name}` }).click();
   await page.getByRole('link', { name: 'My library' }).click();
   await page.getByRole('link', { name }).click();
   await expect(page).toHaveURL(/\/app\/canvases\/F/);
+  await page.goto('/app/skills?filter=owned');
+  await editor.click();
+  await editForm.getByRole('checkbox', { name: /Permanently delete/ }).check();
+  await editForm.getByRole('button', { name: `Delete skill · ${name}` }).click();
+  await expect(page.getByText('Skill and canvas deleted.')).toBeVisible();
+  await expect(page.getByRole('link', { name, exact: true })).toHaveCount(0);
 });
 
 // Keep this test last. It revokes the shared browser session for this entire project.
