@@ -786,8 +786,8 @@ operations:
       - go-test:internal/service:TestPresenceChangesAnnounceWhatOthersSee
       - go-test:internal/realtime:TestAStreamIsAClientConnectionWhileItIsOpen
     deviations:
-      - Presence follows Slack's rule - active only while at least one of the member's clients is connected and they are not away by choice or after ten minutes without activity; a bot user is active while connected. The clients are the web client's event stream and RTM sockets, each a lease its server renews every 20 seconds and that lapses 60 seconds after a server vanishes without closing it.
-      - The caller's own presence carries online, auto_away, manual_away, connection_count (their open clients) and last_activity. presence_change is sent to RTM when a member's first client connects or last disconnects and when they choose away or automatic; a lease that lapses, and the ten-minute inactivity, change presence without announcing it.
+      - The API and RTM use ten minutes of inactivity for connected members. The desktop UI uses thirty minutes. Manual away takes effect immediately on both surfaces. A bot user is active while connected. The clients are the web client's event stream and RTM sockets, each a lease its server renews every 20 seconds and that lapses 60 seconds after a server vanishes without closing it.
+      - The caller's own presence carries online, auto_away, manual_away, connection_count (their open clients) and last_activity. presence_change is sent to RTM when a member's first client connects or last disconnects and when they choose away or automatic; lease expiry and inactivity change the result without sending a separate event.
     audit:
       downgraded_from: behavior-compatible
       reason: The previous claim proved response decoding but treated automatic mode as effective active presence without live activity evidence.

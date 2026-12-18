@@ -25,7 +25,8 @@ fetch() {
 		rm -f "$raw"
 		return 0
 	fi
-	sed -e 's/<[^>]*>/ /g' -e 's/&nbsp;/ /g' -e 's/&#160;/ /g' -e "s/&#39;/'/g" -e 's/&amp;/\\&/g' "$raw" |
+	# Empty HTML comments can split a label from its punctuation.
+	sed -e 's/<!--[[:space:]]*-->//g' -e 's/<[^>]*>/ /g' -e 's/&nbsp;/ /g' -e 's/&#160;/ /g' -e "s/&#39;/'/g" -e 's/&amp;/\\&/g' "$raw" |
 		tr '\n\r\t\302\240' '     ' |
 		sed -e 's/  */ /g' >"$2"
 	mv "$raw" "$2.page"
@@ -119,6 +120,7 @@ oauth_url='https://docs.slack.dev/authentication/installing-with-oauth/'
 status_url='https://slack.com/help/articles/201864558-Set-your-Slack-status-and-availability'
 profile_set_url='https://docs.slack.dev/reference/methods/users.profile.set/'
 presence_url='https://docs.slack.dev/reference/methods/users.setPresence/'
+get_presence_url='https://docs.slack.dev/reference/methods/users.getPresence/'
 notification_url='https://slack.com/help/articles/201355156-Configure-your-Slack-notifications'
 conversation_notification_url='https://slack.com/help/articles/360056534254-Manage-notifications-for-specific-channels-and-direct-messages'
 dnd_url='https://slack.com/help/articles/214908388-Pause-notifications-with-Do-Not-Disturb'
@@ -189,6 +191,7 @@ fetch "$oauth_url" "$work/oauth.html"
 fetch "$status_url" "$work/status.html"
 fetch "$profile_set_url" "$work/users-profile-set.html"
 fetch "$presence_url" "$work/user-presence.html"
+fetch "$get_presence_url" "$work/get-presence.html"
 fetch "$notification_url" "$work/notifications.html"
 fetch "$conversation_notification_url" "$work/conversation-notifications.html"
 fetch "$dnd_url" "$work/dnd.html"
@@ -368,8 +371,8 @@ assert_contains "$work/search.html" 'typing ⌘ F on a Mac' \
 	'[SEARCH-03] macOS current-conversation search shortcut' "$search_url"
 assert_contains "$work/search.html" 'Ctrl F on Windows or Linux' \
 	'[SEARCH-03] Windows and Linux current-conversation search shortcut' "$search_url"
-assert_contains "$work/search-messages.html" 'User token:' \
-	'[SEARCH-01] search.messages is a user-token method' "$search_messages_url"
+assert_contains "$work/search-messages.html" 'User token: search:read' \
+	'[SEARCH-01] search.messages requires search:read for user tokens' "$search_messages_url"
 assert_contains "$work/search-messages.html" 'Maximum of 100' \
 	'[SEARCH-02] search.messages page size is bounded at 100' "$search_messages_url"
 assert_contains "$work/search-files.html" 'max count value is 100' \
@@ -392,8 +395,10 @@ assert_contains "$work/conversations-join.html" 'channels:join' \
 	'[APP-02 CONV-01] installed bot tokens join public channels with channels:join' "$conversation_join_url"
 assert_contains "$work/status.html" 'Remove status after...' \
 	'[STATUS-01] status supports an explicit clear time' "$status_url"
-assert_contains "$work/status.html" 'away after 10 minutes of desktop inactivity' \
-	'[STATUS-02] automatic availability transition' "$status_url"
+assert_contains "$work/status.html" 'away after 30 minutes of desktop inactivity' \
+	'[STATUS-02] desktop automatic availability transition' "$status_url"
+assert_contains "$work/get-presence.html" "auto_away will be true if our servers haven't detected any activity from the user in the last 10 minutes" \
+	'[STATUS-02] users.getPresence auto_away interval' "$get_presence_url"
 assert_contains "$work/status.html" 'schedule up to five statuses at a time' \
 	'[STATUS-03] future statuses have a five-item first-party limit' "$status_url"
 assert_contains "$work/status.html" 'Choose a start and end time' \

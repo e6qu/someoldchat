@@ -77,9 +77,15 @@ Deleting a field removes it and every member's value for it.
    `users.setPresence` changes only the calling user and returns `{ok:true}`.
    Invalid values return `invalid_presence`. The durable manual value and its
    change event remain workspace/member isolated across memory, SQL, and gRPC.
-4. Presence is Slack's: active only while at least one of the member's clients
-   is connected and they are not away, by choice or after ten minutes without
-   activity. Each open web event stream or RTM socket is a connection, held as a
+4. A member must have a connected client to appear active. Manual Away
+   applies immediately. Automatic availability follows the
+   [desktop guide](https://slack.com/help/articles/201864558-Set-your-Slack-status-and-availability)
+   at 30 minutes of inactivity in the browser. The
+   [Web API](https://docs.slack.dev/reference/methods/users.getPresence/)
+   uses 10 minutes for `auto_away`. RTM uses the same server interval.
+   Opening or returning to the workspace and keyboard, pointer or wheel
+   input refresh activity. An idle open tab does not generate activity.
+   Each open web event stream or RTM socket is a connection, held as a
    lease that lapses within a minute of a server vanishing. The reader's own
    presence shows active unless they chose away. A member's first connection
    and their last disconnection send `presence_change` with `active` or `away`.

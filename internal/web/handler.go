@@ -3810,6 +3810,8 @@ for(var index=0;index<inputs.length;index++)bind(inputs[index]);
 // dialog.closed on a page that shows no modal: there is nothing on it to
 // refresh, and the reload it used to start raced the member's own next
 // navigation, aborting it.
+// The event stream keeps a client connected. Only input or returning to
+// the tab should refresh activity on an otherwise idle desktop.
 var progressiveEnhancementScript = localTimeScript + `<script>(function(){
 var topics=` + liveEventTopicsLiteral() + `;
 var actionBox=document.getElementById('action-feedback');
@@ -4140,8 +4142,9 @@ body.set('timezone',browserTimezone);
 fetch('/app/active',{method:'POST',credentials:'same-origin',headers:{'content-type':'application/x-www-form-urlencoded'},body:body.toString()}).catch(function(){});
 };
 beat();
-['pointerdown','keydown','visibilitychange'].forEach(function(name){document.addEventListener(name,beat,{passive:true})});
-var beating=window.setInterval(beat,300000);window.sameoldchatLifecycle.hold(function(){window.clearInterval(beating)});
+['pointerdown','keydown','wheel','visibilitychange'].forEach(function(name){
+document.addEventListener(name,beat,{passive:true,signal:window.sameoldchatLifecycle.signal});
+});
 }
 window.sameoldchatPage={refresh:refresh,append:append,localize:localize,announce:announce,focusMessage:focusMessage,messageItems:messageItems};
 var markRead=document.getElementById('mark-read');
@@ -14066,14 +14069,8 @@ func webUnixSeconds(value time.Time) int64 {
 	return value.UTC().Unix()
 }
 
-// webPresence never turns another member's stored automatic mode into evidence
-// that they are online. The current request is activity evidence for the signed
-// in member; everyone else remains neutral until session activity tracking can
-// derive Slack's effective active/away state.
-// viewPresence is the presence a reader sees for a member: Slack's, active
-// only while one of the member's clients is connected and they are not away.
-// The reader's own is active unless they chose away, because the page they
-// are reading is their client, whether or not its stream has connected yet.
+// viewPresence shows desktop availability. The reader's own request is
+// activity even before their event stream has connected.
 func viewPresence(user domain.User, isSelf bool, now time.Time) string {
 	if isSelf {
 		if user.Presence == domain.PresenceAway {
@@ -14081,7 +14078,7 @@ func viewPresence(user domain.User, isSelf bool, now time.Time) string {
 		}
 		return "active"
 	}
-	return user.PresenceAt(now)
+	return user.DesktopPresenceAt(now)
 }
 
 func conversationName(conversation domain.Conversation) string {

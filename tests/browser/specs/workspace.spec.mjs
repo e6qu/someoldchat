@@ -2503,6 +2503,26 @@ test('[CONV-02 NAV-04] channel creation is reachable and conversation shortcuts 
   await expect(page).toHaveURL(createdURL);
 });
 
+test('[STATUS-02] an idle desktop stays connected without sending activity', async ({ page, context }) => {
+  await signIn(context);
+  await page.clock.install();
+  const beats = [];
+  const isActivity = request => new URL(request.url()).pathname === '/app/active';
+  page.on('request', request => {
+    if (isActivity(request)) beats.push(request.method());
+  });
+  const first = page.waitForResponse(isActivity);
+  await page.goto(`/app?channel=${CHANNEL}`);
+  expect((await first).status()).toBe(204);
+  await page.clock.fastForward(30 * 60 * 1000);
+  await expect(page.locator('form.composer')).toBeVisible();
+  expect(beats).toEqual(['POST']);
+  const resumed = page.waitForResponse(isActivity);
+  await page.keyboard.press('Shift');
+  expect((await resumed).status()).toBe(204);
+  expect(beats).toEqual(['POST', 'POST']);
+});
+
 test('[PROFILE-01 PROFILE-02 STATUS-01 STATUS-02 STATUS-03] profile editing and future statuses persist with Slack management semantics', async ({ page, context }) => {
   await signIn(context);
   await page.goto('/app/members');
