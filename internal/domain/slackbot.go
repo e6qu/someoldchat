@@ -52,12 +52,18 @@ type SlackbotPost struct {
 	IdempotencyKey string
 }
 
-// PresenceAt is the member's presence at now, by Slack's rule: active only
-// while at least one of their clients is connected and they are not away,
-// either by choice or after ten minutes without activity. A bot user is active
-// while it is connected. Slackbot is always active, as on Slack, where its
-// profile is always_active.
+// PresenceAt resolves the Web API and RTM presence of a member.
 func (u User) PresenceAt(now time.Time) string {
+	return u.presenceAt(now, PresenceIdleAfter)
+}
+
+// DesktopPresenceAt uses the desktop inactivity threshold from Slack's
+// availability guide. Manual settings and connection leases apply to both.
+func (u User) DesktopPresenceAt(now time.Time) string {
+	return u.presenceAt(now, 30*time.Minute)
+}
+
+func (u User) presenceAt(now time.Time, idleAfter time.Duration) string {
 	if u.IsSlackbot() {
 		return "active"
 	}
@@ -67,7 +73,7 @@ func (u User) PresenceAt(now time.Time) string {
 	if u.IsBot() {
 		return "active"
 	}
-	return u.Presence.CurrentAt(u.LastActiveAt, now)
+	return u.Presence.currentAt(u.LastActiveAt, now, idleAfter)
 }
 
 // ConnectedAt reports whether one of the member's clients is connected at now.

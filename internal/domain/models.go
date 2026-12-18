@@ -351,8 +351,8 @@ const (
 	PresenceAway Presence = "away"
 )
 
-// PresenceIdleAfter is how long a member with automatic presence may be
-// inactive before Slack reports them away. Slack documents ten minutes.
+// PresenceIdleAfter is the inactivity threshold for users.getPresence
+// and RTM. Desktop clients have a separate availability interval.
 const PresenceIdleAfter = 10 * time.Minute
 
 // Current reports presence with no knowledge of activity, which means automatic
@@ -372,13 +372,17 @@ func (p Presence) Current() string {
 // treated as active rather than away: reporting a member away because the
 // deployment has not yet seen them would make every member away at startup.
 func (p Presence) CurrentAt(lastActive, now time.Time) string {
+	return p.currentAt(lastActive, now, PresenceIdleAfter)
+}
+
+func (p Presence) currentAt(lastActive, now time.Time, idleAfter time.Duration) string {
 	if p == PresenceAway {
 		return "away"
 	}
 	if lastActive.IsZero() || now.IsZero() {
 		return "active"
 	}
-	if now.Sub(lastActive) >= PresenceIdleAfter {
+	if now.Sub(lastActive) >= idleAfter {
 		return "away"
 	}
 	return "active"

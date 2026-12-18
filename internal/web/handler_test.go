@@ -36,6 +36,46 @@ import (
 	"github.com/sameoldchat/sameoldchat/internal/store/memory"
 )
 
+func TestDesktopAndAPIPresenceIdleBoundaries(t *testing.T) {
+	now := time.Unix(1_800_000_000, 0).UTC()
+	member := domain.User{ID: "U1", Presence: domain.PresenceAuto, ConnectedUntil: now.Add(time.Minute)}
+	for _, tc := range []struct {
+		idle         time.Duration
+		desktop, api string
+	}{
+		{10*time.Minute - time.Nanosecond, "active", "active"},
+		{10 * time.Minute, "active", "away"},
+		{30*time.Minute - time.Nanosecond, "active", "away"},
+		{30 * time.Minute, "away", "away"},
+	} {
+		member.LastActiveAt = now.Add(-tc.idle)
+		if got := viewPresence(member, false, now); got != tc.desktop {
+			t.Errorf("desktop after %v: got %s, want %s", tc.idle, got, tc.desktop)
+		}
+		if got := member.PresenceAt(now); got != tc.api {
+			t.Errorf("API after %v: got %s, want %s", tc.idle, got, tc.api)
+		}
+	}
+	if viewPresence(member, true, now) != "active" {
+		t.Error("opening the workspace should show the reader as active")
+	}
+	member.BotID = "B1"
+	if viewPresence(member, false, now) != "active" || member.PresenceAt(now) != "active" {
+		t.Error("a connected bot should not expire due to inactivity")
+	}
+	member.BotID = ""
+	member.LastActiveAt = now
+	member.Presence = domain.PresenceAway
+	if viewPresence(member, false, now) != "away" || viewPresence(member, true, now) != "away" || member.PresenceAt(now) != "away" {
+		t.Error("manual away should override recent activity")
+	}
+	member.Presence = domain.PresenceAuto
+	member.ConnectedUntil = now
+	if viewPresence(member, false, now) != "away" || member.PresenceAt(now) != "away" {
+		t.Error("a disconnected member should be away immediately")
+	}
+}
+
 func TestValidatePublicURLAllowsHTTPSAndExplicitLoopbackOnly(t *testing.T) {
 	for _, value := range []string{
 		"https://chat.example.test",
