@@ -127,11 +127,11 @@ func (r *Room) Join(id string, sink Sink, config webrtc.Configuration) error {
 	})
 	pc.OnConnectionStateChange(func(state webrtc.PeerConnectionState) {
 		if state == webrtc.PeerConnectionStateFailed || state == webrtc.PeerConnectionStateClosed {
-			r.Leave(id)
+			r.leave(id, current)
 		}
 	})
 	pc.OnTrack(func(remote *webrtc.TrackRemote, _ *webrtc.RTPReceiver) {
-		r.publish(id, remote)
+		r.publish(current, remote)
 	})
 
 	r.mu.Lock()
@@ -139,6 +139,11 @@ func (r *Room) Join(id string, sink Sink, config webrtc.Configuration) error {
 		r.mu.Unlock()
 		pc.Close()
 		return ErrClosed
+	}
+	if _, exists := r.peers[id]; exists {
+		r.mu.Unlock()
+		pc.Close()
+		return fmt.Errorf("participant %q is already in the room", id)
 	}
 	r.peers[id] = current
 	r.mu.Unlock()
@@ -258,8 +263,18 @@ func (r *Room) setScreenActive(id string, active bool) {
 
 // Leave removes a participant and stops forwarding its tracks to the rest.
 func (r *Room) Leave(id string) {
+	r.leave(id, nil)
+}
+
+// A late close callback belongs to one connection. The participant may
+// already have rejoined on a new one.
+func (r *Room) leave(id string, expected *peer) {
 	r.mu.Lock()
 	current, ok := r.peers[id]
+	if expected != nil && current != expected {
+		r.mu.Unlock()
+		return
+	}
 	if ok {
 		delete(r.peers, id)
 		for key := range r.forwards {
@@ -309,21 +324,16 @@ func (r *Room) Close() {
 
 // publish turns one incoming remote track into a forwarded local track and
 // copies its packets until the remote track ends.
-func (r *Room) publish(owner string, remote *webrtc.TrackRemote) {
+func (r *Room) publish(current *peer, remote *webrtc.TrackRemote) {
+	owner := current.id
 	key := forwardKey(owner, remote.ID())
 	// A screen track is the one whose msid the browser declared as its screen
 	// lane; everything else is the participant's camera or microphone. The two
 	// are forwarded under distinct stream ids so a subscriber can play a screen
 	// share alongside the sharer's camera instead of in place of it.
-	r.mu.Lock()
-	current := r.peers[owner]
-	r.mu.Unlock()
-	screen := false
-	if current != nil {
-		current.mu.Lock()
-		screen = current.screenStreamID != "" && remote.StreamID() == current.screenStreamID
-		current.mu.Unlock()
-	}
+	current.mu.Lock()
+	screen := current.screenStreamID != "" && remote.StreamID() == current.screenStreamID
+	current.mu.Unlock()
 	local, err := webrtc.NewTrackLocalStaticRTP(remote.Codec().RTPCodecCapability, remote.ID(), forwardStreamID(owner, screen))
 	if err != nil {
 		return
@@ -331,14 +341,14 @@ func (r *Room) publish(owner string, remote *webrtc.TrackRemote) {
 	// Remember the screen forward so a later pause can take it off everyone's
 	// tiles and a resume can put it back without waiting for the browser to
 	// republish — the read loop below keeps running across both.
-	if screen && current != nil {
+	if screen {
 		current.mu.Lock()
 		current.screenKey = key
 		current.screenLocal = local
 		current.mu.Unlock()
 	}
 	r.mu.Lock()
-	if r.closed {
+	if r.closed || r.peers[owner] != current {
 		r.mu.Unlock()
 		return
 	}

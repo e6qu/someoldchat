@@ -460,10 +460,10 @@ entries:
     canonical: mirror.gcr.io/library/postgres
     source: https://github.com/docker-library/postgres
     version: 18.7-alpine
-    revision: sha256:5a7b763f3942d5a6fb42d1d966db8b86de69dfb6ebe7a95670231bc110622a9d
-    published_at: 2026-12-16T10:09:08.905782Z
+    revision: sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5
+    published_at: 2026-12-17T16:08:42.291541Z
     evidence: https://hub.docker.com/v2/repositories/library/postgres/tags/18.7-alpine
-    checksum: sha256:5a7b763f3942d5a6fb42d1d966db8b86de69dfb6ebe7a95670231bc110622a9d
+    checksum: sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5
     provenance: registry-digest
     license: PostgreSQL
     purpose: PostgreSQL service used by the Shauth integration qualification

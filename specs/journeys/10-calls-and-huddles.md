@@ -105,7 +105,10 @@ so it opens its own presenter tile beside the camera rather than replacing it.
 Tiles are labelled with the participant's display name.
 
 Negotiation has two halves. The browser publishes with a single offer POSTed to
-the SFU, which answers. Thereafter the SFU drives renegotiation: when the set of
+the SFU, which answers. The browser queues outgoing and incoming ICE
+candidates and any subscription offer until it has applied the initial answer.
+Leaving closes the participant's media connection. Ending the huddle closes
+every connection in the room. When the set of
 tracks a browser should receive changes, the SFU sends it an offer as a
 recipient-scoped signal stamped from the SFU, and the browser answers over the
 signal endpoint. The SFU answers with host candidates, which reach it on the
@@ -177,7 +180,8 @@ and without the state change.
 
 The forwarding path is covered by in-process loopback tests — two real pion peer
 connections stand in for browsers over the actual offer/answer/candidate
-exchange. One proves a published track is forwarded to the other with real RTP
+exchange. They gather candidates before sending the original offer to
+exercise the case where signalling lags behind ICE gathering. One proves a published track is forwarded to the other with real RTP
 flowing; a second proves a participant's camera and screen are forwarded at once
 as two distinct streams, each carrying RTP, so a subscriber can show a screen
 share beside the sharer's camera rather than in place of it. Bounded gaps,

@@ -3862,7 +3862,7 @@ test('[HUDDLE-01] a huddle runs its lifecycle and offers the media it promises',
   // changed, so the assertion changed with it rather than being deleted.
   const huddle = await openMenu(page, 'Huddle');
   await expect(huddle.getByRole('menuitem', { name: 'Start a huddle' })).toBeVisible();
-  await expect(huddle.getByText('your browser connects to each person who joins')).toBeVisible();
+  await expect(huddle.getByText('Your browser connects to the huddle server')).toBeVisible();
 
   await huddle.getByRole('menuitem', { name: 'Start a huddle' }).click();
   // The controls are offered whether or not this browser can answer for a
@@ -5949,6 +5949,24 @@ test('[HUDDLE-01 HUDDLE-02 A11Y-01] joining a huddle opens the microphone and of
   if (browserName === 'chromium') {
     await context.grantPermissions(['microphone', 'camera'], { origin: test.info().project.use.baseURL });
   }
+  // Force the first real ICE candidate to arrive before the publish POST.
+  // Sending it immediately would target a room that doesn't exist yet.
+  await page.addInitScript(() => {
+    const original = RTCPeerConnection.prototype.setLocalDescription;
+    RTCPeerConnection.prototype.setLocalDescription = async function (description) {
+      if (description?.type !== 'offer') return original.call(this, description);
+      const firstCandidate = new Promise((resolve) => this.addEventListener('icecandidate', resolve, { once: true }));
+      await original.call(this, description);
+      await firstCandidate;
+    };
+  });
+  const negotiation = [];
+  page.on('request', (request) => {
+    if (request.url().endsWith('/app/huddle/sfu/signal') && new URLSearchParams(request.postData()).get('kind') === 'candidate') negotiation.push('candidate');
+  });
+  page.on('response', (response) => {
+    if (response.url().endsWith('/app/huddle/sfu') && response.ok()) negotiation.push('answer');
+  });
   await signIn(context);
   await page.goto('/app');
   await expect(page.locator('.channel-name-text')).toHaveText('general');
@@ -5966,7 +5984,7 @@ test('[HUDDLE-01 HUDDLE-02 A11Y-01] joining a huddle opens the microphone and of
   // Before joining, the bar offers a huddle and promises media rather than
   // explaining its absence.
   const huddleMenu = await openMenu(page, 'Huddle');
-  await expect(huddleMenu).toContainText('your browser connects to each person who joins');
+  await expect(huddleMenu).toContainText('Your browser connects to the huddle server');
 
   // The publish offer is the browser→SFU contract for simultaneous camera and
   // screen: it declares a dedicated screen media-stream id, which the SFU matches
@@ -5997,6 +6015,7 @@ test('[HUDDLE-01 HUDDLE-02 A11Y-01] joining a huddle opens the microphone and of
   // The declared id is a real media stream in the offered SDP — a second video
   // lane the SFU can tell apart from the camera — not a bare label.
   expect(offerBody.get('sdp')).toContain(screenStreamId);
+  await expect.poll(() => negotiation.slice(0, 2)).toEqual(['answer', 'candidate']);
 
   // The member's own tile carries a live stream rather than an empty element.
   const ownTile = page.locator('[data-huddle-tile]').first();

@@ -2263,7 +2263,7 @@ const huddlePartial = `{{define "huddle-faces"}}<span class="huddle-faces" aria-
 {{else}}
 <svg class="huddle-glyph" viewBox="0 0 20 20" aria-hidden="true"><path d="M3.5 13v-3a6.5 6.5 0 0 1 13 0v3 M3.5 12h2.5v4.5H3.5z M14 12h2.5v4.5H14z"/></svg>
 <form method="post" action="{{.StartURL}}" hx-post="{{.StartURL}}"><input type="hidden" name="_csrf" value="{{.CSRFToken}}"><button class="huddle-start" type="submit">Start a huddle</button></form>
-<span class="huddle-media">Starting a huddle opens a call: your browser connects to each person who joins.</span>
+<span class="huddle-media">Your browser connects to the huddle server to share audio, video, and screens.</span>
 {{end}}
 {{if .Notice}}<p class="notice" role="status">{{.Notice}}</p>{{end}}
 </div>{{end}}{{end}}`

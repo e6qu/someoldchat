@@ -1,20 +1,13 @@
 //go:build huddlemedia
 
-// These are the SFU's real-media forwarding tests: two or three pion peer
-// connections per test complete an actual ICE/DTLS/RTP handshake over UDP. That
-// handshake is reliable on a developer machine but not inside `go test ./...` on
-// a shared CI runner, where a hundred package binaries running at once starve
-// pion's ICE connectivity checks until a peer is declared failed and reaped — the
-// instrumentation caught the publisher vanishing mid-test with the receiver still
-// healthy. They are therefore kept behind the `huddlemedia` build tag and out of
-// the default suite, and the Makefile runs them in a dedicated pass of their own,
-// where nothing else on the runner competes for the handshake. The forwarding
-// logic they cover still runs on every CI build; only its isolation changes.
+// Exercise ICE, DTLS and RTP over real loopback UDP sockets. The Makefile
+// runs these separately from the other packages to limit runner contention.
 package huddlesfu
 
 import (
 	"encoding/json"
 	"fmt"
+	"net"
 	"sort"
 	"strings"
 	"sync"
@@ -26,16 +19,7 @@ import (
 	"github.com/pion/webrtc/v4/pkg/media"
 )
 
-// testAPI builds the WebRTC API the test's peers use — the SFU's default codecs
-// and interceptors, but with ICE given far longer than pion's defaults to finish
-// its connectivity checks. Under `go test -race ./...` on a shared runner, those
-// checks (STUN over loopback) can be starved past the default failed timeout, at
-// which point pion declares the connection failed; the SFU reaps a failed peer,
-// so the publisher would simply vanish and nothing was forwarded — which the
-// timeout diagnostics showed as a room left with only the receiver in it. The
-// generous window lets a starved handshake complete instead of being killed. It
-// is test-only: a real deployment wants the default timeouts so a genuinely dead
-// connection is cleaned up promptly.
+// Use the production codecs and interceptors with a single local network.
 func testAPI(t *testing.T) *webrtc.API {
 	t.Helper()
 	mediaEngine := &webrtc.MediaEngine{}
@@ -48,12 +32,8 @@ func testAPI(t *testing.T) *webrtc.API {
 	}
 	settingEngine := webrtc.SettingEngine{}
 	settingEngine.SetICETimeouts(30*time.Second, 60*time.Second, 2*time.Second)
-	// Offer the loopback address as an ICE candidate, which pion excludes by
-	// default. Both peers then hold a 127.0.0.1 host candidate that pairs
-	// directly, so the handshake does not depend on a routable interface or on
-	// mDNS resolving a .local candidate — neither of which a CI runner reliably
-	// provides, which is why the publisher's connection kept failing there while
-	// it always connected on a developer machine.
+	settingEngine.SetNetworkTypes([]webrtc.NetworkType{webrtc.NetworkTypeUDP4})
+	settingEngine.SetIPFilter(net.IP.IsLoopback)
 	settingEngine.SetIncludeLoopbackCandidate(true)
 	return webrtc.NewAPI(
 		webrtc.WithMediaEngine(mediaEngine),
@@ -93,13 +73,7 @@ func (r *Room) debugState() string {
 	return b.String()
 }
 
-// forwardDeadline bounds how long a test waits for the ICE/DTLS handshake and
-// the first forwarded RTP to complete. Locally each test finishes in a second or
-// two. The margin absorbs ordinary scheduling contention on a shared CI runner —
-// generously, because the failure it guards against is only ever a genuine stall,
-// and the package's own 30m timeout still bounds that. It sits well above the
-// worst honest handshake seen once the leaked peer connections (see newBrowser)
-// were closed.
+// Bound the wait for negotiation and the first forwarded packet on CI.
 const forwardDeadline = 120 * time.Second
 
 // browser stands in for a participant's browser: a real pion peer connection
@@ -116,7 +90,10 @@ type browser struct {
 
 	mu         sync.Mutex
 	haveRemote bool
-	pending    []webrtc.ICECandidateInit
+	pending    []Signal
+	outbound   []Signal
+	gathered   chan struct{}
+	signalErr  error
 }
 
 func newBrowser(t *testing.T, api *webrtc.API, room *Room, id string) *browser {
@@ -125,23 +102,35 @@ func newBrowser(t *testing.T, api *webrtc.API, room *Room, id string) *browser {
 	if err != nil {
 		t.Fatalf("new browser pc: %v", err)
 	}
-	// Close the browser's own connection when the test ends. Only the room's side
-	// of each peer was ever torn down (room.Close), so every test leaked two live
-	// PeerConnections — each holding a UDP socket and a running ICE agent. Under
-	// `go test ./...` those accumulate across the package's tests and, on a
-	// resource-constrained CI runner, starve the very handshakes these tests time,
-	// which showed up as a forwarding test blowing past its deadline while passing
-	// on an unloaded developer machine.
-	t.Cleanup(func() { _ = pc.Close() })
-	b := &browser{t: t, id: id, room: room, pc: pc}
+	b := &browser{t: t, id: id, room: room, pc: pc, gathered: make(chan struct{})}
+	t.Cleanup(func() {
+		_ = pc.Close()
+		b.mu.Lock()
+		defer b.mu.Unlock()
+		if b.signalErr != nil {
+			t.Errorf("%s signalling: %v", id, b.signalErr)
+		}
+	})
+	gathered := sync.OnceFunc(func() { close(b.gathered) })
 	pc.OnICECandidate(func(candidate *webrtc.ICECandidate) {
 		if candidate == nil {
+			gathered()
 			return
 		}
 		data, err := json.Marshal(candidate.ToJSON())
-		if err == nil {
-			_ = room.Signal(id, Signal{Kind: "candidate", Candidate: string(data)})
+		if err != nil {
+			b.recordError(err)
+			return
 		}
+		signal := Signal{Kind: "candidate", Candidate: string(data)}
+		b.mu.Lock()
+		if !b.haveRemote {
+			b.outbound = append(b.outbound, signal)
+			b.mu.Unlock()
+			return
+		}
+		b.mu.Unlock()
+		b.recordError(room.Signal(id, signal))
 	})
 	// The sink is how the SFU talks back to this browser: a renegotiation offer,
 	// or a trickled candidate. Candidates that arrive before the browser has a
@@ -152,47 +141,76 @@ func newBrowser(t *testing.T, api *webrtc.API, room *Room, id string) *browser {
 	return b
 }
 
+func (b *browser) recordError(err error) {
+	if err == nil || !b.room.has(b.id) {
+		return
+	}
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if b.signalErr == nil {
+		b.signalErr = err
+	}
+}
+
 func (b *browser) sink(signal Signal) {
+	b.mu.Lock()
+	if !b.haveRemote {
+		b.pending = append(b.pending, signal)
+		b.mu.Unlock()
+		return
+	}
+	b.mu.Unlock()
+	b.recordError(b.apply(signal))
+}
+
+func (b *browser) apply(signal Signal) error {
 	switch signal.Kind {
 	case "offer":
 		if err := b.pc.SetRemoteDescription(webrtc.SessionDescription{Type: webrtc.SDPTypeOffer, SDP: signal.SDP}); err != nil {
-			return
+			return err
 		}
-		b.flush()
 		answer, err := b.pc.CreateAnswer(nil)
 		if err != nil {
-			return
+			return err
 		}
 		if err := b.pc.SetLocalDescription(answer); err != nil {
-			return
+			return err
 		}
-		_ = b.room.Signal(b.id, Signal{Kind: "answer", SDP: answer.SDP})
+		return b.room.Signal(b.id, Signal{Kind: "answer", SDP: answer.SDP})
 	case "candidate":
-		b.addCandidate(webrtc.ICECandidateInit{Candidate: signal.Candidate})
+		var init webrtc.ICECandidateInit
+		if err := json.Unmarshal([]byte(signal.Candidate), &init); err != nil {
+			return err
+		}
+		return b.pc.AddICECandidate(init)
+	default:
+		return fmt.Errorf("unexpected signal %q", signal.Kind)
 	}
-}
-
-func (b *browser) addCandidate(candidate webrtc.ICECandidateInit) {
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	if !b.haveRemote {
-		b.pending = append(b.pending, candidate)
-		return
-	}
-	_ = b.pc.AddICECandidate(candidate)
 }
 
 func (b *browser) flush() {
+	b.t.Helper()
 	b.mu.Lock()
-	defer b.mu.Unlock()
 	b.haveRemote = true
-	for _, candidate := range b.pending {
-		_ = b.pc.AddICECandidate(candidate)
+	pending, outbound := b.pending, b.outbound
+	b.pending, b.outbound = nil, nil
+	b.mu.Unlock()
+	if len(outbound) == 0 {
+		b.t.Fatalf("%s gathered no local candidates", b.id)
 	}
-	b.pending = nil
+	for _, signal := range outbound {
+		if err := b.room.Signal(b.id, signal); err != nil {
+			b.t.Fatalf("%s send ICE candidate: %v", b.id, err)
+		}
+	}
+	for _, signal := range pending {
+		if err := b.apply(signal); err != nil {
+			b.t.Fatalf("%s apply %s: %v", b.id, signal.Kind, err)
+		}
+	}
 }
 
-// publishAndConnect adds one or more tracks, makes the initial publish offer,
+// publish adds one or more tracks, makes the initial publish offer,
 // and completes the exchange with the SFU's answer.
 func (b *browser) publish(tracks ...webrtc.TrackLocal) {
 	b.t.Helper()
@@ -219,6 +237,14 @@ func (b *browser) connect() {
 	}
 	if err := b.pc.SetLocalDescription(offer); err != nil {
 		b.t.Fatalf("%s set local offer: %v", b.id, err)
+	}
+	// Force candidates to arrive before the SFU sees the initial offer.
+	// Send the original SDP without gathered candidates so losing the
+	// trickled JSON cannot be masked by a candidate embedded in the SDP.
+	select {
+	case <-b.gathered:
+	case <-time.After(10 * time.Second):
+		b.t.Fatalf("%s ICE gathering timed out", b.id)
 	}
 	answerSDP, err := b.room.Answer(b.id, offer.SDP, b.screenStreamID)
 	if err != nil {
@@ -392,19 +418,19 @@ func TestRoomForwardsCameraAndScreenAsDistinctStreams(t *testing.T) {
 		}
 	}
 
-	// The screen lane carries real RTP, so it is a forwarded media path and not a
-	// negotiated-but-silent transceiver.
-	select {
-	case screen := <-rtp:
-		for !screen {
-			select {
-			case screen = <-rtp:
-			case <-time.After(forwardDeadline):
-				t.Fatalf("no RTP packet arrived on the forwarded screen lane\n%s", room.debugState())
+	// A negotiated transceiver alone does not establish that media flows.
+	cameraRTP, screenRTP := false, false
+	for !cameraRTP || !screenRTP {
+		select {
+		case screen := <-rtp:
+			if screen {
+				screenRTP = true
+			} else {
+				cameraRTP = true
 			}
+		case <-deadline:
+			t.Fatalf("missing forwarded RTP: camera=%v screen=%v\n%s", cameraRTP, screenRTP, room.debugState())
 		}
-	case <-time.After(forwardDeadline):
-		t.Fatalf("no forwarded RTP packet arrived\n%s", room.debugState())
 	}
 }
 
