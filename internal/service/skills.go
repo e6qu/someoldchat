@@ -8,7 +8,6 @@ import (
 	"slices"
 	"strings"
 	"time"
-	"unicode/utf8"
 
 	"github.com/sameoldchat/sameoldchat/internal/domain"
 	"github.com/sameoldchat/sameoldchat/internal/store"
@@ -24,6 +23,14 @@ func (m Messages) SkillCatalog(ctx context.Context, q domain.SkillRequest) ([]do
 	admin := strings.HasPrefix(q.Action, "admin.")
 	if admin && (actor.Role.Rank() < domain.WorkspaceRoleAdmin.Rank() || actor.Guest()) {
 		return nil, domain.ErrNotWorkspaceAdmin
+	}
+	if q.Action == "create" || q.Action == "update" {
+		if reason := q.MetadataError(); reason != "" {
+			return nil, store.InvalidArgument(reason)
+		}
+	}
+	if q.Action == "list" && (!slices.Contains([]string{"", "library", "owned", "accessible", "editable", "catalog"}, q.Filter) || !domain.ValidSkillCategory(q.Category)) {
+		return nil, store.InvalidArgument("unknown skill filter or category")
 	}
 	all, err := m.Store.ListSkills(ctx, q.Workspace)
 	if err != nil {
@@ -82,8 +89,6 @@ func (m Messages) SkillCatalog(ctx context.Context, q domain.SkillRequest) ([]do
 						continue
 					}
 				case "accessible":
-				default:
-					return nil, store.InvalidArgument("unknown skill filter")
 				}
 			}
 			out = append(out, skillView(v, byID, q.Actor))
@@ -116,9 +121,9 @@ func (m Messages) SkillCatalog(ctx context.Context, q domain.SkillRequest) ([]do
 			return nil, store.ErrNotFound
 		}
 		if !v.Set {
-			if err := m.DeleteCanvas(ctx, q.Workspace, q.Actor, canvas.ID); err != nil {
-				return nil, err
-			}
+			// Deleting the canvas also removes its catalog record and set
+			// membership in the same transaction, including direct deletes.
+			return nil, m.DeleteCanvas(ctx, q.Workspace, q.Actor, canvas.ID)
 		}
 		return nil, m.Store.SaveSkill(ctx, q.Workspace, v, true)
 	case "library.add", "library.remove":
@@ -142,9 +147,6 @@ func (m Messages) SkillCatalog(ctx context.Context, q domain.SkillRequest) ([]do
 		if slices.Contains(q.Fields, "category") {
 			v.Category = q.Category
 		}
-		if !validSkill(v) {
-			return nil, store.InvalidArgument("invalid skill metadata")
-		}
 		if slices.Contains(q.Fields, "instructions") {
 			if v.Set || strings.TrimSpace(q.Instructions) == "" {
 				return nil, store.InvalidArgument("invalid skill instructions")
@@ -157,9 +159,13 @@ func (m Messages) SkillCatalog(ctx context.Context, q domain.SkillRequest) ([]do
 		if !v.Set || len(q.Items) == 0 || len(q.Items) > 20 {
 			return nil, store.InvalidArgument("invalid skill set items")
 		}
+		before := len(v.Items)
 		for _, id := range q.Items {
 			if q.Action == "items.remove" {
 				v.Items = slices.DeleteFunc(v.Items, func(item string) bool { return item == id })
+				continue
+			}
+			if slices.Contains(v.Items, id) {
 				continue
 			}
 			item, exists := byID[id]
@@ -169,9 +175,13 @@ func (m Messages) SkillCatalog(ctx context.Context, q domain.SkillRequest) ([]do
 			if _, err := m.Canvas(ctx, q.Workspace, q.Actor, domain.CanvasID(id)); err != nil {
 				return nil, err
 			}
-			if !slices.Contains(v.Items, id) {
-				v.Items = append(v.Items, id)
+			if len(v.Items) >= domain.SkillSetLimit {
+				return nil, store.InvalidArgument("skill set full")
 			}
+			v.Items = append(v.Items, id)
+		}
+		if len(v.Items) == before {
+			return nil, nil
 		}
 	case "admin.publish", "admin.unpublish":
 		if v.Set {
@@ -226,10 +236,6 @@ func skillView(v domain.Skill, all map[string]domain.Skill, actor domain.UserID)
 	return v
 }
 
-func validSkill(v domain.Skill) bool {
-	return v.Name != "" && utf8.RuneCountInString(v.Name) <= 255 && utf8.RuneCountInString(v.Description) <= 2000
-}
-
 func (m Messages) skillEnabled(ctx context.Context, q domain.SkillRequest, v domain.Skill, fromSet bool) (bool, error) {
 	if fromSet || v.AutoEnable == "everyone" || slices.Contains(v.Library, q.Actor) {
 		return true, nil
@@ -252,9 +258,6 @@ func (m Messages) skillEnabled(ctx context.Context, q domain.SkillRequest, v dom
 func (m Messages) createSkill(ctx context.Context, q domain.SkillRequest, existing map[string]domain.Skill) ([]domain.Skill, error) {
 	now := time.Now().Unix()
 	v := domain.Skill{ID: q.ID, Owner: q.Actor, Set: q.Set, Name: strings.TrimSpace(q.Name), Description: q.Description, Category: q.Category, Prompt: q.Prompt, Created: now, Updated: now, AutoEnable: "no_one", Library: []domain.UserID{q.Actor}}
-	if !validSkill(v) {
-		return nil, store.InvalidArgument("invalid skill metadata")
-	}
 	switch {
 	case q.Set:
 		id, err := domain.NewCanvasID()

@@ -15,15 +15,8 @@ import (
 	"github.com/sameoldchat/sameoldchat/internal/store"
 )
 
-// HUDDLE-01 forbids fabricating a connected state. The lifecycle is durable —
-// one running huddle per conversation, who is in it, join, leave, and end for
-// everyone — and joining now also opens the member's microphone and connects
-// their browser to each other participant.
-//
-// The connection is peer to peer and this deployment hosts no media server, so
-// a huddle is only as large as every participant can upload to every other. The
-// journey document records that ceiling rather than implying Slack's capacity.
-
+// Huddle membership is durable. A joined browser opens one connection to
+// the media server, which forwards tracks to the other participants.
 type huddleView struct {
 	// Visible is false when the reader cannot be in this conversation's
 	// huddle at all, so the bar is absent rather than showing a control that
@@ -429,9 +422,21 @@ func (h Handler) joinHuddle(ctx context.Context, workspaceID domain.WorkspaceID,
 }
 
 func (h Handler) leaveHuddle(ctx context.Context, workspaceID domain.WorkspaceID, userID domain.UserID, conversationID domain.ConversationID) (domain.Call, error) {
-	return h.Messages.LeaveHuddle(ctx, workspaceID, userID, conversationID)
+	call, err := h.Messages.LeaveHuddle(ctx, workspaceID, userID, conversationID)
+	if err == nil && h.SFU != nil {
+		if call.EndedAt.IsZero() {
+			h.SFU.Leave(string(call.ID), string(userID))
+		} else {
+			h.SFU.End(string(call.ID))
+		}
+	}
+	return call, err
 }
 
 func (h Handler) endHuddle(ctx context.Context, workspaceID domain.WorkspaceID, userID domain.UserID, conversationID domain.ConversationID) (domain.Call, error) {
-	return h.Messages.EndHuddle(ctx, workspaceID, userID, conversationID)
+	call, err := h.Messages.EndHuddle(ctx, workspaceID, userID, conversationID)
+	if err == nil && h.SFU != nil {
+		h.SFU.End(string(call.ID))
+	}
+	return call, err
 }

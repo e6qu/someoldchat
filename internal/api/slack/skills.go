@@ -2,11 +2,13 @@ package slack
 
 import (
 	"errors"
+	"net/http"
+	"slices"
+	"strings"
+
 	"github.com/sameoldchat/sameoldchat/internal/auth"
 	"github.com/sameoldchat/sameoldchat/internal/domain"
 	"github.com/sameoldchat/sameoldchat/internal/store"
-	"net/http"
-	"slices"
 )
 
 func (h Handler) adminSlackbotSkillsList(w http.ResponseWriter, r *http.Request) {
@@ -96,6 +98,35 @@ func (h Handler) skillRequest(w http.ResponseWriter, r *http.Request, scope auth
 	if action == "create" {
 		q.ID = f["canvas_id"]
 	}
+	if action == "create" || action == "update" {
+		if reason := q.MetadataError(); reason != "" {
+			writeError(w, reason)
+			return
+		}
+	}
+	if action == "list" {
+		if q.Filter == "" {
+			q.Filter = "library"
+		}
+		valid := q.Filter == "library" || q.Filter == "owned"
+		if set {
+			valid = valid || q.Filter == "accessible" || q.Filter == "editable"
+		} else {
+			valid = valid || q.Filter == "catalog"
+		}
+		if !valid {
+			writeError(w, "invalid_filter")
+			return
+		}
+		if !domain.ValidSkillCategory(q.Category) {
+			writeError(w, "invalid_category")
+			return
+		}
+	}
+	if action == "items.add" || action == "items.remove" {
+		h.changeSkillSetItems(w, r, q)
+		return
+	}
 	if action == "admin.publish" || action == "admin.unpublish" {
 		if len(q.Items) < 1 || len(q.Items) > 50 {
 			writeError(w, "invalid_arguments")
@@ -121,6 +152,21 @@ func (h Handler) skillRequest(w http.ResponseWriter, r *http.Request, scope auth
 	}
 	values, err := h.Messages.SkillCatalog(r.Context(), q)
 	if err != nil {
+		if action == "create" && !set && q.ID != "" && errors.Is(err, store.ErrNotFound) {
+			// Only disclose that another member owns a canvas if this caller
+			// can read it. The catalog itself masks both denials as not found.
+			canvas, readErr := h.Messages.Canvas(r.Context(), q.Workspace, q.Actor, domain.CanvasID(q.ID))
+			if readErr != nil {
+				writeError(w, mapServiceError(readErr, "canvas_not_found"))
+				return
+			}
+			if canvas.OwnerID != q.Actor {
+				writeError(w, "not_canvas_owner")
+				return
+			}
+			writeError(w, "canvas_not_found")
+			return
+		}
 		if errors.Is(err, store.ErrConflict) && action == "create" {
 			writeError(w, "already_a_skill")
 			return
@@ -136,7 +182,8 @@ func (h Handler) skillRequest(w http.ResponseWriter, r *http.Request, scope auth
 	project := func(v domain.Skill) map[string]any {
 		result := map[string]any{"id": v.ID, "display_name": v.Name, "description": v.Description, "creator_id": v.Owner, "date_created": v.Created, "date_updated": v.Updated, "is_in_library": v.Enabled}
 		if v.Set {
-			result["access"] = "write"
+			result["access"] = "owner"
+			result["permalink"] = h.origin(r) + "/app/skills?filter=sets#" + v.ID
 			result["skill_count"] = len(v.Items)
 		} else {
 			result["type"] = "canvas"
@@ -167,11 +214,13 @@ func (h Handler) skillRequest(w http.ResponseWriter, r *http.Request, scope auth
 			writeDecodeError(w, err)
 			return
 		}
+		prefix := strings.Join([]string{action, key, q.Filter, q.Category, ""}, "|")
 		after, err := domain.DecodeListCursor(page.Cursor)
-		if err != nil {
+		if err != nil || after != "" && (!strings.HasPrefix(after, prefix) || after == prefix) {
 			writeError(w, "invalid_cursor")
 			return
 		}
+		after = strings.TrimPrefix(after, prefix)
 		creators := parseIDList[domain.UserID](f["creator_ids"])
 		list := []map[string]any{}
 		var next domain.Cursor
@@ -184,7 +233,7 @@ func (h Handler) skillRequest(w http.ResponseWriter, r *http.Request, scope auth
 				continue
 			}
 			if len(list) == page.Limit {
-				next, err = domain.NewListCursor(last)
+				next, err = domain.NewListCursor(prefix + last)
 				if err != nil {
 					writeError(w, "invalid_cursor")
 					return
@@ -214,12 +263,51 @@ func (h Handler) skillRequest(w http.ResponseWriter, r *http.Request, scope auth
 			}
 			items := []map[string]any{}
 			for _, id := range values[0].Items {
+				var skill any
 				if v, ok := byID[id]; ok {
-					items = append(items, map[string]any{"skill_id": id, "skill": project(v)})
+					skill = project(v)
 				}
+				items = append(items, map[string]any{"skill_id": id, "skill": skill})
 			}
 			out["items"] = items
 		}
 	}
 	writeJSON(w, http.StatusOK, out)
+}
+
+// Set edits are independent. Retrying a partial batch preserves both order
+// and earlier successes, even when those successes filled the set.
+func (h Handler) changeSkillSetItems(w http.ResponseWriter, r *http.Request, q domain.SkillRequest) {
+	if len(q.Items) == 0 || len(q.Items) > 20 {
+		writeError(w, "invalid_arguments")
+		return
+	}
+	check := q
+	check.Action = "info"
+	check.Items = nil
+	if _, err := h.Messages.SkillCatalog(r.Context(), check); err != nil {
+		writeError(w, mapServiceError(err, "skill_set_not_found"))
+		return
+	}
+	failed := []map[string]string{}
+	seen := map[string]bool{}
+	for _, id := range q.Items {
+		if seen[id] {
+			continue
+		}
+		seen[id] = true
+		q.Items = []string{id}
+		if _, err := h.Messages.SkillCatalog(r.Context(), q); err != nil {
+			reason := mapServiceError(err, "skill_not_found")
+			if errors.Is(err, store.ErrInvalidArgument) && q.Action == "items.add" {
+				reason = "skill_set_full"
+			}
+			failed = append(failed, map[string]string{"skill_id": id, "error": reason})
+		}
+	}
+	if len(failed) > 0 {
+		writeJSON(w, http.StatusOK, map[string]any{"ok": false, "error": "failed_for_some_skills", "failed_skills": failed})
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
 }

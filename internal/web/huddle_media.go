@@ -33,6 +33,10 @@ package web
 // stops every track, detaches every tile and closes the audio context, and a
 // device that opens after that is closed at once rather than started.
 //
+// Candidates can fire before the publish POST creates the room, and a
+// subscription offer can arrive over SSE before the POST returns. Both
+// directions wait until the initial answer is installed.
+//
 // The script carries no comments: html/template elides them inside a script
 // element, so the served bytes would stop matching the Content-Security-Policy
 // hash computed from this source.
@@ -209,14 +213,19 @@ body.set('call_id',callID);
 Object.keys(params).forEach(function(key){body.set(key,params[key])});
 return fetch(url,{method:'POST',credentials:'same-origin',headers:{'content-type':'application/x-www-form-urlencoded'},body:body.toString()});
 };
-var toServer=function(kind,extra){extra=extra||{};extra.kind=kind;return post(signalURL,extra).catch(function(){})};
-var addCandidate=function(init){
-if(!haveRemote){pending.push(init);return}
-pc.addIceCandidate(init).catch(function(){});
+var afterAnswer=function(action){
+if(ended)return;
+if(!haveRemote){pending.push(action);return}
+action();
 };
-var flush=function(){haveRemote=true;pending.forEach(function(init){pc.addIceCandidate(init).catch(function(){})});pending=[]};
+var flush=function(){haveRemote=true;pending.forEach(function(action){afterAnswer(action)});pending=[]};
+var signalFailed=function(){if(!ended)announce('The huddle media connection was interrupted. Leave and rejoin to reconnect.')};
+var toServer=function(kind,extra){
+extra=extra||{};extra.kind=kind;
+afterAnswer(function(){post(signalURL,extra).then(function(response){if(!response.ok)signalFailed()}).catch(signalFailed)});
+};
 var handleServerOffer=function(sdp){
-pc.setRemoteDescription({type:'offer',sdp:sdp}).then(function(){return pc.createAnswer()}).then(function(answer){return pc.setLocalDescription(answer)}).then(function(){return toServer('answer',{sdp:pc.localDescription.sdp})}).catch(function(){});
+pc.setRemoteDescription({type:'offer',sdp:sdp}).then(function(){return pc.createAnswer()}).then(function(answer){return pc.setLocalDescription(answer)}).then(function(){toServer('answer',{sdp:pc.localDescription.sdp})}).catch(signalFailed);
 };
 document.addEventListener('sameoldchat:event',function(event){
 var detail=event.detail;
@@ -227,8 +236,8 @@ if(!decoded||decoded.call_id!==callID||decoded.from_user_id!=='sfu')return;
 var signal=null;
 try{signal=JSON.parse(decoded.payload)}catch(error){return}
 if(!signal||!pc||ended)return;
-if(signal.kind==='offer'){handleServerOffer(signal.sdp);return}
-if(signal.kind==='candidate'){var init=null;try{init=JSON.parse(signal.candidate)}catch(error){return}addCandidate(init)}
+if(signal.kind==='offer'){afterAnswer(function(){handleServerOffer(signal.sdp)});return}
+if(signal.kind==='candidate'){var init=null;try{init=JSON.parse(signal.candidate)}catch(error){return}afterAnswer(function(){pc.addIceCandidate(init).catch(signalFailed)})}
 });
 var connect=function(){
 if(ended)return;
@@ -253,7 +262,8 @@ stream.addEventListener('removetrack',function(){if(stream.getTracks().length===
 report();
 };
 pc.onconnectionstatechange=function(){
-if(pc.connectionState==='failed'||pc.connectionState==='closed'){announce('The huddle connection dropped. Rejoin to reconnect.')}
+if(ended)return;
+if(pc.connectionState==='failed'||pc.connectionState==='closed'){signalFailed();return}
 report();
 };
 pc.addTrack(local.getAudioTracks()[0],local);
@@ -264,7 +274,9 @@ pc.createOffer().then(function(offer){return pc.setLocalDescription(offer)}).the
 return post(offerURL,{sdp:pc.localDescription.sdp,screen_stream:screenStreamOut.id});
 }).then(function(response){if(!response.ok)throw new Error('offer');return response.json()}).then(function(answer){
 return pc.setRemoteDescription({type:'answer',sdp:answer.sdp});
-}).then(function(){flush();report()}).catch(function(){
+}).then(function(){if(!ended){flush();report()}}).catch(function(){
+if(ended)return;
+pending=[];
 announce('The huddle media connection could not be established. Everything else still works.');
 });
 };
@@ -408,6 +420,7 @@ var drop=null;
 stop=function(){
 if(ended)return;
 ended=true;
+pending=[];
 if(frame&&window.cancelAnimationFrame)window.cancelAnimationFrame(frame);
 if(pc){try{pc.close()}catch(error){}}
 [local,screenStream].forEach(function(stream){if(stream)stream.getTracks().forEach(function(track){track.stop()})});

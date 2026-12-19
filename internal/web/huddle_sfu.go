@@ -120,9 +120,16 @@ func (h Handler) huddleSFUSignal(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "A call id and a valid signal are required.", http.StatusBadRequest)
 		return
 	}
-	_ = h.SFU.Signal(callID, string(principal.UserID), huddlesfu.Signal{
+	if !h.callAdmitsParticipant(r.Context(), principal, domain.CallID(callID)) {
+		http.Error(w, "You are not in this huddle.", http.StatusForbidden)
+		return
+	}
+	if err := h.SFU.Signal(callID, string(principal.UserID), huddlesfu.Signal{
 		Kind: kind, SDP: fields["sdp"], Candidate: fields["candidate"],
-	})
+	}); err != nil {
+		http.Error(w, "The huddle media connection could not accept this signal.", http.StatusConflict)
+		return
+	}
 	w.WriteHeader(http.StatusNoContent)
 }
 

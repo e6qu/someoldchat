@@ -181,8 +181,28 @@ func TestSQLiteAppManifestRevisionAndDeletionContract(t *testing.T) {
 	if err := s.UpdateApp(ctx, app, revision); !errors.Is(err, store.ErrConflict) {
 		t.Fatalf("stale update error=%v, want %v", err, store.ErrConflict)
 	}
+	managed := app
+	managed.ID, managed.ClientID, managed.ManifestVersion = "A2", "client2", 1
+	managedRevision := revision
+	managedRevision.CreatedBy = managed.OwnerID
+	managedRevision.AppID, managedRevision.Version = "A2", 1
+	if err := s.CreateApp(ctx, managed, managedRevision, domain.OAuthClient{ID: "client2", AppID: "A2", SecretHash: "client2-hash"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SaveAppAccess(ctx, "A2", domain.AppAccess{Manager: "A1", RestrictedTo: "U1"}); err != nil {
+		t.Fatal(err)
+	}
 	if err := s.DeleteApp(ctx, "A1", "U1", now.Add(2*time.Second)); err != nil {
 		t.Fatal(err)
+	}
+	if a, err := s.AppAccess(ctx, "A2"); err != nil || a.Manager != "" || a.RestrictedTo != "U1" || a.Version != 2 {
+		t.Fatalf("detached app: %+v %v", a, err)
+	}
+	if a, err := s.AppAccess(ctx, "A1"); err != nil || len(a.Collaborators) > 0 || a.Version != 0 {
+		t.Fatalf("deleted app: %+v %v", a, err)
+	}
+	if err := s.SaveAppAccess(ctx, "A2", domain.AppAccess{Version: 2, Manager: "A1"}); !errors.Is(err, store.ErrNotFound) {
+		t.Fatalf("reconnected deleted manager: %v", err)
 	}
 	if _, _, err := s.GetApp(ctx, "A1"); !errors.Is(err, store.ErrNotFound) {
 		t.Fatalf("deleted app error=%v, want %v", err, store.ErrNotFound)

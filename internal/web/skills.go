@@ -56,7 +56,7 @@ var skillTemplate = mustPage(`{{define "title"}}Skills · SameOldChat{{end}}
     </form>
   </details>
   <ul aria-label="Skill sets">{{range $set := .Sets}}
-    <li class="set-editor">
+    <li class="set-editor" id="{{.ID}}">
       <div class="skill-line">
         <strong class="skill-label">{{.Name}}</strong>
         <form method="post" action="/app/skills">
@@ -71,11 +71,11 @@ var skillTemplate = mustPage(`{{define "title"}}Skills · SameOldChat{{end}}
         <input type="hidden" name="_csrf" value="{{$.CSRF}}">
         <input type="hidden" name="skill" value="{{$set.ID}}">
         <input type="hidden" name="item" value="{{.ID}}">
-        <a class="skill-label" href="/app/canvases/{{.ID}}">{{.Name}}</a>
-        <button class="v-btn" name="action" value="set.items.remove" aria-label="Remove from set · {{.Name}} · {{$set.Name}}">Remove from set</button>
+        {{if .Name}}<a class="skill-label" href="/app/canvases/{{.ID}}">{{.Name}}</a>{{else}}<span class="skill-label">Unavailable skill</span>{{end}}
+        <button class="v-btn" name="action" value="set.items.remove" aria-label="Remove from set · {{if .Name}}{{.Name}}{{else}}Unavailable skill {{.ID}}{{end}} · {{$set.Name}}">Remove from set</button>
       </form>
-      {{else}}<p>No accessible skills in this set.</p>{{end}}
-      {{if .Available}}
+      {{else}}<p>No skills in this set.</p>{{end}}
+      {{if ge (len .Included) $.SetLimit}}<p>This set is full. Remove a skill to add another.</p>{{else if .Available}}
       <form class="skill-line" method="post" action="/app/skills">
         <input type="hidden" name="_csrf" value="{{$.CSRF}}">
         <input type="hidden" name="skill" value="{{.ID}}">
@@ -107,7 +107,7 @@ var skillTemplate = mustPage(`{{define "title"}}Skills · SameOldChat{{end}}
     <form class="skill-form" method="post" action="/app/skills">
       <input type="hidden" name="_csrf" value="{{.CSRF}}">
       <label>Name<input name="display_name" maxlength="255" required></label>
-      <label>Description<input name="description" maxlength="2000"></label>
+      <label>Description<input name="description" maxlength="400"></label>
       <label>Instructions<textarea name="instructions" required></textarea></label>
       <button class="v-btn primary" type="submit" name="action" value="create">Create skill</button>
     </form>
@@ -115,7 +115,27 @@ var skillTemplate = mustPage(`{{define "title"}}Skills · SameOldChat{{end}}
   <ul aria-label="Skills">{{range .Skills}}
     <li class="skill-line">
       <div class="skill-label"><strong><a href="/app/canvases/{{.ID}}">{{.Name}}</a></strong>{{if .Official}} · Official{{end}}
-      {{if .Description}}<p>{{.Description}}</p>{{end}}</div>
+      {{if .Description}}<p>{{.Description}}</p>{{end}}
+      {{if eq $.Filter "owned"}}
+      <details><summary>Edit skill · {{.Name}}</summary>
+        <form class="skill-form" method="post" action="/app/skills">
+          <input type="hidden" name="_csrf" value="{{$.CSRF}}">
+          <input type="hidden" name="skill" value="{{.ID}}">
+          <input type="hidden" name="filter" value="owned">
+          <label>Skill name<input name="display_name" maxlength="255" value="{{.Name}}" required></label>
+          <label>Description<input name="description" maxlength="400" value="{{.Description}}"></label>
+          <label>Example prompt<input name="example_prompt" maxlength="200" value="{{.Prompt}}"></label>
+          <a href="/app/canvases/{{.ID}}">Edit instructions in canvas</a>
+          <button class="v-btn primary" name="action" value="update">Save changes</button>
+        </form>
+        <form class="skill-form" method="post" action="/app/skills">
+          <input type="hidden" name="_csrf" value="{{$.CSRF}}">
+          <input type="hidden" name="skill" value="{{.ID}}">
+          <input type="hidden" name="filter" value="owned">
+          <label><input type="checkbox" name="confirm" required> Permanently delete this canvas and remove the skill from all libraries and sets.</label>
+          <button class="v-btn" name="action" value="delete" aria-label="Delete skill · {{.Name}}">Delete skill</button>
+        </form>
+      </details>{{end}}</div>
       {{if .InheritedOnly}}<span>Enabled by a <a href="/app/skills?filter=sets">skill set</a> or workspace policy</span>{{else}}
       <form method="post" action="/app/skills">
         <input type="hidden" name="_csrf" value="{{$.CSRF}}">
@@ -156,6 +176,14 @@ func (h Handler) skills(w http.ResponseWriter, r *http.Request) {
 			q.Fields = []string{"display_name"}
 		case "set.items.add", "set.items.remove":
 			q.Items = []string{f["item"]}
+		case "update":
+			q.Name, q.Description, q.Prompt = f["display_name"], f["description"], f["example_prompt"]
+			q.Fields = []string{"display_name", "description", "example_prompt"}
+		case "delete":
+			if f["confirm"] != "on" {
+				h.writeMutationError(w, r, http.StatusBadRequest, "Confirm deletion", "Check the box to delete the canvas and its skill.")
+				return
+			}
 		case "create":
 			q.ID = ""
 			q.Name = strings.TrimSpace(f["display_name"])
@@ -169,8 +197,10 @@ func (h Handler) skills(w http.ResponseWriter, r *http.Request) {
 		_, err := h.Messages.SkillCatalog(r.Context(), q)
 		if err != nil {
 			switch {
+			case errors.Is(err, store.ErrInvalidArgument) && q.Action == "items.add":
+				h.writeMutationError(w, r, http.StatusBadRequest, "This set is full", "Remove a skill before adding another.")
 			case errors.Is(err, store.ErrInvalidArgument):
-				h.writeMutationError(w, r, http.StatusBadRequest, "Check the skill details", "Use a name and instructions that contain more than spaces.")
+				h.writeMutationError(w, r, http.StatusBadRequest, "Check the skill details", "Use a name of up to 255 characters. Skill descriptions can have up to 400 characters and example prompts up to 200. Instructions cannot be blank.")
 			case errors.Is(err, store.ErrNotFound):
 				h.writeMutationError(w, r, http.StatusNotFound, "Skill or set unavailable", "It may have been deleted, or your access to its canvas changed.")
 			case errors.Is(err, store.ErrConflict):
@@ -204,12 +234,21 @@ func (h Handler) skills(w http.ResponseWriter, r *http.Request) {
 			h.writeStoreError(w, err, "Skills are temporarily unavailable.")
 			return
 		}
+		byID := make(map[string]domain.Skill, len(available))
+		for _, item := range available {
+			byID[item.ID] = item
+		}
 		for _, set := range rows {
 			view := skillSetView{Skill: set}
+			for _, id := range set.Items {
+				item, ok := byID[id]
+				if !ok {
+					item = domain.Skill{ID: id}
+				}
+				view.Included = append(view.Included, item)
+			}
 			for _, item := range available {
-				if slices.Contains(set.Items, item.ID) {
-					view.Included = append(view.Included, item)
-				} else {
+				if !slices.Contains(set.Items, item.ID) {
 					view.Available = append(view.Available, item)
 				}
 			}
@@ -217,10 +256,10 @@ func (h Handler) skills(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	notice := map[string]string{
-		"create": "Skill created.", "library.add": "Skill added to library.", "library.remove": "Personal selection removed.",
+		"create": "Skill created.", "update": "Skill updated.", "delete": "Skill and canvas deleted.", "library.add": "Skill added to library.", "library.remove": "Personal selection removed.",
 		"set.create": "Set created.", "set.update": "Set renamed.", "set.delete": "Set deleted.",
 		"set.items.add": "Skill added to set.", "set.items.remove": "Skill removed from set.",
 		"set.library.add": "Set enabled.", "set.library.remove": "Set disabled.",
 	}[r.URL.Query().Get("changed")]
-	h.writeHTML(w, skillTemplate, map[string]any{"Shell": h.newShell(r, p, shellRequest{}), "CSRF": csrf, "Filter": filter, "Skills": rows, "Sets": sets, "Notice": notice}, http.StatusOK, "skills rendering unavailable")
+	h.writeHTML(w, skillTemplate, map[string]any{"Shell": h.newShell(r, p, shellRequest{}), "CSRF": csrf, "Filter": filter, "Skills": rows, "Sets": sets, "SetLimit": domain.SkillSetLimit, "Notice": notice}, http.StatusOK, "skills rendering unavailable")
 }

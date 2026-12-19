@@ -77,15 +77,8 @@ test:
 	GOCACHE=$(GOCACHE) go test ./...
 	$(MAKE) test-huddle-media
 
-# The SFU forwarding tests establish real pion ICE/DTLS/RTP handshakes, which a
-# shared CI runner cannot complete while a hundred other package binaries run
-# alongside them under `./...` — the checks starve and a peer is reaped. They are
-# behind the `huddlemedia` build tag and run here in a pass of their own, after
-# the main suite, so the runner is theirs alone. They are deliberately not run
-# under the race detector: its 5-20x slowdown starves the same handshake even
-# with the runner to itself (the instrumentation showed the publisher reaped with
-# no data race reported), and the detector adds little to a real-UDP integration
-# test whose own logic the unraced suite already covers. `check` runs this.
+# Exercise actual ICE/DTLS/RTP over loopback UDP in a separate pass so the
+# handshake does not compete with the rest of the package binaries.
 test-huddle-media:
 	GOCACHE=$(GOCACHE) go test -tags huddlemedia -count=1 -p 1 ./internal/huddlesfu
 

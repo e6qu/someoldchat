@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"slices"
 	"strings"
 	"time"
 
@@ -518,6 +519,9 @@ func (s *Store) DeleteApp(ctx context.Context, appID domain.AppID, ownerID domai
 			return store.ErrNotFound
 		}
 		for _, statement := range []string{
+			`UPDATE app_management SET manager_id='',version=version+1 WHERE manager_id=?`,
+			`DELETE FROM app_management WHERE app_id=?`,
+			`DELETE FROM app_collaborators WHERE app_id=?`,
 			`UPDATE app_installations SET enabled = 0 WHERE app_id = ?`,
 			`DELETE FROM app_user_connections WHERE app_id = ?`,
 			`UPDATE tokens SET revoked = 1 WHERE app_id = ?`,
@@ -632,6 +636,18 @@ func (s *Store) SaveAppAccess(ctx context.Context, id domain.AppID, a domain.App
 		return err
 	}
 	defer tx.Rollback()
+	// Keep a concurrent delete from leaving a dangling management link.
+	ids := []domain.AppID{id}
+	if a.Manager != "" {
+		ids = append(ids, a.Manager)
+		slices.Sort(ids)
+	}
+	for _, app := range ids {
+		var found int
+		if err := tx.QueryRowContext(ctx, `SELECT 1 FROM slack_apps WHERE id=? AND deleted=0`+s.forUpdate(), app).Scan(&found); err != nil {
+			return translateNotFound(err)
+		}
+	}
 	if _, err = tx.ExecContext(ctx, `INSERT INTO app_management(app_id,manager_id,version) VALUES (?,'',0) ON CONFLICT(app_id) DO NOTHING`, id); err != nil {
 		return err
 	}

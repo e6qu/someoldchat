@@ -1154,6 +1154,13 @@ func (s *Store) DeleteCanvas(_ context.Context, workspace domain.WorkspaceID, id
 	if !ok || canvas.WorkspaceID != workspace {
 		return store.ErrNotFound
 	}
+	s.removeCanvas(workspace, id)
+	s.outbox = append(s.outbox, event)
+	return nil
+}
+
+func (s *Store) removeCanvas(workspace domain.WorkspaceID, id domain.CanvasID) {
+	s.removeCanvasSkill(workspace, string(id))
 	delete(s.canvases, id)
 	for key, access := range s.canvasAccess {
 		if access.CanvasID == id {
@@ -1169,8 +1176,6 @@ func (s *Store) DeleteCanvas(_ context.Context, workspace domain.WorkspaceID, id
 		}
 	}
 	delete(s.canvasRevisions, id)
-	s.outbox = append(s.outbox, event)
-	return nil
 }
 
 // RecordSharedInviteDecision mirrors the SQL profile: one row per invitation,
@@ -7222,18 +7227,7 @@ func (s *Store) SweepDocumentRetention(_ context.Context, workspace domain.Works
 	}
 	slices.Sort(canvases)
 	for _, id := range canvases[:min(limit, len(canvases))] {
-		delete(s.canvases, id)
-		delete(s.canvasRevisions, id)
-		for key, access := range s.canvasAccess {
-			if access.CanvasID == id {
-				delete(s.canvasAccess, key)
-			}
-		}
-		for key, comment := range s.canvasComments {
-			if comment.CanvasID == id {
-				delete(s.canvasComments, key)
-			}
-		}
+		s.removeCanvas(workspace, id)
 		result.Canvases++
 	}
 	var lists []domain.ListID

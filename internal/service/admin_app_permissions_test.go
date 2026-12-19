@@ -394,3 +394,68 @@ func TestManagedAppPolicyCannotExpandAdminAccess(t *testing.T) {
 		t.Fatalf("manager bypassed admin policy: %v", err)
 	}
 }
+func TestDeletedManagerCanBeReplacedWithoutExpandingAccess(t *testing.T) {
+	ctx, repo, m := seedAppAccessWorld(t)
+	config, err := m.IssueAppConfigurationToken(ctx, "T1", "UA")
+	if err != nil {
+		t.Fatal(err)
+	}
+	req := domain.AppAccessRequest{WorkspaceID: "T1", Actor: "UA", Manager: "AA", AppID: "AB", Action: "connect"}
+	if _, err := m.ManageAppAccess(ctx, req); err != nil {
+		t.Fatal(err)
+	}
+	if err := m.SetManagedAppPermissions(ctx, config.Token, "AB", domain.ManagedAppPermissionAppOwner); err != nil {
+		t.Fatal(err)
+	}
+	if err := repo.DeleteApp(ctx, "AA", "UA", time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	if err := m.requireAppUse(ctx, "T1", "U1", "AB", ""); !errors.Is(err, domain.ErrAppUseRestricted) {
+		t.Fatalf("manager deletion changed access: %v", err)
+	}
+	req.Manager = "AC"
+	if _, err := m.ManageAppAccess(ctx, req); err != nil {
+		t.Fatal(err)
+	}
+	if err := m.requireAppUse(ctx, "T1", "U1", "AB", ""); !errors.Is(err, domain.ErrAppUseRestricted) {
+		t.Fatalf("manager replacement changed access: %v", err)
+	}
+	if err := m.SetManagedAppPermissions(ctx, config.Token, "AB", domain.ManagedAppPermissionEveryone); err != nil {
+		t.Fatal(err)
+	}
+	if err := m.requireAppUse(ctx, "T1", "U1", "AB", ""); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestGuestCannotReuseDeveloperAccess(t *testing.T) {
+	ctx, repo, m := seedAppAccessWorld(t)
+	if _, err := m.ManageAppAccess(ctx, domain.AppAccessRequest{WorkspaceID: "T1", Actor: "UA", Target: "U1", AppID: "AB", Action: "add"}); err != nil {
+		t.Fatal(err)
+	}
+	config, err := m.IssueAppConfigurationToken(ctx, "T1", "U1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := m.GetDeveloperApp(ctx, "T1", "U1", "AB"); err != nil {
+		t.Fatal(err)
+	}
+	if err := repo.AssignUser(ctx, "T1", "U1", domain.GuestTierSingleChannel, []domain.ConversationID{"C1"}, events.Event{CreatedAt: time.Now()}); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := m.GetDeveloperApp(ctx, "T1", "U1", "AB"); !errors.Is(err, store.ErrNotFound) {
+		t.Fatalf("guest read app: %v", err)
+	}
+	if _, err := m.ListDeveloperApps(ctx, "T1", "U1"); !errors.Is(err, store.ErrNotFound) {
+		t.Fatalf("guest listed apps: %v", err)
+	}
+	if _, err := m.IssueAppConfigurationToken(ctx, "T1", "U1"); !errors.Is(err, store.ErrNotFound) {
+		t.Fatalf("guest received token: %v", err)
+	}
+	if _, err := m.ValidateAppManifest(ctx, config.Token, "AB", "{}"); !errors.Is(err, domain.ErrAppConfigurationAuthentication) {
+		t.Fatalf("guest used token: %v", err)
+	}
+	if _, err := m.RotateAppConfigurationToken(ctx, config.RefreshToken); !errors.Is(err, domain.ErrAppConfigurationAuthentication) {
+		t.Fatalf("guest rotated token: %v", err)
+	}
+}

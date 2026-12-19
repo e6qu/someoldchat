@@ -1640,7 +1640,7 @@ const layoutMarkup = `<!doctype html>
 // an aria-keyshortcuts value by hand. Every advertised chord is looked up in
 // keyboardSections, which is what keeps the announced binding, the documented
 // binding and the implemented binding the same thing.
-var templateFunctions = withFunctions(template.FuncMap{"ariaKeyshortcuts": ariaKeyshortcuts, "icon": icon, "avatarTone": avatarTone, "reminderMenu": reminderMenu, "emojiSkinTones": emojiSkinTones, "emojiCategoryTabs": emojiCategoryTabs}, localeFunctions(l10n.Default))
+var templateFunctions = withFunctions(template.FuncMap{"initial": initial, "ariaKeyshortcuts": ariaKeyshortcuts, "icon": icon, "avatarTone": avatarTone, "reminderMenu": reminderMenu, "emojiSkinTones": emojiSkinTones, "emojiCategoryTabs": emojiCategoryTabs}, localeFunctions(l10n.Default))
 
 // withFunctions is base with extra added: the source locale's t and tn, which
 // a page's clone for another locale rebinds (see localizedPages).
@@ -2263,7 +2263,7 @@ const huddlePartial = `{{define "huddle-faces"}}<span class="huddle-faces" aria-
 {{else}}
 <svg class="huddle-glyph" viewBox="0 0 20 20" aria-hidden="true"><path d="M3.5 13v-3a6.5 6.5 0 0 1 13 0v3 M3.5 12h2.5v4.5H3.5z M14 12h2.5v4.5H14z"/></svg>
 <form method="post" action="{{.StartURL}}" hx-post="{{.StartURL}}"><input type="hidden" name="_csrf" value="{{.CSRFToken}}"><button class="huddle-start" type="submit">Start a huddle</button></form>
-<span class="huddle-media">Starting a huddle opens a call: your browser connects to each person who joins.</span>
+<span class="huddle-media">Your browser connects to the huddle server to share audio, video, and screens.</span>
 {{end}}
 {{if .Notice}}<p class="notice" role="status">{{.Notice}}</p>{{end}}
 </div>{{end}}{{end}}`

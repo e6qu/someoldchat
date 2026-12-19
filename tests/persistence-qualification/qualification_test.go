@@ -162,6 +162,7 @@ func runQualification(t *testing.T, open opener) {
 		{"canvas revisions record what was replaced", canvasRevisionsRecordWhatWasReplaced},
 		{"canvas comments outlive the section they annotate", canvasCommentsOutliveTheirSection},
 		{"a conversation has exactly one canvas", aConversationHasExactlyOneCanvas},
+		{"canvas deletion removes skills and set membership", canvasSkillDeletion},
 		{"canvas grants are listed in one stable order", canvasGrantsAreListedInOneStableOrder},
 		{"list grants are listed in one stable order", listGrantsAreListedInOneStableOrder},
 		{"a Slack Connect decision reaches its requester", connectDecisionReachesItsRequester},

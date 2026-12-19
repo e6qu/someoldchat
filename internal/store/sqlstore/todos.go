@@ -622,7 +622,7 @@ func (s *Store) UpdateTodo(ctx context.Context, todo domain.Todo, setStatus bool
 	}
 	defer tx.Rollback()
 	current, err := scanTodo(tx.QueryRowContext(ctx, `SELECT `+todoColumns+` FROM todos
-		WHERE id = ? AND workspace_id = ? AND user_id = ? AND (lease_until = 0 OR lease_until <= ?)`,
+		WHERE id = ? AND workspace_id = ? AND user_id = ? AND (lease_until = 0 OR lease_until <= ?)`+s.forUpdate(),
 		todo.ID, todo.WorkspaceID, todo.UserID, s.now().Unix()))
 	if errors.Is(err, sql.ErrNoRows) {
 		return domain.Todo{}, store.ErrNotFound
@@ -669,7 +669,7 @@ func (s *Store) SetTodoCompletion(ctx context.Context, workspace domain.Workspac
 	}
 	defer tx.Rollback()
 	var current int64
-	if err := tx.QueryRowContext(ctx, `SELECT completed_at FROM todos WHERE id = ? AND workspace_id = ? AND user_id = ? AND (lease_until = 0 OR lease_until <= ?)`,
+	if err := tx.QueryRowContext(ctx, `SELECT completed_at FROM todos WHERE id = ? AND workspace_id = ? AND user_id = ? AND (lease_until = 0 OR lease_until <= ?)`+s.forUpdate(),
 		id, workspace, user, s.now().Unix()).Scan(&current); err != nil {
 		return translateNotFound(err)
 	}
@@ -910,7 +910,11 @@ func (q reminderQueue) earliest(ctx context.Context, db *sql.DB, workspace domai
 	return time.Unix(dueAt.Int64, 0).UTC(), nil
 }
 
-// claim leases up to limit due rows and returns them through scan.
+func (q reminderQueue) ready() string {
+	return q.pending() + ` AND ` + q.due() + ` <= ? AND (lease_until = 0 OR lease_until <= ?) AND (next_attempt_at = 0 OR next_attempt_at <= ?)`
+}
+
+// claimDue leases up to limit due rows and returns them through scan.
 func claimDue[T any](ctx context.Context, s *Store, q reminderQueue, columns string, scan func(rowScanner) (T, error), id func(T) string, workspace domain.WorkspaceID, owner string, limit int, lease time.Duration, now time.Time) ([]T, error) {
 	if owner == "" || limit <= 0 || lease <= 0 || now.IsZero() {
 		return nil, store.InvalidArgument("reminder claim requires owner, positive limit, lease, and current time")
@@ -922,10 +926,8 @@ func claimDue[T any](ctx context.Context, s *Store, q reminderQueue, columns str
 	}
 	defer tx.Rollback()
 	rows, err := tx.QueryContext(ctx, `SELECT `+columns+` FROM `+q.table+`
-		WHERE (? = '' OR workspace_id = ?) AND `+q.pending()+`
-		  AND `+q.due()+` <= ? AND (lease_until = 0 OR lease_until <= ?)
-		  AND (next_attempt_at = 0 OR next_attempt_at <= ?)
-		ORDER BY due_at, id LIMIT ?`, workspace, workspace, now.Unix(), now.Unix(), now.Unix(), limit)
+		WHERE (? = '' OR workspace_id = ?) AND `+q.ready()+`
+		ORDER BY due_at, id LIMIT ?`+s.forUpdate(), workspace, workspace, now.Unix(), now.Unix(), now.Unix(), limit)
 	if err != nil {
 		return nil, err
 	}
@@ -944,8 +946,8 @@ func claimDue[T any](ctx context.Context, s *Store, q reminderQueue, columns str
 	expires := scheduledUnixSecondCeil(now.Add(lease))
 	for _, value := range values {
 		result, updateErr := tx.ExecContext(ctx, `UPDATE `+q.table+` SET lease_owner = ?, lease_until = ?
-			WHERE id = ? AND `+q.pending()+` AND (lease_until = 0 OR lease_until <= ?)`,
-			owner, expires, id(value), now.Unix())
+			WHERE id = ? AND `+q.ready(),
+			owner, expires, id(value), now.Unix(), now.Unix(), now.Unix())
 		if updateErr != nil {
 			return nil, updateErr
 		}

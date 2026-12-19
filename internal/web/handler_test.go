@@ -6105,7 +6105,7 @@ func TestTheHuddleBarRunsTheLifecycleAndOffersItsMedia(t *testing.T) {
 	store.SeedConversationMember("Cdev", "U2")
 
 	idle := get(t, mux, "/app?channel=Cdev").Body.String()
-	requireContains(t, "idle huddle bar", idle, "Start a huddle", "your browser connects to each person who joins")
+	requireContains(t, "idle huddle bar", idle, "Start a huddle", "Your browser connects to the huddle server")
 	requireMissing(t, "idle huddle bar", idle, "Leave huddle", "End for everyone")
 
 	started := postForm(t, mux, "/app/huddle/start?channel=Cdev", url.Values{"_csrf": {auth.CSRFToken("session")}}.Encode(), false)

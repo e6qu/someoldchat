@@ -1,11 +1,13 @@
 package slack
 
 import (
-	"github.com/sameoldchat/sameoldchat/internal/auth"
-	"github.com/sameoldchat/sameoldchat/internal/domain"
 	"net/url"
 	"strings"
 	"testing"
+
+	"github.com/sameoldchat/sameoldchat/internal/auth"
+	"github.com/sameoldchat/sameoldchat/internal/domain"
+	"github.com/sameoldchat/sameoldchat/internal/service"
 )
 
 func TestSlackbotSkillLifecycle(t *testing.T) {
@@ -61,5 +63,144 @@ func TestSlackbotSkillLifecycle(t *testing.T) {
 	call("slackbot.skills.delete", q)
 	if res := callAppAccess(t, handler, "slackbot.skills.info", q); res["error"] != "skill_not_found" {
 		t.Fatalf("deleted skill: %+v", res)
+	}
+}
+func TestSkillSetBatchCapacityAndRetries(t *testing.T) {
+	h, _ := testFixtureAs(true, domain.TokenUser, auth.ScopeSkillsRead, auth.ScopeSkillsWrite)
+	call := func(method string, args url.Values) map[string]any {
+		t.Helper()
+		return callAppAccess(t, h, "slackbot."+method, args)
+	}
+	set := call("skillSets.create", url.Values{"display_name": {"Team"}})["skill_set"].(map[string]any)
+	sid := set["id"].(string)
+	if set["access"] != "owner" || !strings.HasSuffix(set["permalink"].(string), "/app/skills?filter=sets#"+sid) {
+		t.Fatal(set)
+	}
+	var ids []string
+	for range 26 {
+		v := call("skills.create", url.Values{"display_name": {"Routine"}, "instructions": {"Review"}})
+		ids = append(ids, v["skill"].(map[string]any)["id"].(string))
+	}
+	add := func(batch []string) map[string]any {
+		return call("skillSets.items.add", url.Values{"skill_set_id": {sid}, "skill_ids": {strings.Join(batch, ",")}})
+	}
+	if v := add(ids[:21]); v["error"] != "invalid_arguments" {
+		t.Fatal(v)
+	}
+	if v := add(ids[:20]); v["ok"] != true {
+		t.Fatal(v)
+	}
+	for range 2 {
+		v := add([]string{ids[20], "Fmissing", ids[20], ids[21], ids[22], ids[23], ids[24], ids[25], "Fmissing", ids[0]})
+		if v["error"] != "failed_for_some_skills" {
+			t.Fatal(v)
+		}
+		failures := v["failed_skills"].([]any)
+		if len(failures) != 2 || failures[0].(map[string]any)["error"] != "skill_not_found" || failures[1].(map[string]any)["error"] != "skill_set_full" || failures[1].(map[string]any)["skill_id"] != ids[25] {
+			t.Fatal(failures)
+		}
+	}
+	sq := url.Values{"skill_set_id": {sid}}
+	items := call("skillSets.info", sq)["items"].([]any)
+	if len(items) != 25 {
+		t.Fatal(len(items))
+	}
+	for i, item := range items {
+		if item.(map[string]any)["skill_id"] != ids[i] {
+			t.Fatalf("incorrect order at %d", i)
+		}
+	}
+	if v := call("skills.delete", url.Values{"skill_id": {ids[0]}}); v["ok"] != true {
+		t.Fatal(v)
+	}
+	if v := add(ids[25:]); v["ok"] != true {
+		t.Fatal(v)
+	}
+}
+
+func TestSkillSetRevokedItemIsRemovableAndPrivate(t *testing.T) {
+	h, repo := testFixtureAs(true, domain.TokenUser, auth.ScopeSkillsRead, auth.ScopeSkillsWrite)
+	ctx := t.Context()
+	m := service.Messages{Store: repo}
+	rows, err := m.SkillCatalog(ctx, domain.SkillRequest{Action: "create", Actor: "U2", Workspace: "T1", Name: "Sensitive", Instructions: "Private"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := rows[0].ID
+	if err := m.SetCanvasAccess(ctx, "T1", "U2", domain.CanvasID(id), domain.AccessRead, nil, []domain.UserID{"U1"}); err != nil {
+		t.Fatal(err)
+	}
+	convert := url.Values{"canvas_id": {id}, "display_name": {"Convert"}}
+	if v := callAppAccess(t, h, "slackbot.skills.create", convert); v["error"] != "not_canvas_owner" {
+		t.Fatal(v)
+	}
+	set := callAppAccess(t, h, "slackbot.skillSets.create", url.Values{"display_name": {"Personal"}})["skill_set"].(map[string]any)
+	q := url.Values{"skill_set_id": {set["id"].(string)}, "skill_ids": {id}}
+	if v := callAppAccess(t, h, "slackbot.skillSets.items.add", q); v["ok"] != true {
+		t.Fatal(v)
+	}
+	if err := m.DeleteCanvasAccess(ctx, "T1", "U2", domain.CanvasID(id), nil, []domain.UserID{"U1"}); err != nil {
+		t.Fatal(err)
+	}
+	if v := callAppAccess(t, h, "slackbot.skills.create", convert); v["error"] != "canvas_not_found" {
+		t.Fatal(v)
+	}
+	v := callAppAccess(t, h, "slackbot.skillSets.info", q)
+	items := v["items"].([]any)
+	if len(items) != 1 || v["skill_set"].(map[string]any)["skill_count"] != float64(1) {
+		t.Fatal(v)
+	}
+	item := items[0].(map[string]any)
+	if skill, ok := item["skill"]; !ok || skill != nil || item["skill_id"] != id {
+		t.Fatal(item)
+	}
+	for range 2 {
+		if v := callAppAccess(t, h, "slackbot.skillSets.items.remove", q); v["ok"] != true {
+			t.Fatal(v)
+		}
+	}
+	if v := callAppAccess(t, h, "slackbot.skillSets.info", q); len(v["items"].([]any)) != 0 {
+		t.Fatal(v)
+	}
+}
+
+func TestSkillMetadataAndListBoundaries(t *testing.T) {
+	h, _ := testFixtureAs(true, domain.TokenUser, auth.ScopeSkillsRead, auth.ScopeSkillsWrite)
+	call := func(method string, args url.Values) map[string]any {
+		return callAppAccess(t, h, "slackbot.skills."+method, args)
+	}
+	if v := call("list", url.Values{"filter": {"accessible"}}); v["error"] != "invalid_filter" {
+		t.Fatal(v)
+	}
+	for _, tc := range []struct{ field, value, reason string }{
+		{"display_name", strings.Repeat("x", 256), "display_name_too_long"},
+		{"description", strings.Repeat("é", 401), "description_too_long"},
+		{"example_prompt", strings.Repeat("x", 201), "example_prompt_too_long"},
+		{"category", "unknown", "invalid_category"},
+	} {
+		q := url.Values{"display_name": {"Task"}, "instructions": {"Run"}}
+		q.Set(tc.field, tc.value)
+		if v := call("create", q); v["error"] != tc.reason {
+			t.Fatalf("%s: %+v", tc.field, v)
+		}
+	}
+	for range 2 {
+		if v := call("create", url.Values{"display_name": {"Task"}, "instructions": {"Run"}, "description": {strings.Repeat("é", 400)}}); v["ok"] != true {
+			t.Fatal(v)
+		}
+	}
+	page := call("list", url.Values{"limit": {"1"}})
+	cursor := page["response_metadata"].(map[string]any)["next_cursor"].(string)
+	if cursor == "" {
+		t.Fatal(page)
+	}
+	if v := call("list", url.Values{"cursor": {cursor}, "filter": {"owned"}}); v["error"] != "invalid_cursor" {
+		t.Fatal(v)
+	}
+	if v := call("list", url.Values{"cursor": {cursor}, "category": {"engineering"}}); v["error"] != "invalid_cursor" {
+		t.Fatal(v)
+	}
+	if v := call("list", url.Values{"cursor": {cursor}}); len(v["skills"].([]any)) != 1 {
+		t.Fatal(v)
 	}
 }

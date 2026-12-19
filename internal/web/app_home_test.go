@@ -30,9 +30,9 @@ func TestInstalledAppDirectoryRendersPublishedHomeAndDispatchesActions(t *testin
 	if err != nil {
 		t.Fatal(err)
 	}
-	manifest := `{"display_information":{"name":"Release assistant","description":"Coordinates production releases"},"features":{"app_home":{"home_tab_enabled":true,"messages_tab_enabled":true},"bot_user":{"display_name":"Release bot"}},"settings":{"socket_mode_enabled":true,"interactivity":{"is_enabled":true},"event_subscriptions":{"bot_events":["app_home_opened"]}}}`
+	manifest := `{"display_information":{"name":"Équipe assistant","description":"Coordinates production releases"},"features":{"app_home":{"home_tab_enabled":true,"messages_tab_enabled":true},"bot_user":{"display_name":"Release bot"}},"settings":{"socket_mode_enabled":true,"interactivity":{"is_enabled":true},"event_subscriptions":{"bot_events":["app_home_opened"]}}}`
 	if err := repository.CreateApp(ctx, domain.App{
-		ID: "A1", DevelopmentWorkspaceID: "T1", OwnerID: "U1", Name: "Release assistant", ClientID: "home-client",
+		ID: "A1", DevelopmentWorkspaceID: "T1", OwnerID: "U1", Name: "Équipe assistant", ClientID: "home-client",
 		SigningSecretHash: domain.HashToken("signing-secret"), SigningSecretCiphertext: signing,
 		VerificationTokenHash: domain.HashToken("verification-token"), VerificationTokenCiphertext: verification,
 		ManifestVersion: 1, Distribution: "private", SocketModeEnabled: true, CreatedAt: now, UpdatedAt: now,
@@ -54,8 +54,8 @@ func TestInstalledAppDirectoryRendersPublishedHomeAndDispatchesActions(t *testin
 		t.Fatal(err)
 	}
 	const channelApps = "/app?channel=Cdev&details=1&tab=integrations"
-	requireContains(t, "installed bot", get(t, mux, channelApps).Body.String(), "Add Release assistant to channel")
-	for _, step := range []struct{ path, next string }{{"invite", "Remove Release assistant from channel"}, {"remove", "Add Release assistant to channel"}} {
+	requireContains(t, "installed bot", get(t, mux, channelApps).Body.String(), "Add Équipe assistant to channel")
+	for _, step := range []struct{ path, next string }{{"invite", "Remove Équipe assistant from channel"}, {"remove", "Add Équipe assistant to channel"}} {
 		response := postForm(t, mux, "/app/conversation/"+step.path+"?channel=Cdev", "return=integrations&user=UBOT", false)
 		if response.Code != http.StatusSeeOther || !strings.Contains(response.Header().Get("Location"), "tab=integrations") {
 			t.Fatalf("bot %s: %d %v", step.path, response.Code, response.Header())
@@ -72,7 +72,7 @@ func TestInstalledAppDirectoryRendersPublishedHomeAndDispatchesActions(t *testin
 	if directory.Code != http.StatusOK {
 		t.Fatalf("directory status=%d body=%s", directory.Code, directory.Body)
 	}
-	requireContains(t, "installed app directory", directory.Body.String(), "Release assistant", "Coordinates production releases", "/app/developer/apps")
+	requireContains(t, "installed app directory", directory.Body.String(), `aria-hidden="true">É</span>`, "Équipe assistant", "Coordinates production releases", "/app/developer/apps")
 
 	home := get(t, mux, "/app/apps/A1?channel=Cdev")
 	if home.Code != http.StatusOK {

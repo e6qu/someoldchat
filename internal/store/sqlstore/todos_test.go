@@ -59,6 +59,11 @@ func TestTodoReminderLeaseRecurrenceAndCancellationAreAtomic(t *testing.T) {
 	if err != nil || len(claimed) != 1 {
 		t.Fatalf("claimed=%+v err=%v", claimed, err)
 	}
+	snoozed := todo
+	snoozed.SnoozedUntil = now.Add(time.Hour).Unix()
+	if _, err := s.UpdateTodo(ctx, snoozed, true, todoStoreEvent("snooze", now)); !errors.Is(err, store.ErrNotFound) {
+		t.Fatalf("snooze under lease: %v", err)
+	}
 	if err := s.DeleteTodo(ctx, "T1", "U1", todo.ID, todoStoreEvent("deleted", now)); !errors.Is(err, store.ErrNotFound) {
 		t.Fatalf("delete under lease=%v, want not found", err)
 	}

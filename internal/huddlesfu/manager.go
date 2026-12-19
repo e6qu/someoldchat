@@ -92,11 +92,22 @@ func (m *Manager) Leave(callID, participant string) {
 	}
 	room.Leave(participant)
 	m.mu.Lock()
-	if room.empty() {
+	if m.rooms[callID] == room && room.empty() {
 		delete(m.rooms, callID)
 		room.Close()
 	}
 	m.mu.Unlock()
+}
+
+// End closes all media connections as soon as the huddle ends.
+func (m *Manager) End(callID string) {
+	m.mu.Lock()
+	room := m.rooms[callID]
+	delete(m.rooms, callID)
+	m.mu.Unlock()
+	if room != nil {
+		room.Close()
+	}
 }
 
 // room returns the participant's room, creating it and joining them if needed.

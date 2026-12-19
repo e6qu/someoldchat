@@ -403,6 +403,9 @@ func (h Handler) workflowPrincipal(w http.ResponseWriter, r *http.Request) (auth
 
 func (h Handler) workflowOptions(ctx context.Context, principal auth.Principal, appFilter domain.AppID) ([]workflowAppOption, []workflowFunctionOption, error) {
 	apps, err := h.Messages.ListDeveloperApps(ctx, principal.WorkspaceID, principal.UserID)
+	if errors.Is(err, store.ErrNotFound) {
+		return nil, nil, nil
+	}
 	if err != nil {
 		return nil, nil, err
 	}
