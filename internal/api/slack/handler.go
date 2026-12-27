@@ -12493,11 +12493,10 @@ func (h Handler) updateUserGroupUsers(w http.ResponseWriter, r *http.Request) {
 		writeError(w, "invalid_arg_name")
 		return
 	}
-	users := make([]domain.UserID, 0)
-	for _, value := range strings.Split(raw, ",") {
-		if strings.TrimSpace(value) != "" {
-			users = append(users, domain.UserID(strings.TrimSpace(value)))
-		}
+	users := parseIDList[domain.UserID](raw)
+	if users == nil || (len(users) == 0 && strings.TrimSpace(raw) != "" && strings.TrimSpace(raw) != "[]") {
+		writeError(w, "invalid_arg_name")
+		return
 	}
 	value, err := h.Messages.SetUserGroupUsers(r.Context(), principal.WorkspaceID, principal.UserID, group, users)
 	if errors.Is(err, domain.ErrNotWorkspaceAdmin) {
@@ -12529,6 +12528,10 @@ func (h Handler) adminUserGroupAddChannels(w http.ResponseWriter, r *http.Reques
 	}
 	if len(channels) == 0 || groupID == "" {
 		writeError(w, "invalid_arg_name")
+		return
+	}
+	if len(channels) > domain.MaxUserGroupDefaultChannels {
+		writeError(w, "invalid_channels_limit")
 		return
 	}
 	if err := h.Messages.AddUserGroupChannels(r.Context(), principal.WorkspaceID, principal.UserID, domain.UserGroupID(groupID), channels); err != nil {
@@ -13325,6 +13328,10 @@ func mapServiceErrorNamed(err error, notFoundReason, invalidReason, existsReason
 		return "name_already_exists"
 	case errors.Is(err, domain.ErrUserGroupHandleTaken):
 		return "handle_already_exists"
+	case errors.Is(err, domain.ErrIneligibleGroupMember):
+		return "invalid_user"
+	case errors.Is(err, domain.ErrSingleChannelGroupMember):
+		return "single_channel_guests_cannot_be_added"
 	case errors.Is(err, domain.ErrInvalidUserGroupUsers):
 		return "invalid_users"
 	case errors.Is(err, domain.ErrCannotUnfurlURL):

@@ -9,6 +9,9 @@ import (
 
 // The admin.usergroups.* organization methods' documented argument limits.
 const (
+	// MaxUserGroupDefaultChannels bounds the channels selected for one group.
+	MaxUserGroupDefaultChannels = 100
+
 	// MaxAdminUserGroupUsers is the most users admin.usergroups.addUsers and
 	// removeUsers take in one call.
 	MaxAdminUserGroupUsers = 15000

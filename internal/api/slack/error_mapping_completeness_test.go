@@ -314,11 +314,13 @@ func recordedNonPinnedCodes() map[string]string {
 		// another group already uses with these codes; the pinned snapshot's
 		// enums declare only permission_denied and user_is_restricted, and the
 		// alternative - succeeding with a duplicate - is what this used to do.
-		"name_already_exists":   "usergroups.create and usergroups.update: the name is taken by another group",
-		"handle_already_exists": "usergroups.create and usergroups.update: the handle is taken by another group",
-		"invalid_users":         "usergroups.users.update: a named member is not in the workspace; the snapshot's enum declares no code for it, and usergroup_not_found named the wrong missing thing",
+		"name_already_exists":                   "usergroups.create and usergroups.update: the name is taken by another group",
+		"handle_already_exists":                 "usergroups.create and usergroups.update: the handle is taken by another group",
+		"single_channel_guests_cannot_be_added": "usergroups.users.update documents a distinct refusal for single-channel guests in its method notes",
+		"invalid_users":                         "usergroups.users.update: a named member is not in the workspace; the snapshot's enum declares no code for it, and usergroup_not_found named the wrong missing thing",
 		// admin.usergroups.* organization methods are absent from the pinned
 		// snapshot; each code is in its current method reference.
+		"invalid_channels_limit":     "admin.usergroups.addChannels documents a limit of 100 channel IDs",
 		"invalid_usergroup":          "current admin.usergroups.addUsers, fetch, removeUsers, update and uploadUsers references: no group has the ID",
 		"invalid_team_ids":           "current admin.usergroups.removeTeams reference: a team_ids entry is not a workspace of the organization",
 		"no_team_ids_given":          "current admin.usergroups.removeTeams reference: team_ids is empty",

@@ -629,6 +629,9 @@ func sentinelDrivenCodes() map[string]string {
 		"too_many_teams":              "mutationErrorCode's name for domain.ErrSlackConnectFull: the documented capacity is reached, which is a refusal rather than a temporary failure",
 		"invalid_blocks":              "service.ErrInvalidBlocks, classified by sentinel: blocks an app wrote into a message that are not valid Block Kit (Slack message limit 50)",
 		"not_allowed":                 "mutationErrorCode's name for domain.ErrHuddleNotOwned: ending a huddle removes everyone else from it, so it is an authorization answer rather than a malformed request",
+
+		"invalid_user":                          "domain.ErrIneligibleGroupMember, classified by sentinel",
+		"single_channel_guests_cannot_be_added": "domain.ErrSingleChannelGroupMember, classified by sentinel",
 	}
 }
 

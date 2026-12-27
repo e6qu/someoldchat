@@ -332,3 +332,49 @@ func TestAdminUserGroupsRefuseBotTokensAndMembers(t *testing.T) {
 		}
 	}
 }
+
+func TestUserGroupReplacementRejectsIneligibleMembersAtomically(t *testing.T) {
+	handler, repository := orgUserGroupHandler(t)
+	ctx := context.Background()
+	if err := repository.SeedUser(domain.User{WorkspaceID: "T1", ID: "UB", Name: "bot", BotID: "B1"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := repository.CreateUser(ctx, domain.User{ID: "US", WorkspaceID: "T1", Name: "single", Email: "single@example.com"}, domain.WorkspaceMembership{WorkspaceID: "T1", UserID: "US", Role: domain.WorkspaceRoleMember, Active: true, UltraRestricted: true}, events.Event{ID: "E-single", WorkspaceID: "T1", Topic: "user.created", CreatedAt: time.Now().UTC()}); err != nil {
+		t.Fatal(err)
+	}
+	group := orgUserGroupCall(t, handler, "usergroups.create", url.Values{"name": {"Core"}})
+	if group["ok"] != true {
+		t.Fatalf("create: %v", group)
+	}
+	id := group["usergroup"].(map[string]any)["id"].(string)
+	update := func(users string) map[string]any {
+		return orgUserGroupCall(t, handler, "usergroups.users.update", url.Values{"usergroup": {id}, "users": {users}})
+	}
+	if result := update(`["U2"]`); result["ok"] != true {
+		t.Fatalf("set: %v", result)
+	}
+	for _, invalid := range []string{`["U1"`, ",,", `[""]`} {
+		if result := update(invalid); result["error"] != "invalid_arg_name" {
+			t.Fatalf("malformed replacement %q: %v", invalid, result)
+		}
+	}
+	for user, want := range map[string]string{"UB": "invalid_user", "UG": "invalid_user", "US": "single_channel_guests_cannot_be_added"} {
+		if result := update("U1," + user); result["error"] != want {
+			t.Errorf("%s: got %v, want %s", user, result, want)
+		}
+		value, err := repository.GetUserGroup(ctx, "T1", domain.UserGroupID(id))
+		if err != nil || !reflect.DeepEqual(value.Users, []domain.UserID{"U2"}) {
+			t.Fatalf("membership after %s: %v %v", user, value.Users, err)
+		}
+	}
+}
+
+func TestAdminUserGroupDefaultChannelLimit(t *testing.T) {
+	handler, _ := orgUserGroupHandler(t)
+	result := orgUserGroupCall(t, handler, "admin.usergroups.addChannels", url.Values{
+		"usergroup_id": {"Sgroup"}, "channel_ids": {strings.Repeat("C1,", domain.MaxUserGroupDefaultChannels) + "C1"},
+	})
+	if result["error"] != "invalid_channels_limit" {
+		t.Fatalf("too many defaults: %v", result)
+	}
+}

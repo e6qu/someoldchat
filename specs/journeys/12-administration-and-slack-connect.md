@@ -34,9 +34,19 @@ members can change a roster, edit the group, deactivate and reactivate it.
 A disabled group is unavailable for new mentions and invitations. Refused
 changes keep the current membership and explain how to recover.
 
+The workspace API checks every proposed member before replacing the roster.
+It rejects bots, guests and inactive accounts. The default-channel list
+accepts up to 100 distinct active channels in this workspace. The current
+deployment records these defaults. Automatic enrollment remains a
+[documented gap](../product-gap-audit.md).
+
 A channel invitation by group resolves the eligible people for review.
 Explicit invitations are separate from membership rules for default channels
-and access policies. Test the group editor, invitation, a subsequent roster
+and access policies. Self-service joins and both member and admin invitations
+check all pages of channel members and information barriers. They also check
+people invited in the same request against one another.
+
+Test the group editor, invitation, a subsequent roster
 change and the resulting channel membership as an ordinary member and an admin.
 
 ## ADMIN-02 — Configure workspace policy

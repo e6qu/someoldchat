@@ -111,6 +111,8 @@ var errorClasses = []errorClass{
 	{key: "service.not_starred", code: codes.FailedPrecondition, sentinel: domain.ErrNotStarred},
 	{key: "service.user_group_name_taken", code: codes.AlreadyExists, sentinel: domain.ErrUserGroupNameTaken},
 	{key: "service.user_group_handle_taken", code: codes.AlreadyExists, sentinel: domain.ErrUserGroupHandleTaken},
+	{key: "service.ineligible_group_member", code: codes.InvalidArgument, sentinel: domain.ErrIneligibleGroupMember},
+	{key: "service.single_channel_group_member", code: codes.InvalidArgument, sentinel: domain.ErrSingleChannelGroupMember},
 	{key: "service.invalid_user_group_users", code: codes.InvalidArgument, sentinel: domain.ErrInvalidUserGroupUsers},
 	{key: "service.unparseable_user_group_file", code: codes.InvalidArgument, sentinel: domain.ErrUnparseableUserGroupFile},
 	{key: "service.no_valid_user_group_users", code: codes.InvalidArgument, sentinel: domain.ErrNoValidUserGroupUsers},

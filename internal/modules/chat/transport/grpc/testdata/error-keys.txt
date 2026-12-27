@@ -72,6 +72,7 @@ service.function_access_denied
 service.function_not_running
 service.function_use_restricted
 service.huddle_not_owned
+service.ineligible_group_member
 service.invalid_access_log
 service.invalid_activity_saved_view
 service.invalid_agent_session
@@ -178,6 +179,7 @@ service.server_permission_out_of_app_scope
 service.shared_invite_settled
 service.short_token_rotation_mismatch
 service.short_token_rotation_not_found
+service.single_channel_group_member
 service.slack_connect_full
 service.slash_command_in_thread
 service.slash_command_not_found

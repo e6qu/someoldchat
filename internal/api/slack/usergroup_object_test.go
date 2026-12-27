@@ -4,10 +4,15 @@ import (
 	"net/url"
 	"slices"
 	"testing"
+
+	"github.com/sameoldchat/sameoldchat/internal/domain"
 )
 
 func TestUserGroupObjectReportsDefaultChannelsAndWhoDisabledIt(t *testing.T) {
-	handler, _ := testHandlerWithStore()
+	handler, repository := testHandlerWithStore()
+	if err := repository.SeedConversation(domain.Conversation{ID: "C3", WorkspaceID: "T1", Name: "oncall"}); err != nil {
+		t.Fatal(err)
+	}
 	call := apiCaller(t, handler)
 	channelsOf := func(group map[string]any) []string {
 		t.Helper()
@@ -30,17 +35,21 @@ func TestUserGroupObjectReportsDefaultChannelsAndWhoDisabledIt(t *testing.T) {
 	}
 	id := group["id"].(string)
 
-	updated := call("usergroups.update", url.Values{"usergroup": {id}, "channels": {"C2,C1"}})["usergroup"].(map[string]any)
-	if channels := channelsOf(updated); !slices.Equal(channels, []string{"C1", "C2"}) {
+	// C2 is archived, so it cannot be selected as a default channel.
+	if result := call("usergroups.update", url.Values{"usergroup": {id}, "channels": {"C2"}}); result["error"] != "invalid_arg_name" {
+		t.Fatalf("archived channel: %v", result)
+	}
+	updated := call("usergroups.update", url.Values{"usergroup": {id}, "channels": {"C3,C1"}})["usergroup"].(map[string]any)
+	if channels := channelsOf(updated); !slices.Equal(channels, []string{"C1", "C3"}) {
 		t.Fatalf("updated channels=%v", channels)
 	}
 	// Updating something else leaves the defaults alone.
 	renamed := call("usergroups.update", url.Values{"usergroup": {id}, "description": {"pages"}})["usergroup"].(map[string]any)
-	if channels := channelsOf(renamed); !slices.Equal(channels, []string{"C1", "C2"}) {
+	if channels := channelsOf(renamed); !slices.Equal(channels, []string{"C1", "C3"}) {
 		t.Fatalf("channels after an unrelated update=%v", channels)
 	}
 	listed := call("usergroups.list", url.Values{})["usergroups"].([]any)
-	if len(listed) != 1 || !slices.Equal(channelsOf(listed[0].(map[string]any)), []string{"C1", "C2"}) {
+	if len(listed) != 1 || !slices.Equal(channelsOf(listed[0].(map[string]any)), []string{"C1", "C3"}) {
 		t.Fatalf("usergroups.list=%v", listed)
 	}
 	if unknown := call("usergroups.update", url.Values{"usergroup": {id}, "channels": {"C404"}}); unknown["ok"] != false {
