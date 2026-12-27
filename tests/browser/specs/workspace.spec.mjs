@@ -3318,7 +3318,13 @@ test('[CANVAS-01 CANVAS-02 LIST-01 LIST-02] persisted canvases and lists survive
   await expect(editor).toContainText('Initial durable content');
   const item = editor.getByRole('checkbox', { name: 'Done' });
   await expect(item).toHaveAttribute('aria-checked', 'false');
+  await expect(item).toHaveAccessibleName('Done · Verify the launch');
+  await item.focus();
+  await page.keyboard.press('Space');
+  await expect(item).toHaveAttribute('aria-checked', 'true');
   await item.click();
+  await expect(item).toHaveAttribute('aria-checked', 'false');
+  await item.press('Enter');
   await expect(item).toHaveAttribute('aria-checked', 'true');
   await page.getByRole('button', { name: 'Save canvas' }).click();
   await expect(page.getByText('Canvas saved')).toBeVisible();
@@ -5224,20 +5230,24 @@ test('[CANVAS-02 A11Y-01] a canvas saves itself and two writers at once both kee
   const other = await context.newPage();
   await other.goto(page.url());
   const otherEditor = other.getByRole('textbox', { name: 'Canvas content' });
+  // Pause just after a separator. A remote patch must not trim that
+  // space or move the caret into the middle of a supplementary character.
+  await editor.click();
+  await page.keyboard.press((await slackModifiers(page)).documentEnd);
+  await page.keyboard.type(' ');
   await otherEditor.click();
   await other.keyboard.press((await slackModifiers(other)).documentStart);
-  await other.keyboard.type('Intro: ');
+  await other.keyboard.insertText('📝 Intro: ');
   await expect(other.locator('[data-canvas-status]')).toHaveText('Saved');
   await other.close();
 
-  await editor.click();
-  await page.keyboard.press((await slackModifiers(page)).documentEnd);
-  await page.keyboard.type(' plus my own ending');
+  await expect(editor).toContainText('📝 Intro: the first line');
+  await page.keyboard.type('plus my own ending');
   await expect(state).toHaveText('Saved');
   await expectAccessible(page);
   await page.getByRole('button', { name: 'Save canvas' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Canvas saved' })).toBeVisible();
-  await expect(editor).toHaveText('Intro: the first line, and what followed it plus my own ending');
+  await expect(editor).toHaveText('📝 Intro: the first line, and what followed it plus my own ending');
 });
 
 // A canvas keeps what it said before, and a member can put it back. Restoring

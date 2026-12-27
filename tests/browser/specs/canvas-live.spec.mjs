@@ -44,6 +44,104 @@ async function shareWithPeer(page, access) {
   await expect(page.locator('.grant')).toHaveCount(2);
 }
 
+test('[CANVAS-02] shortening a rejected draft resumes saving without a reload', async ({ browser, baseURL }) => {
+  const { context, page } = await signedIn(browser, baseURL, SESSION);
+  try {
+    await createCanvas(page, `Size limit ${Date.now()}`, 'Original');
+    const editor = page.getByRole('textbox', { name: 'Canvas content' });
+    const status = page.locator('[data-canvas-status]');
+    let posts = 0;
+    await page.route('**/app/canvases/*/text', (route) => {
+      if (route.request().method() === 'POST') {
+        posts++;
+        if (posts === 1) return route.fulfill({ status: 413, json: { error: 'too_large' } });
+        if (posts === 2) return route.fulfill({ status: 429 });
+      }
+      return route.continue();
+    });
+
+    // UTF-8 bytes exceed the limit even though the DOM character count fits.
+    await editor.evaluate((node) => {
+      node.textContent = '📝'.repeat(100001);
+      node.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await expect(status).toContainText('too long');
+    expect(posts).toBe(0);
+    await editor.fill('A smaller draft');
+    await expect(status).toContainText('copy your changes');
+    await editor.fill('Corrected');
+    await expect(status).toContainText('Trying again');
+    await expect(status).toHaveText('Saved');
+    expect(posts).toBe(3);
+    await page.reload();
+    await expect(editor).toHaveText('Corrected');
+  } finally {
+    await context.close();
+  }
+});
+
+test('[CANVAS-02] a late snapshot cannot overwrite an acknowledged edit', async ({ browser, baseURL }) => {
+  const { context, page } = await signedIn(browser, baseURL, SESSION);
+  try {
+    await createCanvas(page, `Reconnect ${Date.now()}`, 'Original');
+    const editor = page.getByRole('textbox', { name: 'Canvas content' });
+    const status = page.locator('[data-canvas-status]');
+    const snapshots = [];
+    await page.route('**/app/canvases/*/text', async (route) => {
+      if (route.request().method() !== 'GET') return route.continue();
+      const response = await route.fetch();
+      snapshots.push(() => route.fulfill({ response }));
+    });
+
+    // Simulate a stream gap. Hold the old snapshot while the edit saves,
+    // with no stream echo to restore it. A second gap marks the point at
+    // which the first response has been processed by the editor.
+    await page.evaluate(() => {
+      const stream = window.sameoldchatCanvasStream;
+      stream.close();
+      const canvas_id = document.querySelector('[data-canvas-id]').dataset.canvasId;
+      const data = JSON.stringify({ canvas_id, canvas_text: { resync: true } });
+      stream.dispatchEvent(new MessageEvent('canvas.updated', { data }));
+      stream.dispatchEvent(new MessageEvent('canvas.updated', { data }));
+    });
+    await expect.poll(() => snapshots.length).toBe(1);
+    await editor.fill('Saved while reconnecting');
+    await expect(status).toHaveText('Saved');
+    await snapshots[0]();
+    await expect.poll(() => snapshots.length).toBe(2);
+    await expect(editor).toHaveText('Saved while reconnecting');
+    await snapshots[1]();
+    await page.reload();
+    await expect(editor).toHaveText('Saved while reconnecting');
+  } finally {
+    await context.close();
+  }
+});
+
+test('[CANVAS-02 A11Y-01] Escape dismisses a mention lookup still in flight', async ({ browser, baseURL }) => {
+  const { context, page } = await signedIn(browser, baseURL, SESSION);
+  try {
+    await createCanvas(page, `Mentions ${Date.now()}`, 'Hello');
+    const editor = page.getByRole('textbox', { name: 'Canvas content' });
+    const suggestions = page.getByRole('listbox', { name: 'People to mention' });
+    let pending;
+    await page.route('**/app/mentions?q=pe', (route) => { pending = route; });
+    await editor.click();
+    await page.keyboard.press(lineEnd);
+    await page.keyboard.type(' @pe');
+    await expect.poll(() => !!pending).toBe(true);
+    await page.keyboard.press('Escape');
+    await pending.fulfill({ json: [{ id: PEER, name: 'Peer' }] });
+    await expect(page.locator('[data-canvas-status]')).toHaveText('Saved');
+    await expect(suggestions).toBeHidden();
+    await expect(editor).not.toHaveAttribute('aria-activedescendant');
+    await page.keyboard.type('e');
+    await expect(suggestions.getByRole('option', { name: /Peer/ })).toBeVisible();
+  } finally {
+    await context.close();
+  }
+});
+
 // An edit shows on every open copy of the canvas as it is made, without a
 // reload, and two people writing at once each keep their words and their
 // place: the other's text arrives around them rather than replacing theirs.
