@@ -49,9 +49,9 @@ func renderCanvasEditorMarkdown(text string, names *userNames) template.HTML {
 		},
 		Checkbox: func(checked bool) string {
 			if checked {
-				return `<span class="check done" contenteditable="false" role="checkbox" aria-checked="true" aria-label="Done" data-check>☑</span>`
+				return `<span class="check done" contenteditable="false" role="checkbox" aria-checked="true" aria-label="Done" tabindex="0" data-check>☑</span>`
 			}
-			return `<span class="check" contenteditable="false" role="checkbox" aria-checked="false" aria-label="Done" data-check>☐</span>`
+			return `<span class="check" contenteditable="false" role="checkbox" aria-checked="false" aria-label="Done" tabindex="0" data-check>☐</span>`
 		},
 	}
 	return template.HTML(domain.CanvasMarkdownHTML(text, style)) // #nosec G203 -- every stored byte is escaped by domain.CanvasMarkdownHTML; the tags are its own and this style's.

@@ -875,8 +875,9 @@ type channelCanvasData struct {
 }
 
 type canvasData struct {
-	ID    string
-	Title string
+	MarkdownLimit int
+	ID            string
+	Title         string
 	// Sections is the canvas as it is stored. A canvas with several sections
 	// used to be flattened into one blob of joined text and marked read-only,
 	// so a canvas an app created through canvases.create — which has taken
@@ -2988,11 +2989,11 @@ const canvasMarkup = `{{define "title"}}{{.Title}} · Canvas · SameOldChat{{end
 .canvas-body h3,.canvas-body h4,.canvas-body h5{margin:14px 0 4px;line-height:1.25}
 .canvas-body h3{font-size:24px}.canvas-body h4{font-size:19px}.canvas-body h5{font-size:16px}
 .canvas-editor{position:relative;display:grid;gap:10px}
-.canvas-document{min-height:160px;padding:10px 12px;border:1px solid var(--field-line);border-radius:0 0 8px 8px;background:var(--bg);outline:none}
+.canvas-document{white-space:pre-wrap;min-height:160px;padding:10px 12px;border:1px solid var(--field-line);border-radius:0 0 8px 8px;background:var(--bg);outline:none}
 .canvas-document:focus{box-shadow:0 0 0 2px color-mix(in srgb,var(--action) 45%,transparent)}
 .canvas-document:empty::before{content:"Write something, or type @ to mention someone";color:var(--muted)}
 .canvas-document .app-block{margin:0 -6px;padding:2px 6px;border-radius:6px;background:var(--hover)}
-.canvas-document .check{cursor:pointer;user-select:none}
+.canvas-document .check{cursor:pointer;user-select:none}.canvas-document .check:focus-visible{outline:2px solid currentColor;outline-offset:2px}
 .canvas-suggestions{position:absolute;z-index:5;min-width:220px;max-width:min(360px,100%);margin:0;padding:4px;list-style:none;border:1px solid var(--line);border-radius:8px;background:var(--panel-strong);box-shadow:0 8px 24px rgb(0 0 0 / .18)}
 .canvas-suggestions li{padding:6px 8px;border-radius:6px;cursor:pointer}.canvas-suggestions li[aria-selected="true"]{background:var(--action);color:var(--on-strong)}.canvas-suggestions .handle{opacity:.75}
 .canvas-editor.rich .canvas-source{display:none}
@@ -3030,7 +3031,7 @@ const canvasMarkup = `{{define "title"}}{{.Title}} · Canvas · SameOldChat{{end
 <div class="format-bar" role="toolbar" aria-label="Formatting" aria-controls="canvas-document" data-canvas-toolbar hidden><button type="button" data-command="bold" aria-label="Bold" title="Bold (Ctrl+B)"><b>B</b></button><button type="button" data-command="italic" aria-label="Italic" title="Italic (Ctrl+I)"><i>I</i></button><button type="button" data-command="strike" aria-label="Strikethrough" title="Strikethrough"><s>S</s></button><button type="button" data-command="code" aria-label="Code" title="Code">&lt;/&gt;</button><button type="button" data-command="link" aria-label="Link" title="Link">🔗</button><span class="sep" aria-hidden="true"></span><button type="button" data-command="h1" aria-label="H1 Heading 1" title="Heading 1">H1</button><button type="button" data-command="h2" aria-label="H2 Heading 2" title="Heading 2">H2</button><button type="button" data-command="h3" aria-label="H3 Heading 3" title="Heading 3">H3</button><button type="button" data-command="paragraph" aria-label="Paragraph" title="Paragraph">¶</button><span class="sep" aria-hidden="true"></span><button type="button" data-command="bullet" aria-label="Bulleted list" title="Bulleted list">•</button><button type="button" data-command="number" aria-label="1. Numbered list" title="Numbered list">1.</button><button type="button" data-command="check" aria-label="Checklist, or mark the item done" title="Checklist; in a checklist, marks the item done">☑</button><button type="button" data-command="quote" aria-label="Quote" title="Quote">❝</button><button type="button" data-command="mention" aria-label="Mention someone" title="Mention someone (@)">@</button></div>
 <div class="canvas-body canvas-document" id="canvas-document" aria-label="Canvas content" data-canvas-editor>{{range .Sections}}<div class="canvas-block{{if .App}} app-block{{end}}" id="block-{{.Position}}" data-canvas-block data-markdown="{{.Source}}"{{if .App}} title="{{.Type}} content from an app; it keeps its kind as you edit it"{{end}}>{{if eq .Heading 1}}<h3>{{.Text}}</h3>{{else if eq .Heading 2}}<h4>{{.Text}}</h4>{{else if eq .Heading 3}}<h5>{{.Text}}</h5>{{else}}{{.EditorHTML}}{{end}}</div>{{end}}</div>
 <ul class="canvas-suggestions" id="canvas-mention-list" role="listbox" aria-label="People to mention" hidden></ul>
-<details class="canvas-source"{{if .Problem}} open{{end}}><summary>Edit as markdown</summary><label for="canvas-markdown">Canvas content as markdown</label><textarea id="canvas-markdown" name="markdown" maxlength="400000">{{.Markdown}}</textarea><p class="read-only">Headings start with #, ## or ###; a blank line starts a new paragraph; mention someone as &lt;@U…&gt;.</p></details>
+<details class="canvas-source"{{if .Problem}} open{{end}}><summary>Edit as markdown</summary><label for="canvas-markdown">Canvas content as markdown</label><textarea id="canvas-markdown" name="markdown" maxlength="{{.MarkdownLimit}}">{{.Markdown}}</textarea><p class="read-only">Headings start with #, ## or ###; a blank line starts a new paragraph; mention someone as &lt;@U…&gt;.</p></details>
 <div class="actions"><button type="submit">Save canvas</button><span class="read-only" data-canvas-status role="status"></span></div>
 </form>
 {{else}}<div class="canvas-body canvas-document-view" data-canvas-view="{{.ID}}" aria-live="polite">{{range .Sections}}<div class="canvas-block" id="block-{{.Position}}">{{if eq .Heading 1}}<h3>{{.Text}}</h3>{{else if eq .Heading 2}}<h4>{{.Text}}</h4>{{else if eq .Heading 3}}<h5>{{.Text}}</h5>{{else}}{{.HTML}}{{end}}</div>{{end}}</div>{{end}}
@@ -3080,7 +3081,14 @@ const canvasMarkup = `{{define "title"}}{{.Title}} · Canvas · SameOldChat{{end
 // the caret to leave. The document always reads back as the text the ops
 // made, so no editor's view of the formatting ever rewrites another's. An
 // edit too big to carry, an op this page cannot place, or a gap in the stream
-// makes it fetch the text (/text) and replay its own unsent ops onto it.
+// makes it fetch the text (/text) and replay local operations onto it.
+// Include operations acknowledged while the snapshot was in flight. They
+// may have left the send queue after the server read the snapshot.
+// Firefox can leave the selection on the parent of a newly inserted list.
+// Identify that list before placing a caret after its first checkbox.
+// Keep spaces at a paragraph boundary while a writer pauses mid-sentence.
+// Live edits can arrive after a space but before the next word. CRDT offsets
+// count Unicode code points, while DOM text ranges count UTF-16 code units.
 const canvasEditorScript = `<script>(function(){
 var form=document.querySelector('[data-canvas-document]');if(!form)return;
 var editor=form.querySelector('[data-canvas-editor]');var source=form.querySelector('textarea[name=markdown]');var toolbar=form.querySelector('[data-canvas-toolbar]');var list=form.querySelector('#canvas-mention-list');var status=form.querySelector('[data-canvas-status]');
@@ -3102,21 +3110,21 @@ if(name==='EM'||name==='I')return around(inner,'_');
 if(name==='S'||name==='STRIKE'||name==='DEL')return around(inner,'~~');
 if(name==='A'){var href=node.getAttribute('href')||'';if(!/^(https?:\/\/|mailto:)/i.test(href)||!inner.trim())return inner;return inner===href?href:'['+inner+']('+href+')'}
 return inner}
-function tidy(text){return text.split('\n').map(function(line){return line.trim()}).join('\n').replace(/^\n+|\n+$/g,'')}
+function tidy(text){return text.replace(/^\n+|\n+$/g,'')}
 function block(node){
-if(node.nodeType===3)return node.nodeValue.trim();
+if(node.nodeType===3)return inlineNode(node);
 if(node.nodeType!==1)return '';
 var name=node.nodeName;
-if(/^H[1-6]$/.test(name)){var level=Math.min(3,Math.max(1,Number(name.charAt(1))-2));var text=inline(node).replace(/\s+/g,' ').trim();return text?new Array(level+1).join('#')+' '+text:''}
-if(name==='UL'||name==='OL'){var checklist=node.classList.contains('checklist');var count=0;return Array.prototype.map.call(node.children,function(item){if(item.nodeName!=='LI')return '';count++;var text=inline(item).replace(/\s*\n\s*/g,' ').trim();if(checklist){var box=item.querySelector('[data-check]');return '- ['+(box&&box.getAttribute('aria-checked')==='true'?'x':' ')+'] '+text}if(!text)return '';return (name==='OL'?count+'. ':'- ')+text}).filter(function(line){return line!==''}).join('\n')}
+if(/^H[1-6]$/.test(name)){var level=Math.min(3,Math.max(1,Number(name.charAt(1))-2));var text=inline(node).replace(/\s*\n\s*/g,' ');return text.trim()?new Array(level+1).join('#')+' '+text:''}
+if(name==='UL'||name==='OL'){var checklist=node.classList.contains('checklist');var count=0;return Array.prototype.map.call(node.children,function(item){if(item.nodeName!=='LI')return '';count++;var text=inline(item).replace(/\s*\n\s*/g,' ');if(checklist){var box=item.querySelector('[data-check]');return '- ['+(box&&box.getAttribute('aria-checked')==='true'?'x':' ')+'] '+text}if(!text.trim())return '';return (name==='OL'?count+'. ':'- ')+text}).filter(function(line){return line!==''}).join('\n')}
 if(name==='BLOCKQUOTE')return tidy(inline(node)).split('\n').filter(function(line){return line}).map(function(line){return '> '+line}).join('\n');
 if(name==='PRE'){var code=node.textContent.replace(/\n$/,'');return code.trim()?fence+'\n'+code+'\n'+fence:''}
 if(Array.prototype.some.call(node.childNodes,isBlock))return blocks(node);
 return tidy(inline(node))}
-function blocks(node){var parts=[];var run='';function flush(){var text=tidy(run);if(text)parts.push(text);run=''}
+function blocks(node){var parts=[];var run='';function flush(){var text=tidy(run);if(text.trim())parts.push(text);run=''}
 Array.prototype.forEach.call(node.childNodes,function(child){if(!isBlock(child)){run+=inlineNode(child);return}flush();var text=block(child);var known=initial.get(child);if(known&&known.markdown!==null&&text===known.text)text=known.markdown;if(text.trim())parts.push(text)});
 flush();return parts.join('\n\n')}
-function topParts(){var parts=[];var run='';var runNodes=[];function flush(){var text=tidy(run);if(text)parts.push({nodes:runNodes,text:text});run='';runNodes=[]}
+function topParts(){var parts=[];var run='';var runNodes=[];function flush(){var text=tidy(run);if(text.trim())parts.push({nodes:runNodes,text:text});run='';runNodes=[]}
 Array.prototype.forEach.call(editor.childNodes,function(child){if(!isBlock(child)){run+=inlineNode(child);runNodes.push(child);return}flush();var text=block(child);var known=initial.get(child);if(known&&known.markdown!==null&&text===known.text)text=known.markdown;if(text.trim())parts.push({nodes:[child],text:text})});
 flush();return parts}
 function serialize(){return topParts().map(function(part){return part.text}).join('\n\n')}
@@ -3126,32 +3134,63 @@ editor.setAttribute('contenteditable','true');editor.setAttribute('role','textbo
 form.classList.add('rich');toolbar.hidden=false;
 var replica=form.getAttribute('data-canvas-replica');var textURL=form.getAttribute('data-canvas-text-url');var csrfField=form.querySelector('input[name=_csrf]');
 var doc=window.sameoldchatCanvasText.load(JSON.parse(form.getAttribute('data-canvas-text')));
-var written=serialize();var queue=[];var sending=false;var stopped=false;var failures=0;var sendTimer=null;var afterSend=[];
+var needsSnapshot=false;var confirmed=[];var written=serialize();var queue=[];var sending=false;var stopped=false;var failures=0;var sendTimer=null;var afterSend=[];
 function say(message){if(status)status.textContent=message}
 function dirty(){return queue.length>0||serialize()!==written}
 function changed(){if(stopped)return;say('Unsaved changes');schedule(600)}
 function schedule(delay){if(stopped)return;window.clearTimeout(sendTimer);sendTimer=window.setTimeout(send,delay)}
-function capture(){var text=serialize();if(text===written)return;written=text;doc.replace(replica,text).forEach(function(op){queue.push(op)})}
+function capture(){
+var text=serialize();if(text===written)return true;
+if(new Blob([text]).size>source.maxLength){say('This canvas is too long to save. Shorten it to keep writing.');return false}
+doc.replace(replica,text).forEach(function(op){queue.push(op)});written=text;return true}
 function settle(){var waiting=afterSend;afterSend=[];waiting.forEach(function(done){done()})}
-function send(keepalive){if(stopped||sending)return;window.clearTimeout(sendTimer);capture();if(!queue.length){if(!dirty())say('Saved');settle();return}
+function send(keepalive){
+if(stopped||sending)return;
+window.clearTimeout(sendTimer);
+if(!capture()){settle();return}
+if(needsSnapshot&&!liveSyncing)resync();
+if(!queue.length){if(!dirty())say('Saved');settle();return}
 var batch=queue.slice(0,200);sending=true;var body=new URLSearchParams();body.set('_csrf',csrfField?csrfField.value:'');body.set('ops',JSON.stringify(batch));
 fetch(textURL,{method:'POST',body:body,credentials:'same-origin',keepalive:!!keepalive&&body.toString().length<60000,headers:{'Accept':'application/json'}}).then(function(response){return response.json().then(function(data){return{status:response.status,data:data}},function(){return{status:response.status,data:{}}})}).then(function(result){
-sending=false;
-if(result.status===200&&result.data&&result.data.ok){failures=0;queue.splice(0,batch.length);if(dirty()){send();return}say('Saved');settle();return}
-if(result.status>=400&&result.status<500){stopped=true;say(result.status===413?'This canvas is longer than a canvas can be, so your latest changes are not saved. Shorten it to keep writing.':'Your latest changes could not be saved. Reload the canvas to keep writing.');settle();return}
+sending=false;if(stopped)return;
+if(result.status===200&&result.data&&result.data.ok){
+failures=0;
+if(liveSyncing)confirmed=confirmed.concat(batch);
+queue.splice(0,batch.length);
+if(dirty()){send();return}
+say('Saved');settle();return
+}
+if(result.status===413){if(serialize()!==written||(queue.length>batch.length&&batch.length<200)){send();return}say('This canvas is too long to save. Shorten it or copy your changes to another canvas.');settle();return}
+if(result.status>=400&&result.status<500&&result.status!==408&&result.status!==429){stopped=true;say('Your latest changes could not be saved. Copy your changes before reloading the canvas.');settle();return}
 throw new Error('unavailable')}).catch(function(){sending=false;failures++;say('Not saved yet. Trying again shortly.');schedule([2000,5000,15000,30000][Math.min(failures,4)-1])})}
-function flush(done){afterSend.push(done);send()}
+function flush(done){if(stopped)return;afterSend.push(done);send()}
 form.addEventListener('submit',function(event){event.preventDefault();window.clearTimeout(sendTimer);flush(function(){if(!stopped&&!dirty())window.location.assign(window.location.pathname+'?notice=Canvas+saved')})});
-window.addEventListener('beforeunload',function(event){if(!stopped&&dirty()){event.preventDefault();event.returnValue=''}});
+window.addEventListener('beforeunload',function(event){if(dirty()){event.preventDefault();event.returnValue=''}});
 document.addEventListener('visibilitychange',function(){if(document.visibilityState==='hidden'&&!sending&&dirty())send(true)});
 var lastRange=null;
 document.addEventListener('selectionchange',function(){var selection=window.getSelection();if(selection.rangeCount&&editor.contains(selection.anchorNode))lastRange=selection.getRangeAt(0).cloneRange()});
-function restore(){editor.focus();if(lastRange&&editor.contains(lastRange.startContainer)){var selection=window.getSelection();selection.removeAllRanges();selection.addRange(lastRange)}}
+function restore(){var current=window.getSelection();if(document.activeElement===editor&&current.rangeCount&&editor.contains(current.anchorNode))return;editor.focus();if(lastRange&&editor.contains(lastRange.startContainer)){var selection=window.getSelection();selection.removeAllRanges();selection.addRange(lastRange)}}
 function currentBlock(){var selection=window.getSelection();if(!selection.rangeCount)return null;var node=selection.anchorNode;while(node&&node!==editor){if(node.nodeType===1&&/^(P|H[1-6]|BLOCKQUOTE|PRE|LI)$/.test(node.nodeName))return node;node=node.parentNode}return null}
-function box(checked){var item=document.createElement('span');item.className='check'+(checked?' done':'');item.setAttribute('contenteditable','false');item.setAttribute('role','checkbox');item.setAttribute('aria-checked',checked?'true':'false');item.setAttribute('aria-label','Done');item.setAttribute('data-check','');item.textContent=checked?'☑':'☐';return item}
+function box(checked){var item=document.createElement('span');item.className='check'+(checked?' done':'');item.setAttribute('contenteditable','false');item.setAttribute('role','checkbox');item.tabIndex=0;item.setAttribute('aria-checked',checked?'true':'false');item.setAttribute('aria-label','Done');item.setAttribute('data-check','');item.textContent=checked?'☑':'☐';return item}
 function toggleBox(item){var checked=item.getAttribute('aria-checked')!=='true';item.setAttribute('aria-checked',checked?'true':'false');item.classList.toggle('done',checked);item.textContent=checked?'☑':'☐';changed()}
-function normalize(){Array.prototype.forEach.call(editor.querySelectorAll('ul.checklist > li'),function(item){var boxes=item.querySelectorAll('[data-check]');if(!boxes.length)item.insertBefore(box(false),item.firstChild);for(var index=1;index<boxes.length;index++)boxes[index].remove()});Array.prototype.forEach.call(editor.querySelectorAll('[data-check]'),function(item){var owner=item.closest('li');if(!owner||!owner.parentNode.classList.contains('checklist'))item.remove()})}
-function checklist(){var current=currentBlock();var item=current&&current.closest?current.closest('li'):null;var owner=item&&item.parentNode;if(owner&&owner.classList.contains('checklist')){var existing=item.querySelector('[data-check]');if(existing)toggleBox(existing);return}if(!owner||owner.nodeName!=='UL')document.execCommand('insertUnorderedList');current=currentBlock();item=current&&current.closest?current.closest('li'):null;if(item&&item.parentNode.nodeName==='UL'){item.parentNode.classList.add('checklist');normalize()}}
+function labelChecks(root){Array.prototype.forEach.call(root.querySelectorAll('[data-check]'),function(box){
+var row=box.closest('li');if(!row)return;var label=row.textContent.replace(/^[☐☑]\s*/,'').trim();box.setAttribute('aria-label',label?'Done · '+label:'Done')
+})}
+function normalize(){Array.prototype.forEach.call(editor.querySelectorAll('ul.checklist > li'),function(item){var boxes=item.querySelectorAll('[data-check]');if(!boxes.length)item.insertBefore(box(false),item.firstChild);for(var index=1;index<boxes.length;index++)boxes[index].remove()});Array.prototype.forEach.call(editor.querySelectorAll('[data-check]'),function(item){var owner=item.closest('li');if(!owner||!owner.parentNode.classList.contains('checklist'))item.remove()});labelChecks(editor)}
+function checklist(){
+var current=currentBlock();var item=current&&current.closest('li');var owner=item&&item.parentNode;
+if(owner&&owner.classList.contains('checklist')){var existing=item.querySelector('[data-check]');if(existing)toggleBox(existing);return}
+if(!owner||owner.nodeName!=='UL'){
+var before=new Set(editor.querySelectorAll('ul'));
+document.execCommand('insertUnorderedList');
+current=currentBlock();item=current&&current.closest('li');owner=item&&item.parentNode;
+if(!owner||owner.nodeName!=='UL'){
+owner=Array.from(editor.querySelectorAll('ul')).find(function(list){return !before.has(list)});
+item=owner&&owner.querySelector('li')
+}}
+if(!item)return;
+owner.classList.add('checklist');normalize();
+if(!inline(item).trim())window.getSelection().collapse(item,1)}
 function code(){var selection=window.getSelection();if(!selection.rangeCount)return;var range=selection.getRangeAt(0);var inside=range.startContainer.parentNode&&range.startContainer.parentNode.closest?range.startContainer.parentNode.closest('code'):null;if(inside&&editor.contains(inside)){inside.replaceWith(document.createTextNode(inside.textContent));return}var element=document.createElement('code');element.textContent=range.toString()||'code';range.deleteContents();range.insertNode(element);var after=document.createRange();after.selectNodeContents(element);selection.removeAllRanges();selection.addRange(after)}
 function toggleBlock(tag){var current=currentBlock();document.execCommand('formatBlock',false,current&&current.nodeName===tag?'P':tag)}
 function command(kind){restore();
@@ -3176,21 +3215,24 @@ editor.addEventListener('drop',function(event){event.preventDefault()});
 var options=[];var active=-1;var timer=null;var serial=0;
 function pageZoom(){var zoom=parseFloat(getComputedStyle(document.documentElement).zoom);return zoom>0?zoom:1}
 function mentionAtCaret(){var selection=window.getSelection();if(!selection.rangeCount||!selection.isCollapsed)return null;var node=selection.anchorNode;if(!node||node.nodeType!==3||!editor.contains(node))return null;var before=node.nodeValue.slice(0,selection.anchorOffset);var match=before.match(/(^|[\s (])@([^\s @<>]{0,40})$/);if(!match)return null;return{node:node,start:selection.anchorOffset-match[2].length-1,end:selection.anchorOffset,query:match[2]}}
-function hide(){list.hidden=true;list.textContent='';options=[];active=-1;editor.removeAttribute('aria-activedescendant')}
+function hide(){serial++;window.clearTimeout(timer);list.hidden=true;list.textContent='';options=[];active=-1;editor.removeAttribute('aria-activedescendant')}
 function place(found){var range=document.createRange();range.setStart(found.node,found.start);range.setEnd(found.node,found.end);var rect=range.getBoundingClientRect();var frame=form.getBoundingClientRect();var zoom=pageZoom();list.style.left=Math.max(0,(rect.left-frame.left)/zoom)+'px';list.style.top=((rect.bottom-frame.top)/zoom+4)+'px'}
 function show(people,found){options=people.slice(0,8);list.textContent='';if(!options.length){hide();return}options.forEach(function(person,index){var item=document.createElement('li');item.id='canvas-mention-'+index;item.setAttribute('role','option');item.setAttribute('aria-selected',index===0?'true':'false');var name=document.createElement('span');name.textContent=person.real||person.name;item.appendChild(name);var handle=person.display||person.name;if(handle&&handle!==(person.real||person.name)){var extra=document.createElement('span');extra.className='handle';extra.textContent=' @'+handle;item.appendChild(extra)}item.addEventListener('mousedown',function(event){event.preventDefault();choose(index)});list.appendChild(item)});active=0;list.hidden=false;editor.setAttribute('aria-activedescendant','canvas-mention-0');place(found)}
-function look(){var found=mentionAtCaret();if(!found){hide();return}window.clearTimeout(timer);timer=window.setTimeout(function(){var mine=++serial;fetch('/app/mentions?q='+encodeURIComponent(found.query),{credentials:'same-origin',headers:{'Accept':'application/json'}}).then(function(response){return response.ok?response.json():[]}).then(function(people){if(mine!==serial)return;var still=mentionAtCaret();if(!still){hide();return}show(Array.isArray(people)?people.filter(function(person){return !person.bot}):[],still)}).catch(hide)},120)}
+function look(){hide();var found=mentionAtCaret();if(!found)return;var mine=serial;timer=window.setTimeout(function(){fetch('/app/mentions?q='+encodeURIComponent(found.query),{credentials:'same-origin',headers:{'Accept':'application/json'}}).then(function(response){return response.ok?response.json():[]}).then(function(people){if(mine!==serial)return;var still=mentionAtCaret();if(!still||still.query!==found.query||document.activeElement!==editor){hide();return}show(Array.isArray(people)?people.filter(function(person){return !person.bot}):[],still)}).catch(function(){if(mine===serial)hide()})},120)}
 function move(step){if(!options.length)return;active=(active+step+options.length)%options.length;Array.prototype.forEach.call(list.children,function(item,index){item.setAttribute('aria-selected',index===active?'true':'false')});editor.setAttribute('aria-activedescendant','canvas-mention-'+active)}
 function choose(index){var person=options[index];var found=mentionAtCaret();if(!person||!found){hide();return}var range=document.createRange();range.setStart(found.node,found.start);range.setEnd(found.node,found.end);range.deleteContents();var pill=document.createElement('span');pill.className='canvas-mention';pill.setAttribute('contenteditable','false');pill.setAttribute('data-entity','<@'+person.id+'>');pill.textContent='@'+(person.display||person.name||person.real);var space=document.createTextNode(' ');range.insertNode(space);range.insertNode(pill);var after=document.createRange();after.setStart(space,1);after.collapse(true);var selection=window.getSelection();selection.removeAllRanges();selection.addRange(after);hide();changed()}
+labelChecks(editor);
 editor.addEventListener('keydown',function(event){
-if(!list.hidden){if(event.key==='ArrowDown'){event.preventDefault();move(1);return}if(event.key==='ArrowUp'){event.preventDefault();move(-1);return}if(event.key==='Enter'||event.key==='Tab'){event.preventDefault();choose(active);return}if(event.key==='Escape'){event.preventDefault();hide();return}}
+if(event.target.hasAttribute('data-check')&&(event.key===' '||event.key==='Enter')){event.preventDefault();if(!event.repeat)toggleBox(event.target);return}
+if(event.key==='Escape'){if(!list.hidden)event.preventDefault();hide();return}
+if(!list.hidden){if(event.key==='ArrowDown'){event.preventDefault();move(1);return}if(event.key==='ArrowUp'){event.preventDefault();move(-1);return}if(event.key==='Enter'||event.key==='Tab'){event.preventDefault();choose(active);return}}
 var primary=event.ctrlKey||event.metaKey;
 if(primary&&(event.key==='Enter'||event.key==='s'||event.key==='S')){event.preventDefault();form.requestSubmit()}});
 editor.addEventListener('input',function(){normalize();look();changed()});
 editor.addEventListener('blur',function(){window.setTimeout(function(){if(document.activeElement!==editor)hide()},150)});
 var canvasID=form.getAttribute('data-canvas-id');var blocksURL=form.getAttribute('data-canvas-blocks-url');var liveSyncing=false;var liveDeferred=[];var liveBuffer=[];var liveAttempts=0;
 function plainBlock(markdown){var part=document.createElement('div');part.className='canvas-block';part.setAttribute('data-canvas-block','');part.setAttribute('data-markdown',markdown);var body=document.createElement('p');markdown.split('\n').forEach(function(line,index){if(index)body.appendChild(document.createElement('br'));if(line)body.appendChild(document.createTextNode(line))});part.appendChild(body);initial.set(part,{text:block(part),markdown:markdown});return part}
-function renderedBlock(view){var part=document.createElement('div');part.className='canvas-block';part.setAttribute('data-canvas-block','');part.setAttribute('data-markdown',view.markdown);if(view.heading>0){var heading=document.createElement('h'+(view.heading+2));heading.textContent=view.text;part.appendChild(heading)}else{part.innerHTML=view.html}initial.set(part,{text:block(part),markdown:view.markdown});return part}
+function renderedBlock(view){var part=document.createElement('div');part.className='canvas-block';part.setAttribute('data-canvas-block','');part.setAttribute('data-markdown',view.markdown);if(view.heading>0){var heading=document.createElement('h'+(view.heading+2));heading.textContent=view.text;part.appendChild(heading)}else{part.innerHTML=view.html}labelChecks(part);initial.set(part,{text:block(part),markdown:view.markdown});return part}
 function holdsSelection(nodes){var selection=window.getSelection();if(!selection.rangeCount)return false;var anchor=selection.anchorNode;var focus=selection.focusNode;return nodes.some(function(node){return node.contains(anchor)||node.contains(focus)})}
 function caretOffset(nodes){var selection=window.getSelection();if(!nodes.length||!holdsSelection(nodes))return -1;var range=document.createRange();range.setStartBefore(nodes[0]);try{range.setEnd(selection.focusNode,selection.focusOffset)}catch(error){return -1}return range.toString().length}
 function placeCaret(node,offset){var walker=document.createTreeWalker(node,NodeFilter.SHOW_TEXT);var text=null;var last=null;while((text=walker.nextNode())){last=text;if(offset<=text.nodeValue.length)break;offset-=text.nodeValue.length}var range=document.createRange();if(text)range.setStart(text,offset);else if(last)range.setStart(last,last.nodeValue.length);else range.setStart(node,0);range.collapse(true);var selection=window.getSelection();selection.removeAllRanges();selection.addRange(range)}
@@ -3219,13 +3261,42 @@ if(holdsSelection([part])){if(liveDeferred.indexOf(part)<0)liveDeferred.push(par
 var before=serialize();var made=part.liveBlocks.map(renderedBlock);made.forEach(function(view){editor.insertBefore(view,part)});part.remove();
 if(serialize()!==before){editor.insertBefore(part,made[0]);made.forEach(function(view){view.remove()})}redrawn()}
 document.addEventListener('selectionchange',function(){if(!liveDeferred.length)return;var waiting=liveDeferred;liveDeferred=[];waiting.forEach(swap)});
-function resync(){if(liveSyncing||stopped)return;liveSyncing=true;var again=false;capture();
-fetch(textURL,{credentials:'same-origin',headers:{'Accept':'application/json'}}).then(function(response){if(!response.ok)throw new Error('unavailable');return response.json()}).then(function(data){capture();var held=holdCaret();var fresh=window.sameoldchatCanvasText.load(JSON.parse(data.text_state||'[]'));queue.forEach(function(op){fresh.apply(op)});
+function resync(){
+if(liveSyncing||stopped)return;
+if(!capture()){needsSnapshot=true;return}
+needsSnapshot=false;liveSyncing=true;confirmed=[];var again=false;
+fetch(textURL,{credentials:'same-origin',headers:{'Accept':'application/json'}}).then(function(response){
+if(!response.ok)throw new Error('unavailable');
+return response.json()
+}).then(function(data){
+if(stopped)return;
+if(!capture()){needsSnapshot=true;return}
+var held=holdCaret();
+var fresh=window.sameoldchatCanvasText.load(JSON.parse(data.text_state||'[]'));
+confirmed.concat(queue).forEach(function(op){fresh.apply(op)});
+liveBuffer.forEach(function(change){
+if(change.resync||!Array.isArray(change.ops)){again=true;return}
+change.ops.forEach(function(op){fresh.apply(op)})
+});
 if(fresh.pendingCount()>0)throw new Error('out of step');
-var buffered=liveBuffer;liveBuffer=[];buffered.forEach(function(change){if(change.resync||!Array.isArray(change.ops)){again=true;return}change.ops.forEach(function(op){fresh.apply(op)})});
-if(fresh.pendingCount()>0)again=true;doc=fresh;if(reconcile())putCaret(held);liveAttempts=again?liveAttempts+1:0;if(liveAttempts>3)throw new Error('out of step')}).catch(function(){stopped=true;again=false;say('This canvas changed in a way this page cannot follow. Reload the canvas to keep writing.')}).finally(function(){liveSyncing=false;if(again)resync()})}
-function receive(change){if(stopped||!change)return;if(liveSyncing){liveBuffer.push(change);return}if(change.resync||!Array.isArray(change.ops)){resync();return}
-capture();var held=holdCaret();try{change.ops.forEach(function(op){doc.apply(op)})}catch(error){resync();return}
+if(again&&liveAttempts>=3)throw new Error('out of step');
+liveAttempts=again?liveAttempts+1:0;
+doc=fresh;if(reconcile())putCaret(held)
+}).catch(function(){
+again=false;needsSnapshot=true;
+if(stopped)return;
+if(++liveAttempts<=3){
+say('Reconnecting to the canvas…');
+window.setTimeout(function(){if(needsSnapshot)resync()},liveAttempts*1000);
+return
+}
+stopped=true;say('The canvas could not reconnect. Copy any unsaved changes before reloading.')
+}).finally(function(){
+confirmed=[];liveBuffer=[];liveSyncing=false;
+if(again)resync();else if(!needsSnapshot&&!stopped&&!dirty())say('Saved')
+})}
+function receive(change){if(stopped)return;if(!change)change={resync:true};if(liveSyncing){liveBuffer.push(change);return}if(needsSnapshot||change.resync||!Array.isArray(change.ops)){resync();return}
+if(!capture()){needsSnapshot=true;return}var held=holdCaret();try{change.ops.forEach(function(op){doc.apply(op)})}catch(error){resync();return}
 if(doc.pendingCount()>0){resync();return}if(reconcile())putCaret(held);if(queue.length&&!sending)schedule(600)}
 function visibleText(node){return Array.from(node.textContent.replace(/ /g,' ').replace(/​/g,''))}
 function alignment(markdown,visible){var source=Array.from(markdown);var map=[];var index=0;for(var position=0;position<visible.length;position++){var at=index;while(at<source.length&&source[at]!==visible[position])at++;if(at<source.length){map.push(at);index=at+1}else map.push(Math.min(index,source.length))}map.push(source.length);return map}
@@ -3238,12 +3309,12 @@ function holdEnd(node,at){if(!editor.contains(node))return null;var position=pos
 function holdCaret(){var selection=window.getSelection();if(!selection.rangeCount||!editor.contains(selection.focusNode))return null;var focus=holdEnd(selection.focusNode,selection.focusOffset);if(!focus)return null;return{focus:focus,anchor:selection.isCollapsed?focus:holdEnd(selection.anchorNode,selection.anchorOffset)||focus}}
 function endAt(held){if(held.start){var first=topParts()[0];if(!first||first.nodes[0].nodeType!==1)return null;var walker=document.createTreeWalker(first.nodes[0],NodeFilter.SHOW_TEXT);var text=walker.nextNode();return text?{node:text,offset:0}:{node:first.nodes[0],offset:0}}return held.id?spot(held.id):null}
 function putCaret(held){if(!held)return;var focus=endAt(held.focus);var anchor=held.anchor===held.focus?focus:endAt(held.anchor);if(!focus||!anchor)return;window.getSelection().setBaseAndExtent(anchor.node,anchor.offset,focus.node,focus.offset)}
-function caretID(){var selection=window.getSelection();if(!selection.rangeCount||!editor.contains(selection.focusNode))return null;capture();var caret=idFor(selection.focusNode,selection.focusOffset);if(!caret)return null;
+function caretID(){var selection=window.getSelection();if(!selection.rangeCount||!editor.contains(selection.focusNode))return null;if(!capture())return null;var caret=idFor(selection.focusNode,selection.focusOffset);if(!caret)return null;
 var anchor=selection.isCollapsed||!editor.contains(selection.anchorNode)?null:idFor(selection.anchorNode,selection.anchorOffset);if(anchor&&anchor.r===caret.r&&anchor.c===caret.c)anchor=null;return{caret:caret,anchor:anchor}}
 function spot(id){var position=doc.positionOf(id);if(position<0)return null;var caret=position+1;var parts=topParts();var offset=0;
 for(var index=0;index<parts.length;index++){var part=parts[index];var length=Array.from(part.text).length;if(caret<=offset+length){var block=part.nodes[0];if(block.nodeType!==1)return null;var inBlock=Math.max(0,caret-offset);
 var map=alignment(part.text,visibleText(block));var shown=0;while(shown<map.length-1&&map[shown]<inBlock)shown++;
-var walker=document.createTreeWalker(block,NodeFilter.SHOW_TEXT);var text=null;var last=null;var left=shown;while((text=walker.nextNode())){last=text;if(left<=text.nodeValue.length)break;left-=text.nodeValue.length}
+var walker=document.createTreeWalker(block,NodeFilter.SHOW_TEXT);var text=null;var last=null;var left=shown;while((text=walker.nextNode())){last=text;var points=visibleText(text);if(left<=points.length){left=points.slice(0,left).join('').length;break}left-=points.length}
 if(text)return{block:block,node:text,offset:left};if(last)return{block:block,node:last,offset:last.nodeValue.length};return{block:block,node:block,offset:0}}offset+=length+2}return null}
 function frameOf(rect){var frame=form.getBoundingClientRect();var zoom=pageZoom();return{left:(rect.left-frame.left)/zoom,top:(rect.top-frame.top)/zoom,width:rect.width/zoom,height:rect.height/zoom}}
 function point(id){var at=spot(id);if(!at)return null;var range=document.createRange();range.setStart(at.node,at.offset);range.collapse(true);
@@ -3258,7 +3329,7 @@ window.addEventListener('resize',function(){redrawn()});
 window.sameoldchatCanvasEditor={cursor:caretID,point:point,stretch:stretch,layer:caretLayer};
 document.addEventListener('selectionchange',function(){var selection=window.getSelection();if(selection.rangeCount&&editor.contains(selection.focusNode))document.dispatchEvent(new Event('sameoldchat-canvas-caret'))});
 var liveStream=window.sameoldchatCanvasStream;if(liveStream&&canvasID){['canvas.updated','canvas.restored'].forEach(function(topic){liveStream.addEventListener(topic,function(event){var data=null;try{data=JSON.parse(event.data||'null')}catch(error){return}if(data&&data.canvas_id===canvasID)receive(data.canvas_text)})})}
-var target=window.location.hash?document.querySelector(window.location.hash):null;if(target&&target.classList&&target.classList.contains('canvas-block'))target.scrollIntoView({block:'center'});
+var target=window.location.hash?document.getElementById(window.location.hash.slice(1)):null;if(target&&target.classList&&target.classList.contains('canvas-block'))target.scrollIntoView({block:'center'});
 })();</script>`
 
 // canvasStreamScript opens the canvas page's one live stream, which the
@@ -9510,7 +9581,7 @@ func (h Handler) renderCanvas(w http.ResponseWriter, r *http.Request, principal 
 			replica = ""
 		}
 	}
-	h.writeLivePage(w, head, canvasTemplate, canvasData{TextState: value.TextState, Replica: replica, Comments: comments, Revisions: revisions, Grants: grants, ShareTargets: shareTargets, CanShare: owner && principal.HasScope(auth.ScopeCanvasesWrite), SharePath: "/app/canvases/" + url.PathEscape(string(value.ID)), ShareNoun: "canvas", ID: string(value.ID), Title: value.Title, Sections: sections, Version: value.Version, Markdown: markdown, Problem: draft.Problem, UpdatedAt: value.UpdatedAt.UTC().Format(time.RFC3339Nano), CSRFToken: csrf, CanWrite: canEdit && readable, CanDelete: owner && principal.HasScope(auth.ScopeCanvasesWrite), ReadOnlyReason: readOnlyReason, Notice: strings.TrimSpace(r.URL.Query().Get("notice"))}, status, "canvas rendering unavailable")
+	h.writeLivePage(w, head, canvasTemplate, canvasData{MarkdownLimit: domain.CanvasMarkdownLimit, TextState: value.TextState, Replica: replica, Comments: comments, Revisions: revisions, Grants: grants, ShareTargets: shareTargets, CanShare: owner && principal.HasScope(auth.ScopeCanvasesWrite), SharePath: "/app/canvases/" + url.PathEscape(string(value.ID)), ShareNoun: "canvas", ID: string(value.ID), Title: value.Title, Sections: sections, Version: value.Version, Markdown: markdown, Problem: draft.Problem, UpdatedAt: value.UpdatedAt.UTC().Format(time.RFC3339Nano), CSRFToken: csrf, CanWrite: canEdit && readable, CanDelete: owner && principal.HasScope(auth.ScopeCanvasesWrite), ReadOnlyReason: readOnlyReason, Notice: strings.TrimSpace(r.URL.Query().Get("notice"))}, status, "canvas rendering unavailable")
 }
 
 // documentSharing builds the sharing list and, for the owner, the people and
@@ -11495,6 +11566,10 @@ func (h Handler) joinConversation(w http.ResponseWriter, r *http.Request) {
 	channel := h.requestChannel(r)
 	if _, err := h.Messages.JoinConversation(r.Context(), principal.WorkspaceID, principal.UserID, channel); err != nil {
 		switch {
+		case errors.Is(err, domain.ErrBarrieredFromMember):
+			h.writeMutationError(w, r, http.StatusForbidden, "Workspace policy prevents you from joining", "You can’t share a channel with one or more members.")
+		case errors.Is(err, domain.ErrUserIsRestricted), errors.Is(err, domain.ErrUserIsUltraRestricted):
+			h.writeMutationError(w, r, http.StatusForbidden, "Guests need an invitation", "Ask a channel member to invite you.")
 		case errors.Is(err, store.ErrNotFound):
 			h.writeMutationError(w, r, http.StatusNotFound, "That channel is not available", "Only a public channel you can see may be joined.")
 		default:

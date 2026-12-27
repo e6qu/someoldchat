@@ -5409,157 +5409,6 @@ func (m Messages) Conversations(ctx context.Context, workspaceID domain.Workspac
 	return page, nil
 }
 
-// barrierSeparates reports whether an information barrier stops any two of the
-// named members from reaching each other. A barrier that is stored and never
-// consulted is a setting an administrator believes in and the product ignores,
-// which is worse than not offering it.
-//
-// The read is deliberately direct rather than cached: a workspace holds a
-// handful of barriers, the groups are small, and a stale cache here would let
-// through exactly the contact the barrier exists to stop.
-func (m Messages) barrierSeparates(ctx context.Context, workspaceID domain.WorkspaceID, members []domain.UserID, subject domain.BarrierSubject) (bool, error) {
-	return m.barrierSeparatesMatching(ctx, workspaceID, members, func(subjects []domain.BarrierSubject) bool {
-		return slices.Contains(subjects, subject)
-	})
-}
-
-// anyBarrierSeparates reports whether any barrier at all, whatever its restricted
-// subjects, separates two of the named members. Sharing a channel and appearing
-// in each other's search are contact between the groups just as a direct message
-// is, but Slack expresses no per-subject toggle for them — a barrier between the
-// groups keeps them apart everywhere — so they are gated on the barrier's mere
-// existence rather than on the im/mpim/call subject set an administrator picked.
-func (m Messages) anyBarrierSeparates(ctx context.Context, workspaceID domain.WorkspaceID, members []domain.UserID) (bool, error) {
-	return m.barrierSeparatesMatching(ctx, workspaceID, members, func([]domain.BarrierSubject) bool { return true })
-}
-
-// barrieredMembers is every member an information barrier keeps away from actor,
-// in either direction: a barrier separates its primary group from each group it
-// is barriered from, and the wall stands both ways, so a member of one cannot
-// share a channel with or see a member of the other. It reads the workspace's
-// barriers directly for the same reason barrierSeparates does — a stale answer
-// would let through exactly the contact the barrier exists to stop. It returns an
-// empty set when no barrier touches actor, which is the common case.
-func (m Messages) barrieredMembers(ctx context.Context, workspaceID domain.WorkspaceID, actor domain.UserID) (map[domain.UserID]struct{}, error) {
-	page, err := m.Store.ListBarriers(ctx, workspaceID, domain.PageRequest{Limit: barrierReadCeiling})
-	if err != nil {
-		return nil, err
-	}
-	result := make(map[domain.UserID]struct{})
-	inGroup := func(groupID domain.UserGroupID) (bool, error) {
-		group, err := m.Store.GetUserGroup(ctx, workspaceID, groupID)
-		if errors.Is(err, store.ErrNotFound) {
-			return false, nil
-		}
-		if err != nil {
-			return false, err
-		}
-		return slices.Contains(group.Users, actor), nil
-	}
-	addGroup := func(groupID domain.UserGroupID) error {
-		group, err := m.Store.GetUserGroup(ctx, workspaceID, groupID)
-		if errors.Is(err, store.ErrNotFound) {
-			return nil
-		}
-		if err != nil {
-			return err
-		}
-		for _, member := range group.Users {
-			if member != actor {
-				result[member] = struct{}{}
-			}
-		}
-		return nil
-	}
-	for _, barrier := range page.Barriers {
-		primary, err := inGroup(barrier.PrimaryGroupID)
-		if err != nil {
-			return nil, err
-		}
-		if primary {
-			for _, group := range barrier.BarrieredFromIDs {
-				if err := addGroup(group); err != nil {
-					return nil, err
-				}
-			}
-			continue
-		}
-		for _, group := range barrier.BarrieredFromIDs {
-			member, err := inGroup(group)
-			if err != nil {
-				return nil, err
-			}
-			if member {
-				if err := addGroup(barrier.PrimaryGroupID); err != nil {
-					return nil, err
-				}
-				break
-			}
-		}
-	}
-	return result, nil
-}
-
-func (m Messages) barrierSeparatesMatching(ctx context.Context, workspaceID domain.WorkspaceID, members []domain.UserID, matches func([]domain.BarrierSubject) bool) (bool, error) {
-	if len(members) < 2 {
-		return false, nil
-	}
-	page, err := m.Store.ListBarriers(ctx, workspaceID, domain.PageRequest{Limit: barrierReadCeiling})
-	if err != nil {
-		return false, err
-	}
-	present := make(map[domain.UserID]struct{}, len(members))
-	for _, member := range members {
-		present[member] = struct{}{}
-	}
-	for _, barrier := range page.Barriers {
-		if !matches(barrier.Subjects) {
-			continue
-		}
-		primary, err := m.groupHolds(ctx, workspaceID, barrier.PrimaryGroupID, present)
-		if err != nil {
-			return false, err
-		}
-		if !primary {
-			continue
-		}
-		for _, group := range barrier.BarrieredFromIDs {
-			barriered, err := m.groupHolds(ctx, workspaceID, group, present)
-			if err != nil {
-				return false, err
-			}
-			if barriered {
-				return true, nil
-			}
-		}
-	}
-	return false, nil
-}
-
-// barrierReadCeiling bounds the barriers one check reads. A workspace with more
-// than this many is beyond what this check was designed for, and answering from
-// a partial list would silently let contact through.
-const barrierReadCeiling = 200
-
-func (m Messages) groupHolds(ctx context.Context, workspaceID domain.WorkspaceID, groupID domain.UserGroupID, members map[domain.UserID]struct{}) (bool, error) {
-	group, err := m.Store.GetUserGroup(ctx, workspaceID, groupID)
-	if err != nil {
-		// A barrier naming a group that has gone is not a reason to allow
-		// contact the barrier was built to stop, but it is also not this
-		// caller's failure to report. It holds nobody, so it separates nobody.
-		if errors.Is(err, store.ErrNotFound) {
-			return false, nil
-		}
-		return false, err
-	}
-	for _, member := range group.Users {
-		if _, present := members[member]; present {
-			return true, nil
-		}
-	}
-	return false, nil
-}
-
 // OpenConversation opens the direct conversation between the caller and users,
 // creating it if it does not exist. Naming only the caller opens their self-DM.
 // The result reports whether the conversation was already open for the caller,
@@ -6027,6 +5876,13 @@ func (m Messages) JoinConversation(ctx context.Context, workspaceID domain.Works
 	if conversation.Kind.OrPublic() != domain.ConversationTypePublic {
 		return domain.Conversation{}, store.ErrNotFound
 	}
+	admission, err := m.channelAdmission(ctx, workspaceID, conversationID)
+	if err != nil {
+		return domain.Conversation{}, err
+	}
+	if !admission.admit(userID) {
+		return domain.Conversation{}, domain.ErrBarrieredFromMember
+	}
 	event, err := newEvent(workspaceID, userID, events.NewPayload(
 		"conversation.member_added",
 		events.String("channel_id", string(conversationID)),
@@ -6086,15 +5942,10 @@ func (m Messages) inviteConversationMembersWithOptions(ctx context.Context, work
 	// barriered from anyone already here — or from another invitee admitted in the
 	// same request — is refused. The current members are read once; the set grows
 	// as invitees are admitted so two barriered people cannot slip in together.
-	memberPage, err := m.Store.ListConversationMembers(ctx, conversationID, domain.PageRequest{Limit: barrierReadCeiling})
+	admission, err := m.channelAdmission(ctx, workspaceID, conversationID)
 	if err != nil {
 		return conversationInviteResult{}, err
 	}
-	channelMembers := make(map[domain.UserID]struct{}, len(memberPage.Users)+len(users))
-	for _, member := range memberPage.Users {
-		channelMembers[member.ID] = struct{}{}
-	}
-
 	result := conversationInviteResult{Conversation: conversation}
 	seen := make(map[domain.UserID]struct{}, len(users))
 	valid := make([]domain.UserID, 0, len(users))
@@ -6125,22 +5976,10 @@ func (m Messages) inviteConversationMembersWithOptions(ctx context.Context, work
 			result.Failures = append(result.Failures, conversationInviteFailure{UserID: targetID, Reason: conversationInviteAlreadyInChannel})
 			continue
 		}
-		barriered, barrierErr := m.barrieredMembers(ctx, workspaceID, targetID)
-		if barrierErr != nil {
-			return conversationInviteResult{}, barrierErr
-		}
-		separated := false
-		for id := range barriered {
-			if _, here := channelMembers[id]; here {
-				separated = true
-				break
-			}
-		}
-		if separated {
+		if !admission.admit(targetID) {
 			result.Failures = append(result.Failures, conversationInviteFailure{UserID: targetID, Reason: conversationInviteBarriered})
 			continue
 		}
-		channelMembers[targetID] = struct{}{}
 		valid = append(valid, targetID)
 	}
 	if len(valid) == 0 || (!force && len(result.Failures) != 0) {
@@ -6660,23 +6499,17 @@ func (m Messages) AddUserGroupChannels(ctx context.Context, workspaceID domain.W
 	if err != nil {
 		return err
 	}
-	add, err := normalizeUserGroupChannels(channels)
-	if err != nil || len(add) == 0 {
-		return domain.ErrInvalidUserGroup
+	add, err := m.userGroupDefaultChannels(ctx, workspaceID, channels)
+	if err != nil {
+		return err
 	}
-	// A default channel list that names a conversation from another workspace, or
-	// none at all, is stored and rendered as though it were real. Every sibling
-	// that persists a conversation identifier proves it first.
-	for _, channelID := range add {
-		conversation, err := m.Store.GetConversation(ctx, channelID)
-		if err != nil || conversation.WorkspaceID != workspaceID {
-			return store.ErrNotFound
-		}
+	if len(add) == 0 {
+		return domain.ErrInvalidUserGroup
 	}
 	combined := append(append([]domain.ConversationID(nil), value.Channels...), add...)
 	combined, err = normalizeUserGroupChannels(combined)
-	if err != nil {
-		return err
+	if err != nil || len(combined) > domain.MaxUserGroupDefaultChannels {
+		return domain.ErrInvalidUserGroup
 	}
 	snapshot := value
 	snapshot.Channels = combined
@@ -6912,25 +6745,14 @@ func (m Messages) adminInviteConversationMembers(ctx context.Context, workspaceI
 	// from anyone already in the channel, or from another member added in the same
 	// request, would put the separated groups in one room, which is the contact
 	// the barrier exists to stop.
-	memberPage, err := m.Store.ListConversationMembers(ctx, conversationID, domain.PageRequest{Limit: barrierReadCeiling})
+	admission, err := m.channelAdmission(ctx, workspaceID, conversationID)
 	if err != nil {
 		return domain.Conversation{}, err
 	}
-	channelMembers := make(map[domain.UserID]struct{}, len(memberPage.Users)+len(normalized))
-	for _, member := range memberPage.Users {
-		channelMembers[member.ID] = struct{}{}
-	}
 	for _, targetID := range normalized {
-		barriered, err := m.barrieredMembers(ctx, workspaceID, targetID)
-		if err != nil {
-			return domain.Conversation{}, err
+		if !admission.admit(targetID) {
+			return domain.Conversation{}, domain.ErrBarrieredFromMember
 		}
-		for id := range barriered {
-			if _, here := channelMembers[id]; here {
-				return domain.Conversation{}, domain.ErrBarrieredFromMember
-			}
-		}
-		channelMembers[targetID] = struct{}{}
 	}
 	event, err := newEvent(workspaceID, userID, events.NewPayload("conversation.members_invited", events.String("channel_id", string(conversationID)), events.Strings("user_ids", userIDStrings(normalized))), time.Now().UTC())
 	if err != nil {
@@ -8382,17 +8204,25 @@ func normalizeUserGroupUsers(values []domain.UserID) ([]domain.UserID, error) {
 //
 // The reads below stay at member authority: a directory of groups and their
 // members is ordinary workspace information, and @-mentioning a group needs it.
-// userGroupDefaultChannels validates the default channels usergroups.create
-// and usergroups.update accept: each must be a conversation of this workspace.
+
 func (m Messages) userGroupDefaultChannels(ctx context.Context, workspaceID domain.WorkspaceID, channels []domain.ConversationID) ([]domain.ConversationID, error) {
 	normalized, err := normalizeUserGroupChannels(channels)
 	if err != nil {
 		return nil, err
 	}
+	if len(normalized) > domain.MaxUserGroupDefaultChannels {
+		return nil, domain.ErrInvalidUserGroup
+	}
 	for _, channelID := range normalized {
 		conversation, err := m.Store.GetConversation(ctx, channelID)
-		if err != nil || conversation.WorkspaceID != workspaceID {
+		if err != nil {
+			return nil, err
+		}
+		if conversation.WorkspaceID != workspaceID {
 			return nil, store.ErrNotFound
+		}
+		if conversation.IsDirectOrGroup() || conversation.Archived {
+			return nil, domain.ErrInvalidUserGroup
 		}
 	}
 	return normalized, nil
@@ -8583,12 +8413,18 @@ func (m Messages) SetUserGroupUsers(ctx context.Context, workspaceID domain.Work
 	// A member who is not in the workspace is Slack's invalid_users. It was
 	// reported as the group not being found, naming the wrong missing thing.
 	for _, userID := range normalized {
-		user, getErr := m.Store.GetUser(ctx, userID)
-		if getErr != nil || user.WorkspaceID != workspaceID || user.Deleted {
+		membership, err := m.groupCandidate(ctx, workspaceID, userID)
+		if errors.Is(err, domain.ErrUserNotFound) {
 			return domain.UserGroup{}, domain.ErrInvalidUserGroupUsers
 		}
-		if _, getErr = m.Store.GetWorkspaceMembership(ctx, workspaceID, userID); getErr != nil {
-			return domain.UserGroup{}, domain.ErrInvalidUserGroupUsers
+		if err != nil {
+			return domain.UserGroup{}, err
+		}
+		if membership.UltraRestricted {
+			return domain.UserGroup{}, domain.ErrSingleChannelGroupMember
+		}
+		if membership.Guest() {
+			return domain.UserGroup{}, domain.ErrIneligibleGroupMember
 		}
 	}
 	snapshot := previous

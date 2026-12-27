@@ -316,12 +316,25 @@ func (m Messages) changeUserGroupUsers(ctx context.Context, workspaceID domain.W
 // organizationMember is the membership of an active member of the
 // organization, or domain.ErrUserNotFound for anybody else.
 func (m Messages) organizationMember(ctx context.Context, workspaceID domain.WorkspaceID, userID domain.UserID) (domain.WorkspaceMembership, error) {
+	member, err := m.groupCandidate(ctx, workspaceID, userID)
+	if errors.Is(err, domain.ErrIneligibleGroupMember) {
+		return domain.WorkspaceMembership{}, domain.ErrUserNotFound
+	}
+	return member, err
+}
+
+// Admin methods report bots as missing people. The workspace method distinguishes
+// a bot from an unknown ID and must reject the entire replacement.
+func (m Messages) groupCandidate(ctx context.Context, workspaceID domain.WorkspaceID, userID domain.UserID) (domain.WorkspaceMembership, error) {
 	user, err := m.Store.GetUser(ctx, userID)
 	if errors.Is(err, store.ErrNotFound) || (err == nil && (user.WorkspaceID != workspaceID || user.Deleted)) {
 		return domain.WorkspaceMembership{}, domain.ErrUserNotFound
 	}
 	if err != nil {
 		return domain.WorkspaceMembership{}, err
+	}
+	if user.IsBot() || user.IsSlackbot() {
+		return domain.WorkspaceMembership{}, domain.ErrIneligibleGroupMember
 	}
 	membership, err := m.Store.GetWorkspaceMembership(ctx, workspaceID, userID)
 	if errors.Is(err, store.ErrNotFound) || (err == nil && !membership.Active) {

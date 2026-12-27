@@ -362,6 +362,8 @@ func (h Handler) commandInvite(ctx context.Context, principal auth.Principal, ch
 	conversation, err := h.Messages.InviteConversationMembers(ctx, principal.WorkspaceID, principal.UserID, target, ids)
 	if err != nil {
 		switch {
+		case errors.Is(err, domain.ErrBarrieredFromMember):
+			return "", refuse(http.StatusForbidden, "Workspace policy prevents these people from sharing a channel.")
 		case errors.Is(err, store.ErrAlreadyExists):
 			return "", refuse(http.StatusConflict, strings.Join(names, ", ")+" is already in that channel.")
 		case errors.Is(err, domain.ErrInvalidConversation):
@@ -388,6 +390,12 @@ func (h Handler) commandJoin(ctx context.Context, principal auth.Principal, text
 		return "", refuse(http.StatusNotFound, "That channel was not found, or it is private.")
 	}
 	if _, err := h.Messages.JoinConversation(ctx, principal.WorkspaceID, principal.UserID, target.ID); err != nil {
+		if errors.Is(err, domain.ErrBarrieredFromMember) {
+			return "", refuse(http.StatusForbidden, "Workspace policy prevents you from joining this channel.")
+		}
+		if errors.Is(err, domain.ErrUserIsRestricted) || errors.Is(err, domain.ErrUserIsUltraRestricted) {
+			return "", refuse(http.StatusForbidden, "Guests need an invitation to join a channel.")
+		}
 		return "", err
 	}
 	return appURL(string(target.ID), "", "", "", ""), nil

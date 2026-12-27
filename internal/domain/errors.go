@@ -346,6 +346,9 @@ var (
 	// role to another member first, which keeps every workspace that has an
 	// owner able to appoint administrators.
 	ErrPrimaryOwner = errors.New("the primary owner cannot be modified")
+
+	ErrIneligibleGroupMember    = errors.New("bots and guests cannot join user groups")
+	ErrSingleChannelGroupMember = errors.New("single-channel guests cannot join user groups")
 )
 
 var (

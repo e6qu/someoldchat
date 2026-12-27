@@ -406,10 +406,10 @@ entries:
     canonical: mirror.gcr.io/library/golang
     source: https://github.com/docker-library/golang
     version: 1.27.5-bookworm
-    revision: sha256:d4287285014a0f2664e06158c254c19ac707abbdc2120e66cf6a5b6b6d29ed8f
-    published_at: 2026-12-08T19:25:07.632438Z
-    evidence: https://hub.docker.com/layers/library/golang/1.27.5-bookworm/images/sha256-d4287285014a0f2664e06158c254c19ac707abbdc2120e66cf6a5b6b6d29ed8f
-    checksum: sha256:d4287285014a0f2664e06158c254c19ac707abbdc2120e66cf6a5b6b6d29ed8f
+    revision: sha256:d545147393d9f53226bb60624f0f53a6173493c9d3eb456ec800e15b9152036e
+    published_at: 2026-12-19T16:23:31.330076Z
+    evidence: https://hub.docker.com/layers/library/golang/1.27.5-bookworm/images/sha256-d545147393d9f53226bb60624f0f53a6173493c9d3eb456ec800e15b9152036e
+    checksum: sha256:d545147393d9f53226bb60624f0f53a6173493c9d3eb456ec800e15b9152036e
     provenance: registry-digest
     license: BSD-3-Clause AND GPL-2.0-or-later
     purpose: Go toolchain that compiles every shipped binary
@@ -447,10 +447,10 @@ entries:
     canonical: public.ecr.aws/docker/library/postgres
     source: https://github.com/docker-library/postgres
     version: "18.7"
-    revision: sha256:768da55bc59463b98ff61568830df30af8bd092a37cd58b96de65ce3ceb8b2a1
-    published_at: 2026-12-16T04:15:24.217596Z
-    evidence: https://hub.docker.com/layers/library/postgres/18.7/images/sha256-768da55bc59463b98ff61568830df30af8bd092a37cd58b96de65ce3ceb8b2a1
-    checksum: sha256:768da55bc59463b98ff61568830df30af8bd092a37cd58b96de65ce3ceb8b2a1
+    revision: sha256:6ffe8a1f493d046f17c6ba72238347d9b9c63bf90d1dd385ecee394942eaf8bc
+    published_at: 2026-12-26T16:08:08.040639Z
+    evidence: https://hub.docker.com/layers/library/postgres/18.7/images/sha256-6ffe8a1f493d046f17c6ba72238347d9b9c63bf90d1dd385ecee394942eaf8bc
+    checksum: sha256:6ffe8a1f493d046f17c6ba72238347d9b9c63bf90d1dd385ecee394942eaf8bc
     provenance: registry-digest
     license: PostgreSQL
     purpose: PostgreSQL qualification service in CI

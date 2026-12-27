@@ -3,9 +3,12 @@ package service
 import (
 	"context"
 	"errors"
+	"fmt"
 	"testing"
 
 	"github.com/sameoldchat/sameoldchat/internal/domain"
+	"github.com/sameoldchat/sameoldchat/internal/store"
+	"github.com/sameoldchat/sameoldchat/internal/store/memory"
 )
 
 // seedBarrieredWorld builds two groups the workspace has barriered from each
@@ -92,5 +95,50 @@ func TestBarrierHidesSeparatedMembersFromSearch(t *testing.T) {
 		if user.ID == "U2" {
 			t.Fatal("the barrier is not symmetric: U3 found U2 in search")
 		}
+	}
+}
+
+// Put the real rule after a full page of rules whose groups are empty.
+type pagedBarriers struct{ store.Store }
+
+func (s pagedBarriers) ListBarriers(ctx context.Context, workspace domain.WorkspaceID, req domain.PageRequest) (domain.InformationBarrierPage, error) {
+	if req.Cursor == "" {
+		return domain.InformationBarrierPage{Barriers: make([]domain.InformationBarrier, req.Limit), HasMore: true, NextCursor: "next"}, nil
+	}
+	req.Cursor = ""
+	return s.Store.ListBarriers(ctx, workspace, req)
+}
+
+func TestChannelAdmissionReadsEveryPage(t *testing.T) {
+	ctx, messages := seedBarrieredWorld(t)
+	repo := messages.Store.(*memory.Store)
+	// These IDs sort before U2, the member separated from U3.
+	for i := range barrierPageSize {
+		id := domain.UserID(fmt.Sprintf("U0%03d", i))
+		if err := repo.SeedUser(domain.User{ID: id, Name: string(id), WorkspaceID: "T1"}); err != nil {
+			t.Fatal(err)
+		}
+		if err := repo.SeedConversationMember("C1", id); err != nil {
+			t.Fatal(err)
+		}
+	}
+	messages.Store = pagedBarriers{repo}
+	if _, err := messages.JoinConversation(ctx, "T1", "U3", "C1"); !errors.Is(err, domain.ErrBarrieredFromMember) {
+		t.Fatalf("self-service join: %v", err)
+	}
+	if _, err := messages.InviteConversationMembers(ctx, "T1", "U2", "C1", []domain.UserID{"U3"}); !errors.Is(err, domain.ErrBarrieredFromMember) {
+		t.Fatalf("invite: %v", err)
+	}
+	if _, err := messages.AdminInviteConversationMembers(ctx, "T1", "U1", "C1", []domain.UserID{"U3"}); !errors.Is(err, domain.ErrBarrieredFromMember) {
+		t.Fatalf("admin invite: %v", err)
+	}
+	if present, err := repo.IsConversationMember(ctx, "C1", "U3"); err != nil || present {
+		t.Fatalf("membership changed: %v, %v", present, err)
+	}
+	if _, err := messages.OpenConversation(ctx, "T1", "U2", []domain.UserID{"U3"}); !errors.Is(err, domain.ErrBarrieredFromMember) {
+		t.Fatalf("direct message: %v", err)
+	}
+	if _, err := messages.JoinConversation(ctx, "T1", "U4", "C1"); err != nil {
+		t.Fatalf("permitted join: %v", err)
 	}
 }

@@ -267,7 +267,9 @@ one document to write in, as Slack's canvas is, rather than a form per block.
   heading levels, bulleted, numbered and checklist items, and quotes.
 - **Mentions.** Typing @ offers people from the workspace directory and inserts
   an atomic mention pill. It saves as `<@U…>` and renders as the member's name.
-- **Checklists.** A checklist item's box is ticked off in place.
+  Escape dismisses the suggestions even when the lookup is still in flight.
+- **Checklists.** Each checkbox includes its item's text in its accessible
+  name. Tab to it and press Space or Enter, or click it to change its state.
 - **Saving.** The document is one collaborative text (`internal/crdt`, a
   replicated sequence the canvas page runs as well): every character carries
   its writer and a clock, so edits from any number of writers merge into the
@@ -275,8 +277,9 @@ one document to write in, as Slack's canvas is, rather than a form per block.
   ops on that text, under a writer name of its own (the member's ID and a
   per-page suffix); the server refuses an op under another member's name, or
   one naming an edit the canvas never had, and the page asks for a reload.
-  Two writers editing at once both keep their words; nothing is refused as
-  stale.
+  If a draft exceeds the UTF-8 byte limit, the editor keeps the draft and
+  resumes saving when the writer shortens it. A temporary rate limit triggers
+  a retry. The browser warns before leaving with unsaved edits.
 - **Live.** An open canvas shows other writers' edits as they are made. Every
   edit's journal record carries the ops that made it, and the page applies
   them from the event stream it opens at the position it was rendered at.
@@ -284,8 +287,11 @@ one document to write in, as Slack's canvas is, rather than a form per block.
   and the changed part shows as plain text at once and then as the server
   renders it, unless the writer is already typing in it. What was typed here
   but not yet sent is kept. An edit too big to carry, or one the page cannot
-  place, makes it fetch the text and replay its own unsent edits onto it. A
-  member who can only read the canvas sees its document refresh in place.
+  place, makes it fetch the text and replay both pending edits and edits
+  acknowledged while the fetch was in flight. A space typed before a pause
+  survives another writer's edit. An emoji inserted before the caret leaves
+  the writer at the same place in the sentence. Readers see the document
+  refresh in place.
 - **Presence.** Everyone with the canvas open is listed above the document
   ("Also here: …"), readers included, and a writer sees each other writer's
   cursor, with their name, at the character it is at, and shaded over what
